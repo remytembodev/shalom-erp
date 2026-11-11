@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Categorie;
+use App\Models\Journal;
+use App\Models\Service;
+use App\Models\User;
+use App\Support\Erp;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
+class AdminController extends Controller
+{
+    public function index()
+    {
+        return view('admin.index', ['utilisateurs' => User::orderBy('name')->get(), 'params' => Erp::params(),
+            'services' => Service::orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get()]);
+    }
+
+    public function utilisateur(Request $r)
+    {
+        $d = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email|max:190|unique:users,email',
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::min(8)]]);
+        $d['email'] = mb_strtolower($d['email']);
+        $u = User::create($d);
+        Erp::journal('Création d\'utilisateur', 'utilisateur', $u->id, "{$u->email} ({$u->role})");
+
+        return back()->with('ok', 'Utilisateur créé.');
+    }
+
+    public function majUtilisateur(Request $r, User $user)
+    {
+        $d = $r->validate(['name' => 'required|string|max:120', 'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'actif' => 'nullable|boolean', 'password' => ['nullable', Password::min(8)]]);
+        $d['actif'] = $r->boolean('actif');
+        // Il doit toujours rester au moins un administrateur actif
+        if (($d['role'] !== 'admin' || ! $d['actif']) && $user->role === 'admin' && User::where('role', 'admin')->where('actif', true)->where('id', '!=', $user->id)->doesntExist()) {
+            return back()->withErrors(['role' => 'Il doit rester au moins un administrateur actif.']);
+        }
+        if (empty($d['password'])) {
+            unset($d['password']);
+        }
+        $user->update($d + ['echecs' => 0, 'verrou_jusqua' => null]);
+        if (! $d['actif'] || isset($d['password'])) {
+            $user->tokens()->delete();
+            DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $r->session()->getId())->delete();
+        }
+        Erp::journal('Modification d\'utilisateur', 'utilisateur', $user->id, "{$user->email} ({$user->role})".($d['actif'] ? '' : ' désactivé'));
+
+        return back()->with('ok', 'Utilisateur mis à jour.');
+    }
+
+    /** Téléphone perdu : l'utilisateur devra configurer à nouveau son application à la prochaine connexion. */
+    public function reinitialiserDeuxFacteurs(Request $r, User $user)
+    {
+        abort_if($user->id === $r->user()->id, 422, 'Un administrateur ne peut pas réinitialiser sa propre double authentification.');
+        \App\Support\DeuxFacteurs::desactiver($user);
+        $user->tokens()->delete();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        Erp::journal('Réinitialisation de la double authentification', 'utilisateur', $user->id, $user->email);
+
+        return back()->with('ok', "Double authentification de {$user->name} réinitialisée : à sa prochaine connexion, il devra la configurer à nouveau.");
+    }
+
+    public function emailTest(Request $r)
+    {
+        $ok = \App\Support\Notifier::envoyer($r->user()->email, new \App\Mail\MessageErp(
+            'E-mail de test', "Si vous lisez ce message, l'envoi d'e-mails de l'ERP fonctionne.", [], \App\Support\Notifier::url('/')));
+        if (! $ok) {
+            return back()->withErrors(['email' => "L'envoi a échoué. Vérifiez les réglages MAIL_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
+        }
+
+        return back()->with('ok', config('mail.default') === 'log'
+            ? "E-mail généré, mais l'ERP est en mode « log » : il est écrit dans storage/logs/laravel.log au lieu d'être envoyé. Configurez MAIL_MAILER=smtp (voir le README)."
+            : "E-mail de test envoyé à {$r->user()->email}.");
+    }
+
+    public function parametres(Request $r)
+    {
+        $d = $r->validate(['entreprise' => 'required|string|max:190', 'adresse' => 'nullable|string|max:250', 'telephone' => 'nullable|string|max:60',
+            'email' => 'nullable|email|max:190', 'mentions' => 'nullable|string|max:1000', 'seuil_validation_usd' => 'required|numeric|min:0',
+            'taux_defaut' => 'required|numeric|min:1', 'delai_paiement_jours' => 'required|integer|min:0|max:365']);
+        foreach ($d as $cle => $valeur) {
+            Erp::definir($cle, (string) $valeur);
+        }
+        Erp::journal('Modification des paramètres');
+
+        return back()->with('ok', 'Paramètres enregistrés.');
+    }
+
+    public function service(Request $r)
+    {
+        $d = $r->validate(['nom' => 'required|string|max:190', 'prix' => 'required', 'devise' => 'required|in:USD,CDF']);
+        Service::create(['nom' => $d['nom'], 'prix' => Erp::nombre($d['prix']), 'devise' => $d['devise']]);
+
+        return back()->with('ok', 'Service ajouté au catalogue.');
+    }
+
+    public function categorie(Request $r)
+    {
+        Categorie::create($r->validate(['nom' => 'required|string|max:120', 'sens' => 'required|in:recette,depense']));
+
+        return back()->with('ok', 'Catégorie ajoutée.');
+    }
+
+    public function journal(Request $r)
+    {
+        return view('admin.journal', ['lignes' => Journal::with('user')
+            ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('action', 'like', '%'.$r->q.'%')->orWhere('detail', 'like', '%'.$r->q.'%')))
+            ->orderByDesc('id')->paginate(50)->withQueryString()]);
+    }
+
+    /** Téléchargement d'une copie de la base (SQLite uniquement). */
+    public function sauvegarde()
+    {
+        abort_unless(config('database.default') === 'sqlite', 404, 'Sauvegarde intégrée disponible uniquement avec SQLite.');
+        $copie = storage_path('app/sauvegarde-'.now()->format('Ymd-His').'.sqlite');
+        DB::statement("VACUUM INTO '".str_replace("'", "''", $copie)."'");
+        Erp::journal('Téléchargement d\'une sauvegarde');
+
+        return response()->download($copie)->deleteFileAfterSend();
+    }
+}

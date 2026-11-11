@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Budget;
+use App\Models\Document;
+use App\Models\Jalon;
+use App\Models\Phase;
+use App\Models\Projet;
+use App\Models\Tache;
+use App\Models\Tiers;
+use App\Models\User;
+use App\Support\Erp;
+use Illuminate\Http\Request;
+
+class ProjetController extends Controller
+{
+    public function index(Request $r)
+    {
+        $projets = Projet::with(['tiers', 'chef', 'taches', 'budgets'])
+            ->when($r->filled('statut'), fn ($q) => $q->where('statut', $r->statut))
+            ->when($r->filled('q'), fn ($q) => $q->where('nom', 'like', '%'.$r->q.'%'))
+            ->orderByDesc('id')->get()->filter->visiblePar($r->user());
+
+        return view('projets.index', ['projets' => $projets]);
+    }
+
+    private function listes(): array
+    {
+        return ['clients' => Tiers::where('type', 'client')->orderBy('nom')->get(), 'utilisateurs' => User::where('actif', true)->orderBy('name')->get()];
+    }
+
+    private function donnees(Request $r): array
+    {
+        $d = $r->validate([
+            'nom' => 'required|string|max:190', 'tiers_id' => 'nullable|exists:tiers,id', 'description' => 'nullable|string|max:5000',
+            'chef_id' => 'nullable|exists:users,id', 'debut' => 'nullable|date', 'fin' => 'nullable|date|after_or_equal:debut',
+            'montant' => 'nullable', 'devise' => 'required|in:USD,CDF', 'statut' => 'required|in:'.implode(',', Projet::STATUTS),
+        ]);
+        $d['montant'] = Erp::nombre($d['montant'] ?? 0);
+        // Un chef de projet ne peut pas s'attribuer ou transférer un projet lui-même
+        if ($r->user()->role === 'chef_projet') {
+            $d['chef_id'] = $r->user()->id;
+        }
+
+        return $d;
+    }
+
+    public function create()
+    {
+        return view('projets.form', $this->listes() + ['p' => new Projet(['devise' => 'USD', 'statut' => 'En préparation']), 'modeles' => \App\Models\Modele::orderBy('nom')->get()]);
+    }
+
+    public function store(Request $r)
+    {
+        $r->validate(['modele_id' => 'nullable|exists:modeles,id']);
+        $p = \DB::transaction(function () use ($r) {
+            $p = Projet::create($this->donnees($r));
+            if ($r->filled('modele_id')) {
+                self::appliquerModele($p, \App\Models\Modele::find($r->modele_id));
+            }
+
+            return $p;
+        });
+        Erp::journal('Création de projet', 'projet', $p->id, $p->nom);
+
+        return redirect("/projets/{$p->id}")->with('ok', $r->filled('modele_id') ? 'Projet créé à partir du modèle : phases, tâches, budget et jalons sont en place.' : 'Projet créé.');
+    }
+
+    /** Enregistre la structure du projet comme modèle : les dates deviennent des décalages en jours depuis le début. */
+    public function enregistrerModele(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $d = $r->validate(['nom' => 'required|string|max:120']);
+        $projet->load(['phases', 'taches', 'budgets', 'jalons']);
+        $origine = $projet->debut ?? $projet->taches->map(fn ($t) => $t->debut ?? $t->echeance)->filter()->min() ?? today();
+        $jour = fn ($date) => $date ? (int) $origine->diffInDays($date, false) : null;
+        $index = $projet->taches->pluck('id')->flip();
+        \App\Models\Modele::create(['nom' => $d['nom'], 'contenu' => [
+            'phases' => $projet->phases->pluck('nom')->all(),
+            'taches' => $projet->taches->map(fn ($t) => ['titre' => $t->titre, 'phase' => $projet->phases->firstWhere('id', $t->phase_id)?->nom, 'priorite' => $t->priorite,
+                'debut' => $jour($t->debut), 'echeance' => $jour($t->echeance), 'depend' => $t->depend_de ? ($index[$t->depend_de] ?? null) : null])->values()->all(),
+            'budgets' => $projet->budgets->map(fn ($b) => ['poste' => $b->poste, 'montant' => $b->montant])->all(),
+            'jalons' => $projet->jalons->map(fn ($j) => ['nom' => $j->nom, 'jour' => $jour($j->echeance), 'pct' => $projet->montant > 0 ? round(100 * $j->montant / $projet->montant, 2) : 0])->all(),
+            'devise' => $projet->devise,
+        ]]);
+        Erp::journal('Création de modèle de projet', 'projet', $projet->id, $d['nom']);
+
+        return back()->with('ok', "Modèle « {$d['nom']} » enregistré. Il est proposé à la création d'un projet.");
+    }
+
+    public function supprimerModele(\App\Models\Modele $modele)
+    {
+        $modele->delete();
+
+        return back()->with('ok', 'Modèle supprimé.');
+    }
+
+    public static function appliquerModele(Projet $p, \App\Models\Modele $m): void
+    {
+        $c = $m->contenu;
+        $origine = $p->debut ?? today();
+        $date = fn ($j) => $j === null ? null : $origine->copy()->addDays((int) $j);
+        $phases = [];
+        foreach ($c['phases'] ?? [] as $nom) {
+            $phases[$nom] = $p->phases()->create(['nom' => $nom])->id;
+        }
+        $ids = [];
+        foreach ($c['taches'] ?? [] as $i => $t) {
+            $ids[$i] = $p->taches()->create(['titre' => $t['titre'], 'phase_id' => $phases[$t['phase'] ?? ''] ?? null, 'priorite' => $t['priorite'] ?? 'Normale',
+                'debut' => $date($t['debut'] ?? null), 'echeance' => $date($t['echeance'] ?? null)])->id;
+        }
+        foreach ($c['taches'] ?? [] as $i => $t) {
+            if (isset($t['depend'], $ids[$t['depend']])) {
+                Tache::whereKey($ids[$i])->update(['depend_de' => $ids[$t['depend']]]);
+            }
+        }
+        // Les budgets du modèle sont convertis dans la devise du nouveau projet
+        foreach ($c['budgets'] ?? [] as $b) {
+            Budget::create(['projet_id' => $p->id, 'poste' => $b['poste'], 'montant' => Erp::convertir($b['montant'], $c['devise'] ?? $p->devise, $p->devise)]);
+        }
+        foreach ($c['jalons'] ?? [] as $j) {
+            $p->jalons()->create(['nom' => $j['nom'], 'echeance' => $date($j['jour'] ?? null), 'montant' => round($p->montant * ($j['pct'] ?? 0) / 100, 2)]);
+        }
+    }
+
+    private function charger(Request $r, Projet $projet): Projet
+    {
+        $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.phase', 'jalons.facture', 'budgets', 'documents.user', 'factures']);
+        abort_unless($projet->visiblePar($r->user()), 403);
+
+        return $projet;
+    }
+
+    /** Budget, dépenses réelles et rentabilité du projet. */
+    public static function finances(Projet $p): array
+    {
+        $postes = collect(Projet::POSTES)->map(fn ($poste) => ['poste' => $poste, 'budget' => round((float) $p->budgets->where('poste', $poste)->sum('montant'), 2), 'reel' => $p->depenses($poste)]);
+        $depenses = $p->depenses();
+        $autres = round($depenses - $postes->sum('reel'), 2);
+        if (abs($autres) > 0.005) {
+            $postes->push(['poste' => 'Non affecté à un poste', 'budget' => 0, 'reel' => $autres]);
+        }
+        $facture = $p->facture();
+
+        return ['postes' => $postes, 'budget' => $p->budgetTotal(), 'depenses' => $depenses, 'facture' => $facture, 'encaisse' => $p->encaisse(),
+            'marge' => round($facture - $depenses, 2), 'alerte' => $p->alerteBudget()];
+    }
+
+    public function show(Request $r, Projet $projet)
+    {
+        $p = $this->charger($r, $projet);
+
+        return view('projets.show', $this->listes() + ['p' => $p, 'fin' => self::finances($p), 'modifiable' => $p->modifiablePar($r->user())]);
+    }
+
+    public function kanban(Request $r, Projet $projet)
+    {
+        $p = $this->charger($r, $projet);
+
+        return view('projets.kanban', ['p' => $p, 'modifiable' => $p->modifiablePar($r->user())]);
+    }
+
+    public function rapport(Request $r, Projet $projet)
+    {
+        $p = $this->charger($r, $projet);
+
+        return view('projets.rapport', ['p' => $p, 'fin' => self::finances($p), 'interne' => $r->user()->role !== 'commercial']);
+    }
+
+    public function update(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $projet->update($this->donnees($r));
+        Erp::journal('Modification de projet', 'projet', $projet->id, $projet->nom.' — '.$projet->statut);
+
+        return back()->with('ok', 'Projet mis à jour.');
+    }
+
+    public function phase(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $projet->phases()->create($r->validate(['nom' => 'required|string|max:120']));
+
+        return back()->with('ok', 'Phase ajoutée.');
+    }
+
+    public function tache(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $d = $r->validate(['titre' => 'required|string|max:190', 'phase_id' => 'nullable|exists:phases,id', 'responsable_id' => 'nullable|exists:users,id',
+            'debut' => 'nullable|date', 'echeance' => 'nullable|date|after_or_equal:debut', 'priorite' => 'required|in:'.implode(',', Tache::PRIORITES)]);
+        $projet->taches()->create($d);
+
+        return back()->with('ok', 'Tâche ajoutée.');
+    }
+
+    /** Le chef de projet et le responsable de la tâche peuvent en changer l'état. */
+    public function majTache(Request $r, Tache $tache)
+    {
+        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
+        $d = $r->validate(['statut' => 'required|in:'.implode(',', Tache::STATUTS)]);
+        $tache->load('precedente');
+        if ($d['statut'] !== 'À faire' && $tache->precedente && $tache->precedente->statut !== 'Terminé') {
+            return back()->withErrors(['statut' => "Cette tâche dépend de « {$tache->precedente->titre} », qui n'est pas terminée."]);
+        }
+        $tache->update($d);
+
+        return back()->with('ok', 'Tâche mise à jour.');
+    }
+
+    public function jalon(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $d = $r->validate(['nom' => 'required|string|max:190', 'echeance' => 'nullable|date', 'montant' => 'nullable']);
+        $projet->jalons()->create(['nom' => $d['nom'], 'echeance' => $d['echeance'] ?? null, 'montant' => Erp::nombre($d['montant'] ?? 0)]);
+
+        return back()->with('ok', 'Jalon ajouté.');
+    }
+
+    public function jalonAtteint(Request $r, Jalon $jalon)
+    {
+        abort_unless($jalon->projet->modifiablePar($r->user()), 403);
+        $jalon->update(['atteint' => true]);
+        Erp::journal('Jalon atteint', 'jalon', $jalon->id, $jalon->nom);
+        \App\Support\Notifier::jalonAtteint($jalon);
+
+        return back()->with('ok', $jalon->montant > 0 ? 'Jalon atteint : la facture correspondante peut maintenant être émise par le service financier.' : 'Jalon atteint.');
+    }
+
+    public function budget(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $d = $r->validate(['poste' => 'required|in:'.implode(',', Projet::POSTES), 'montant' => 'required']);
+        Budget::updateOrCreate(['projet_id' => $projet->id, 'poste' => $d['poste']], ['montant' => Erp::nombre($d['montant'])]);
+
+        return back()->with('ok', 'Budget mis à jour.');
+    }
+
+    public function document(Request $r, Projet $projet)
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $r->validate(['fichier' => 'required|file|max:10240|mimes:pdf,png,jpg,jpeg,webp,doc,docx,xls,xlsx,csv,txt']);
+        $f = $r->file('fichier');
+        Document::create(['projet_id' => $projet->id, 'nom' => $f->getClientOriginalName(), 'fichier' => $f->store('documents'), 'user_id' => $r->user()->id]);
+
+        return back()->with('ok', 'Document ajouté.');
+    }
+}

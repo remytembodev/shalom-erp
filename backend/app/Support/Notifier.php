@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Support;
+
+use App\Mail\MessageErp;
+use App\Models\User;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+
+/** Envoi des e-mails. Un échec d'envoi est journalisé mais ne bloque jamais l'action de l'utilisateur. */
+class Notifier
+{
+    /** Utilisateurs actifs ayant au moins un des profils donnés et acceptant les e-mails. */
+    public static function profils(array $roles, ?int $sauf = null)
+    {
+        return User::whereIn('role', $roles)->where('actif', true)->where('notifications_email', true)
+            ->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->get();
+    }
+
+    public static function utilisateurs(iterable $users, MessageErp $message): int
+    {
+        $n = 0;
+        foreach ($users as $u) {
+            if ($u && $u->actif && $u->notifications_email && $u->email && self::envoyer($u->email, clone $message)) {
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
+    public static function envoyer(string $adresse, MessageErp $message): bool
+    {
+        try {
+            Mail::to($adresse)->send($message);
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning("Échec d'envoi d'e-mail à {$adresse} : ".$e->getMessage());
+
+            return false;
+        }
+    }
+
+    public static function url(string $chemin): string
+    {
+        return rtrim(config('app.url'), '/').$chemin;
+    }
+
+    // --- Événements ---
+
+    public static function demandeCreee(\App\Models\Demande $d): void
+    {
+        if ($d->statut !== 'En attente') {
+            return;
+        }
+        $d->loadMissing(['demandeur', 'projet']);
+        self::utilisateurs(self::profils(['direction', 'admin'], $d->demandeur_id), new MessageErp(
+            'Demande de dépense à valider',
+            "{$d->demandeur->name} demande ".Erp::fmt($d->montant, $d->devise).' : '.$d->motif.($d->projet ? " (projet {$d->projet->nom})." : '.'),
+            [], self::url('/demandes'), 'Voir les demandes',
+        ));
+    }
+
+    public static function demandeDecidee(\App\Models\Demande $d): void
+    {
+        $d->loadMissing(['demandeur', 'valideur']);
+        self::utilisateurs([$d->demandeur], new MessageErp(
+            "Votre demande de dépense : ".mb_strtolower($d->statut),
+            'Votre demande de '.Erp::fmt($d->montant, $d->devise)." ({$d->motif}) a été ".mb_strtolower($d->statut).' par '.($d->valideur?->name ?? 'la direction').'.'
+                .($d->statut === 'Approuvée' ? ' Le service financier peut maintenant la décaisser.' : ''),
+            [], self::url('/demandes'), 'Voir mes demandes',
+        ));
+        if ($d->statut === 'Approuvée') {
+            self::utilisateurs(self::profils(['financier'], $d->demandeur_id), new MessageErp(
+                'Dépense approuvée à décaisser',
+                "Demande n° {$d->id} de {$d->demandeur->name} : ".Erp::fmt($d->montant, $d->devise)." — {$d->motif}.",
+                [], self::url('/demandes'), 'Voir les demandes',
+            ));
+        }
+    }
+
+    public static function jalonAtteint(\App\Models\Jalon $j): void
+    {
+        if ($j->montant <= 0 || $j->facture_id) {
+            return;
+        }
+        $j->loadMissing('projet.tiers');
+        self::utilisateurs(self::profils(['financier', 'admin']), new MessageErp(
+            'Jalon atteint : facture à émettre',
+            "Le jalon « {$j->nom} » du projet {$j->projet->nom}".($j->projet->tiers ? " ({$j->projet->tiers->nom})" : '').' est atteint. Montant à facturer : '.Erp::fmt($j->montant, $j->projet->devise).'.',
+            [], self::url("/factures/nouvelle?jalon={$j->id}"), 'Créer la facture',
+        ));
+    }
+}

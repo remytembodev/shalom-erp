@@ -1,0 +1,166 @@
+// Client de l'API Laravel, stockage du jeton et file d'attente hors connexion
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+export type Utilisateur = {
+  id: number; nom: string; email: string; role: string; role_libelle: string;
+  droits: Record<string, string | boolean>;
+};
+export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
+
+const CLE_SESSION = 'shalom_session';
+const CLE_SERVEUR = 'shalom_serveur';
+const CLE_FILE = 'shalom_file_attente';
+
+// Le jeton est chiffré par le téléphone ; sur le web (tests), on retombe sur le stockage du navigateur
+const coffre = {
+  lire: (cle: string) => (Platform.OS === 'web' ? AsyncStorage.getItem(cle) : SecureStore.getItemAsync(cle)),
+  ecrire: (cle: string, v: string) => (Platform.OS === 'web' ? AsyncStorage.setItem(cle, v) : SecureStore.setItemAsync(cle, v)),
+  effacer: (cle: string) => (Platform.OS === 'web' ? AsyncStorage.removeItem(cle) : SecureStore.deleteItemAsync(cle)),
+};
+
+let session: Session | null = null;
+let surExpiration: (() => void) | null = null;
+
+export class ErreurApi extends Error {
+  constructor(message: string, public statut: number, public donnees?: any) { super(message); }
+}
+export class ErreurReseau extends Error {}
+
+export const peut = (module: string, niveau: 'r' | 'w' = 'r') => {
+  const d = session?.utilisateur.droits[module];
+  return !!d && (d === true || niveau === 'r' || d === 'rw');
+};
+export const sessionCourante = () => session;
+export const definirExpiration = (f: () => void) => { surExpiration = f; };
+
+export function normaliserServeur(url: string) {
+  let u = url.trim().replace(/\/+$/, '');
+  if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+  return u;
+}
+
+export async function chargerSession(): Promise<Session | null> {
+  try {
+    const brut = await coffre.lire(CLE_SESSION);
+    session = brut ? JSON.parse(brut) : null;
+  } catch { session = null; }
+  return session;
+}
+export const dernierServeur = () => AsyncStorage.getItem(CLE_SERVEUR);
+
+async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string } = {}) {
+  let reponse: Response;
+  const controle = new AbortController();
+  const minuterie = setTimeout(() => controle.abort(), 20000);
+  try {
+    reponse = await fetch(`${serveur}/api${chemin}`, {
+      method: options.methode ?? 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...(options.corps ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.corps ? JSON.stringify(options.corps) : undefined,
+      signal: controle.signal,
+    });
+  } catch {
+    throw new ErreurReseau('Connexion impossible. Vérifiez le réseau et réessayez.');
+  } finally { clearTimeout(minuterie); }
+  const donnees = await reponse.json().catch(() => null);
+  if (!reponse.ok) {
+    const premiere = donnees?.errors ? (Object.values(donnees.errors)[0] as string[])[0] : null;
+    throw new ErreurApi(premiere ?? donnees?.message ?? `Erreur ${reponse.status}`, reponse.status, donnees);
+  }
+  return donnees;
+}
+
+/** Si le compte a la double authentification, le serveur répond « code_requis » : on rappelle alors avec le code. */
+export async function connecter(serveurSaisi: string, email: string, password: string, code?: string): Promise<Session> {
+  const serveur = normaliserServeur(serveurSaisi);
+  const r = await requete(serveur, '/connexion', { methode: 'POST', corps: { email, password, appareil: `Mobile ${Platform.OS}`, ...(code ? { code } : {}) } });
+  session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
+  await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
+  await AsyncStorage.setItem(CLE_SERVEUR, serveur);
+  return session;
+}
+
+export async function deconnecter() {
+  if (session) await requete(session.serveur, '/deconnexion', { methode: 'POST', token: session.token }).catch(() => {});
+  session = null;
+  await coffre.effacer(CLE_SESSION);
+}
+
+async function appel(chemin: string, methode = 'GET', corps?: any) {
+  if (!session) throw new ErreurApi('Session expirée.', 401);
+  try {
+    return await requete(session.serveur, chemin, { methode, corps, token: session.token });
+  } catch (e) {
+    if (e instanceof ErreurApi && e.statut === 401) {
+      session = null;
+      await coffre.effacer(CLE_SESSION);
+      surExpiration?.();
+    }
+    throw e;
+  }
+}
+
+export const api = {
+  get: (chemin: string) => appel(chemin),
+  post: (chemin: string, corps?: any) => appel(chemin, 'POST', corps ?? {}),
+};
+
+// --- File d'attente : une saisie faite sans réseau est conservée puis envoyée plus tard ---
+export type EnAttente = { id: string; chemin: string; corps: any; libelle: string; date: string; erreur?: string };
+
+export async function fileAttente(): Promise<EnAttente[]> {
+  try { return JSON.parse((await AsyncStorage.getItem(CLE_FILE)) ?? '[]'); } catch { return []; }
+}
+const ecrireFile = (f: EnAttente[]) => AsyncStorage.setItem(CLE_FILE, JSON.stringify(f));
+
+/** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
+export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string): Promise<{ differe: boolean; donnees?: any }> {
+  try {
+    return { differe: false, donnees: await api.post(chemin, corps) };
+  } catch (e) {
+    if (!(e instanceof ErreurReseau)) throw e;
+    const f = await fileAttente();
+    f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString() });
+    await ecrireFile(f);
+    return { differe: true };
+  }
+}
+
+/** Renvoie les saisies en attente. S'arrête à la première coupure ; une saisie refusée par le serveur est gardée avec son motif. */
+export async function synchroniser(): Promise<{ envoyees: number; restantes: number }> {
+  const f = await fileAttente();
+  const restantes: EnAttente[] = [];
+  let envoyees = 0;
+  let coupure = false;
+  for (const e of f) {
+    if (coupure || e.erreur) { restantes.push(e); continue; }
+    try { await api.post(e.chemin, e.corps); envoyees++; }
+    catch (err) {
+      if (err instanceof ErreurReseau) { coupure = true; restantes.push(e); }
+      else restantes.push({ ...e, erreur: err instanceof Error ? err.message : 'Refusée par le serveur' });
+    }
+  }
+  await ecrireFile(restantes);
+  return { envoyees, restantes: restantes.length };
+}
+export async function retirerEnAttente(id: string) {
+  await ecrireFile((await fileAttente()).filter((e) => e.id !== id));
+}
+
+export const fmt = (n: number | null | undefined, devise?: string) =>
+  (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (devise ? ' ' + devise : '');
+export const jour = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
+export const aujourdhui = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+export const dansJours = (n: number) => {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};

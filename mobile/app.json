@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Shalom ERP",
+    "slug": "shalom-erp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "cd.shalomekenge.erp"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0a3f35",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "cd.shalomekenge.erp"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

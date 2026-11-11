@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Compte;
+use App\Models\Devis;
+use App\Models\Facture;
+use App\Models\Jalon;
+use App\Models\Operation;
+use App\Models\Tiers;
+use App\Support\Caisse;
+use App\Support\Erp;
+use App\Support\Vente;
+use Illuminate\Http\Request;
+
+class FactureController extends Controller
+{
+    public function index(Request $r)
+    {
+        $factures = Facture::with('tiers')->orderByDesc('id')->get()
+            ->when($r->filled('statut'), fn ($c) => $c->filter(fn ($f) => $f->statut() === $r->statut));
+
+        return view('tresorerie.factures', ['factures' => $factures]);
+    }
+
+    /** Facture préremplie depuis un devis accepté ou un jalon de projet, ou facture libre. */
+    public function create(Request $r)
+    {
+        $pre = ['tiers_id' => null, 'devise' => 'USD', 'taxe_pct' => 0, 'projet_id' => null, 'devis_id' => null, 'jalon_id' => null, 'lignes' => []];
+        if ($r->filled('jalon')) {
+            $j = Jalon::with('projet')->findOrFail($r->jalon);
+            abort_if($j->facture_id, 422, 'Ce jalon est déjà facturé.');
+            $pre = array_merge($pre, ['tiers_id' => $j->projet->tiers_id, 'devise' => $j->projet->devise, 'projet_id' => $j->projet_id, 'jalon_id' => $j->id,
+                'lignes' => [['designation' => "{$j->projet->nom} — {$j->nom}", 'quantite' => 1, 'prix' => $j->montant]]]);
+        } elseif ($r->filled('devis')) {
+            $d = Devis::with('lignes')->findOrFail($r->devis);
+            $coef = 1 - $d->remise_pct / 100;
+            $pre = array_merge($pre, ['tiers_id' => $d->tiers_id, 'devise' => $d->devise, 'taxe_pct' => $d->taxe_pct, 'devis_id' => $d->id,
+                'projet_id' => \App\Models\Projet::where('devis_id', $d->id)->value('id'),
+                'lignes' => $d->lignes->map(fn ($l) => ['designation' => $l->designation, 'quantite' => $l->quantite, 'prix' => round($l->prix * $coef, 2)])->all()]);
+        }
+
+        return view('tresorerie.facture-form', ['pre' => $pre, 'clients' => Tiers::whereIn('type', ['client', 'prospect'])->orderBy('nom')->get()]);
+    }
+
+    public function store(Request $r)
+    {
+        $d = $r->validate([
+            'tiers_id' => 'required|exists:tiers,id', 'devise' => 'required|in:USD,CDF', 'taxe_pct' => 'nullable|numeric|min:0|max:100',
+            'date' => 'required|date', 'echeance' => 'required|date|after_or_equal:date', 'projet_id' => 'nullable|exists:projets,id',
+            'devis_id' => 'nullable|exists:devis,id', 'jalon_id' => 'nullable|exists:jalons,id',
+        ]);
+        $lignes = collect($r->input('lignes', []))->filter(fn ($l) => trim($l['designation'] ?? '') !== '')
+            ->map(fn ($l) => ['designation' => mb_substr(trim($l['designation']), 0, 250), 'quantite' => Erp::nombre($l['quantite'] ?? 1) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0), 0)])->values()->all();
+        if (! $lignes) {
+            return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la facture.']);
+        }
+        if (! empty($d['jalon_id']) && Jalon::find($d['jalon_id'])->facture_id) {
+            return back()->withErrors(['lignes' => 'Ce jalon est déjà facturé.']);
+        }
+        $d['taxe_pct'] ??= 0;
+        Tiers::whereKey($d['tiers_id'])->where('type', 'prospect')->update(['type' => 'client']);
+        $f = Vente::facturer($d, $lignes);
+
+        return redirect("/factures/{$f->id}")->with('ok', "Facture {$f->numero} créée.");
+    }
+
+    public function show(Facture $facture)
+    {
+        $facture->load(['lignes', 'tiers', 'projet']);
+
+        return view('tresorerie.facture', ['f' => $facture, 'paiements' => $facture->paiements()->with('compte')->orderBy('date')->get(), 'comptes' => Compte::orderBy('nom')->get()]);
+    }
+
+    public function paiement(Request $r, Facture $facture)
+    {
+        abort_if($facture->annulee, 422, 'Facture annulée.');
+        $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'montant' => 'required', 'date' => 'required|date|before_or_equal:today',
+            'mode' => 'nullable|in:'.implode(',', Operation::MODES)]);
+        $op = Caisse::payerFacture($facture, Compte::find($d['compte_id']), Erp::nombre($d['montant']), $d['date'], $d['mode'] ?? null);
+
+        return redirect("/factures/{$facture->id}")->with('ok', 'Paiement enregistré.')->with('recu', $op->id);
+    }
+
+    public function annuler(Facture $facture)
+    {
+        abort_if($facture->paye() > 0, 422, 'Annulez d\'abord les paiements reçus sur cette facture.');
+        $facture->update(['annulee' => true]);
+        Jalon::where('facture_id', $facture->id)->update(['facture_id' => null]);
+        Erp::journal('Annulation de facture', 'facture', $facture->id, $facture->numero);
+
+        return back()->with('ok', 'Facture annulée.');
+    }
+
+    public function recu(Operation $operation)
+    {
+        abort_unless($operation->facture_id, 404);
+        $operation->load(['facture.tiers', 'compte', 'user']);
+
+        return view('tresorerie.recu', ['op' => $operation, 'f' => $operation->facture]);
+    }
+}

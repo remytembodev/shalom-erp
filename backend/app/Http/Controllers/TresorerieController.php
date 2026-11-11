@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Categorie;
+use App\Models\Charge;
+use App\Models\Cloture;
+use App\Models\Compte;
+use App\Models\Demande;
+use App\Models\Dette;
+use App\Models\Facture;
+use App\Models\Operation;
+use App\Models\Opportunite;
+use App\Models\Projet;
+use App\Models\Taux;
+use App\Models\Tiers;
+use App\Support\Caisse;
+use App\Support\Erp;
+use Illuminate\Http\Request;
+
+class TresorerieController extends Controller
+{
+    private function listes(): array
+    {
+        return [
+            'comptes' => Compte::orderBy('type')->orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get(),
+            'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(), 'tiersListe' => Tiers::orderBy('nom')->get(['id', 'nom', 'type']),
+        ];
+    }
+
+    public function index()
+    {
+        return view('tresorerie.index', $this->listes() + [
+            'taux' => Erp::taux(), 'tauxSaisi' => Taux::orderByDesc('date')->first(),
+            'recentes' => Operation::with(['compte', 'categorie', 'projet'])->orderByDesc('id')->limit(15)->get(),
+        ]);
+    }
+
+    private function filtre(Request $r)
+    {
+        return Operation::with(['compte', 'categorie', 'projet', 'tiers', 'user'])
+            ->when($r->filled('compte'), fn ($q) => $q->where('compte_id', $r->compte))
+            ->when($r->filled('categorie'), fn ($q) => $q->where('categorie_id', $r->categorie))
+            ->when($r->filled('projet'), fn ($q) => $q->where('projet_id', $r->projet))
+            ->when($r->filled('sens'), fn ($q) => $q->where('sens', $r->sens))
+            ->when($r->filled('du'), fn ($q) => $q->whereDate('date', '>=', $r->du))
+            ->when($r->filled('au'), fn ($q) => $q->whereDate('date', '<=', $r->au))
+            ->orderByDesc('date')->orderByDesc('id');
+    }
+
+    public function operations(Request $r)
+    {
+        if ($r->query('format') === 'csv') {
+            $ops = $this->filtre($r)->get();
+
+            return response()->streamDownload(function () use ($ops) {
+                $f = fopen('php://output', 'w');
+                fwrite($f, "\u{FEFF}");
+                fputcsv($f, ['N°', 'Date', 'Compte', 'Devise', 'Sens', 'Montant', 'Équivalent USD', 'Catégorie', 'Tiers', 'Projet', 'Mode', 'Libellé', 'Annulée', 'Saisi par'], ';');
+                foreach ($ops as $o) {
+                    fputcsv($f, [$o->id, $o->date->format('d/m/Y'), $o->compte->nom, $o->compte->devise, $o->sens === 'entree' ? 'Entrée' : 'Sortie',
+                        number_format($o->montant, 2, ',', ''), number_format($o->montant_usd, 2, ',', ''), $o->categorie?->nom, $o->tiers?->nom, $o->projet?->nom,
+                        $o->mode, $o->libelle, $o->annulee ? 'Oui' : '', $o->user?->name], ';');
+                }
+                fclose($f);
+            }, 'journal-de-caisse.csv', ['Content-Type' => 'text/csv; charset=utf-8']);
+        }
+
+        return view('tresorerie.operations', $this->listes() + ['ops' => $this->filtre($r)->paginate(40)->withQueryString()]);
+    }
+
+    public function storeOperation(Request $r)
+    {
+        $d = $r->validate([
+            'date' => 'required|date|before_or_equal:today', 'compte_id' => 'required|exists:comptes,id', 'sens' => 'required|in:entree,sortie',
+            'montant' => 'required', 'categorie_id' => 'required|exists:categories,id', 'tiers_id' => 'nullable|exists:tiers,id',
+            'mode' => 'nullable|in:'.implode(',', Operation::MODES), 'projet_id' => 'nullable|exists:projets,id',
+            'poste' => 'nullable|in:'.implode(',', Projet::POSTES), 'libelle' => 'required|string|max:250',
+            'justificatif' => 'nullable|file|max:10240|mimes:pdf,png,jpg,jpeg,webp',
+        ]);
+        $d['montant'] = Erp::nombre($d['montant']);
+        $compte = Compte::find($d['compte_id']);
+        if ($d['sens'] === 'sortie' && ! $r->user()->peut('valider') && Caisse::depasseSeuil($d['montant'], $compte->devise)) {
+            return back()->withInput()->withErrors(['montant' => 'Cette dépense dépasse le seuil de '.Erp::fmt(Erp::param('seuil_validation_usd'), 'USD').' : elle doit passer par une demande de dépense approuvée par la direction.']);
+        }
+        unset($d['justificatif']);
+        if ($r->hasFile('justificatif')) {
+            $d['justificatif'] = $r->file('justificatif')->store('justificatifs');
+        }
+        Caisse::enregistrer($d);
+
+        return back()->with('ok', 'Opération enregistrée.');
+    }
+
+    public function annuler(Request $r, Operation $operation)
+    {
+        $d = $r->validate(['motif' => 'required|string|max:200']);
+        Caisse::annuler($operation, $d['motif']);
+
+        return back()->with('ok', "Écriture n° {$operation->id} annulée par une écriture inverse.");
+    }
+
+    public function transfert(Request $r)
+    {
+        $d = $r->validate(['de_id' => 'required|exists:comptes,id', 'vers_id' => 'required|exists:comptes,id', 'montant' => 'required',
+            'montant_recu' => 'nullable', 'date' => 'required|date|before_or_equal:today', 'libelle' => 'nullable|string|max:250']);
+        Caisse::transferer(Compte::find($d['de_id']), Compte::find($d['vers_id']), Erp::nombre($d['montant']),
+            ($d['montant_recu'] ?? '') !== '' ? Erp::nombre($d['montant_recu']) : null, $d['date'], $d['libelle'] ?? null);
+
+        return back()->with('ok', 'Transfert enregistré.');
+    }
+
+    public function taux(Request $r)
+    {
+        $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required']);
+        $v = Erp::nombre($d['usd_cdf']);
+        abort_if($v <= 0, 422, 'Taux invalide.');
+        Taux::updateOrCreate(['date' => $d['date']], ['usd_cdf' => $v]);
+        Erp::journal('Saisie du taux de change', 'taux', null, "{$d['date']} : 1 USD = {$v} CDF");
+
+        return back()->with('ok', 'Taux du jour enregistré.');
+    }
+
+    public function compte(Request $r)
+    {
+        $d = $r->validate(['nom' => 'required|string|max:120', 'type' => 'required|in:caisse,banque,mobile_money', 'devise' => 'required|in:USD,CDF',
+            'solde_initial' => 'nullable', 'seuil' => 'nullable']);
+        $c = Compte::create(['nom' => $d['nom'], 'type' => $d['type'], 'devise' => $d['devise'], 'solde_initial' => Erp::nombre($d['solde_initial'] ?? 0),
+            'seuil' => ($d['seuil'] ?? '') !== '' ? Erp::nombre($d['seuil']) : null]);
+        Erp::journal('Création de compte de trésorerie', 'compte', $c->id, $c->nom);
+
+        return back()->with('ok', 'Compte créé.');
+    }
+
+    public function clotures()
+    {
+        return view('tresorerie.clotures', [
+            'comptes' => Compte::where('type', 'caisse')->orderBy('nom')->get(),
+            'clotures' => Cloture::with(['compte', 'user'])->orderByDesc('date')->orderByDesc('id')->limit(60)->get(),
+        ]);
+    }
+
+    public function cloturer(Request $r)
+    {
+        $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'date' => 'required|date|before_or_equal:today', 'compte_reel' => 'required', 'justification' => 'nullable|string|max:250']);
+        $theorique = Compte::find($d['compte_id'])->solde($d['date']);
+        $reel = Erp::nombre($d['compte_reel']);
+        $ecart = round($reel - $theorique, 2);
+        if (abs($ecart) > 0.005 && empty($d['justification'])) {
+            return back()->withInput()->withErrors(['justification' => 'Un écart de '.Erp::fmt($ecart).' est constaté : la justification est obligatoire.']);
+        }
+        $c = Cloture::create(['compte_id' => $d['compte_id'], 'date' => $d['date'], 'theorique' => $theorique, 'compte_reel' => $reel, 'ecart' => $ecart,
+            'justification' => $d['justification'] ?? null, 'user_id' => $r->user()->id]);
+        Erp::journal('Clôture de caisse', 'cloture', $c->id, 'Écart : '.Erp::fmt($ecart));
+
+        return back()->with('ok', 'Clôture enregistrée.');
+    }
+
+    public function echeancier()
+    {
+        $factures = Facture::with('tiers')->where('annulee', false)->orderBy('echeance')->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $tranche = function ($f) {
+            $j = $f->echeance->diffInDays(today(), false);
+
+            return $j <= 0 ? 'Non échu' : ($j <= 30 ? '1 à 30 jours' : ($j <= 60 ? '31 à 60 jours' : 'Plus de 60 jours'));
+        };
+
+        return view('tresorerie.echeancier', $this->listes() + [
+            'factures' => $factures,
+            'anciennete' => collect(['Non échu', '1 à 30 jours', '31 à 60 jours', 'Plus de 60 jours'])->mapWithKeys(fn ($t) => [$t => round($factures->filter(fn ($f) => $tranche($f) === $t)->sum(fn ($f) => Erp::versUsd($f->reste(), $f->devise)), 2)]),
+            'dettes' => Dette::with('tiers')->where('payee', false)->orderBy('echeance')->get(),
+            'fournisseurs' => Tiers::where('type', 'fournisseur')->orderBy('nom')->get(),
+        ]);
+    }
+
+    public function dette(Request $r)
+    {
+        $d = $r->validate(['tiers_id' => 'nullable|exists:tiers,id', 'libelle' => 'required|string|max:190', 'montant' => 'required', 'devise' => 'required|in:USD,CDF',
+            'echeance' => 'required|date', 'projet_id' => 'nullable|exists:projets,id']);
+        $d['montant'] = Erp::nombre($d['montant']);
+        $dette = Dette::create($d);
+        Erp::journal('Enregistrement de dette fournisseur', 'dette', $dette->id, $dette->libelle);
+
+        return back()->with('ok', 'Dette fournisseur enregistrée.');
+    }
+
+    public function payerDette(Request $r, Dette $dette)
+    {
+        abort_if($dette->payee, 422, 'Dette déjà payée.');
+        $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);
+        $compte = Compte::find($d['compte_id']);
+        if (! $r->user()->peut('valider') && Caisse::depasseSeuil($dette->montant, $dette->devise)) {
+            return back()->withErrors(['compte_id' => 'Ce paiement dépasse le seuil de validation : il doit être effectué par la direction ou passer par une demande de dépense.']);
+        }
+        \DB::transaction(function () use ($dette, $compte) {
+            Caisse::enregistrer(['compte_id' => $compte->id, 'sens' => 'sortie', 'montant' => Erp::convertir($dette->montant, $dette->devise, $compte->devise),
+                'tiers_id' => $dette->tiers_id, 'projet_id' => $dette->projet_id, 'dette_id' => $dette->id, 'libelle' => 'Paiement fournisseur : '.$dette->libelle,
+                'categorie_id' => Categorie::where('sens', 'depense')->where('nom', 'like', 'Achats%')->value('id')]);
+            $dette->update(['payee' => true]);
+        });
+
+        return back()->with('ok', 'Dette payée.');
+    }
+
+    /** Plan de trésorerie prévisionnel sur 3 mois glissants, consolidé en USD. */
+    public static function previsionnelDonnees(): array
+    {
+        $solde = round(Compte::all()->sum(fn ($c) => Erp::versUsd($c->solde(), $c->devise)), 2);
+        $factures = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $dettes = Dette::where('payee', false)->get();
+        $demandes = round(Demande::where('statut', 'Approuvée')->get()->sum(fn ($d) => Erp::versUsd($d->montant, $d->devise)), 2);
+        $charges = round(Charge::where('actif', true)->get()->sum(fn ($c) => Erp::versUsd($c->montant, $c->devise)), 2);
+        $opps = Opportunite::whereNotIn('etape', ['Gagné', 'Perdu'])->whereNotNull('date_prevue')->get();
+        $mois = [];
+        for ($i = 0; $i < 3; $i++) {
+            $debut = today()->startOfMonth()->addMonthsNoOverflow($i);
+            $fin = $debut->copy()->endOfMonth();
+            // Les échéances déjà dépassées sont attendues dès le premier mois
+            $dans = fn ($date) => $date && ($i === 0 ? $date->lte($fin) : $date->between($debut, $fin));
+            $encaissements = round($factures->filter(fn ($f) => $dans($f->echeance))->sum(fn ($f) => Erp::versUsd($f->reste(), $f->devise)), 2);
+            $fournisseurs = round($dettes->filter(fn ($d) => $dans($d->echeance))->sum(fn ($d) => Erp::versUsd($d->montant, $d->devise)), 2);
+            $sorties = round($fournisseurs + $charges + ($i === 0 ? $demandes : 0), 2);
+            $m = ['libelle' => ucfirst($debut->translatedFormat('F Y')), 'ouverture' => $solde, 'encaissements' => $encaissements, 'fournisseurs' => $fournisseurs,
+                'charges' => $charges, 'demandes' => $i === 0 ? $demandes : 0, 'sorties' => $sorties,
+                'pipeline' => round($opps->filter(fn ($o) => $dans($o->date_prevue))->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise) * $o->probabilite / 100), 2)];
+            $solde = $m['cloture'] = round($solde + $encaissements - $sorties, 2);
+            $mois[] = $m;
+        }
+
+        return $mois;
+    }
+
+    public function previsionnel()
+    {
+        return view('tresorerie.previsionnel', ['mois' => self::previsionnelDonnees(), 'charges' => Charge::where('actif', true)->orderBy('libelle')->get()]);
+    }
+
+    public function charge(Request $r)
+    {
+        $d = $r->validate(['libelle' => 'required|string|max:190', 'montant' => 'required', 'devise' => 'required|in:USD,CDF']);
+        Charge::create(['libelle' => $d['libelle'], 'montant' => Erp::nombre($d['montant']), 'devise' => $d['devise']]);
+
+        return back()->with('ok', 'Charge récurrente ajoutée.');
+    }
+
+    public function retirerCharge(Charge $charge)
+    {
+        $charge->update(['actif' => false]);
+
+        return back()->with('ok', 'Charge récurrente retirée.');
+    }
+
+    /** Comparaison prévu / réalisé par catégorie pour un mois (montants en USD). */
+    public function prevuRealise(Request $r)
+    {
+        $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? $r->query('mois') : today()->format('Y-m');
+        $debut = \Illuminate\Support\Carbon::parse($mois.'-01');
+        $reel = Operation::reelles()->whereDate('date', '>=', $debut->toDateString())->whereDate('date', '<=', $debut->copy()->endOfMonth()->toDateString())
+            ->selectRaw('categorie_id, SUM(montant_usd) m')->groupBy('categorie_id')->pluck('m', 'categorie_id');
+        $prevu = \App\Models\Prevision::where('mois', $mois)->pluck('montant_usd', 'categorie_id');
+        $lignes = Categorie::orderBy('sens')->orderBy('nom')->get()->map(fn ($c) => ['categorie' => $c, 'prevu' => (float) ($prevu[$c->id] ?? 0), 'reel' => round((float) ($reel[$c->id] ?? 0), 2)]);
+
+        return view('tresorerie.prevu-realise', ['mois' => $mois, 'debut' => $debut, 'recettes' => $lignes->where('categorie.sens', 'recette'), 'depenses' => $lignes->where('categorie.sens', 'depense')]);
+    }
+
+    public function enregistrerPrevisions(Request $r)
+    {
+        $d = $r->validate(['mois' => ['required', 'regex:/^\d{4}-\d{2}$/'], 'prevu' => 'array']);
+        foreach ($r->input('prevu', []) as $categorie => $montant) {
+            if (! Categorie::whereKey($categorie)->exists()) {
+                continue;
+            }
+            $m = max(Erp::nombre($montant), 0);
+            if ($m > 0) {
+                \App\Models\Prevision::updateOrCreate(['mois' => $d['mois'], 'categorie_id' => $categorie], ['montant_usd' => $m]);
+            } else {
+                \App\Models\Prevision::where(['mois' => $d['mois'], 'categorie_id' => $categorie])->delete();
+            }
+        }
+        if ($r->boolean('reconduire')) {
+            $suivant = \Illuminate\Support\Carbon::parse($d['mois'].'-01')->addMonthNoOverflow()->format('Y-m');
+            foreach (\App\Models\Prevision::where('mois', $d['mois'])->get() as $p) {
+                \App\Models\Prevision::firstOrCreate(['mois' => $suivant, 'categorie_id' => $p->categorie_id], ['montant_usd' => $p->montant_usd]);
+            }
+        }
+
+        return redirect('/tresorerie/prevu-realise?mois='.$d['mois'])->with('ok', 'Prévisions enregistrées.');
+    }
+
+    public function rapports(Request $r)
+    {
+        $du = $r->input('du', today()->startOfMonth()->toDateString());
+        $au = $r->input('au', today()->toDateString());
+        $ops = Operation::reelles()->with(['categorie', 'projet'])->whereDate('date', '>=', $du)->whereDate('date', '<=', $au)->get();
+        $par = fn ($sens, $cle) => $ops->where('sens', $sens)->groupBy($cle)->map(fn ($c) => round($c->sum('montant_usd'), 2))->sortDesc();
+
+        return view('tresorerie.rapports', [
+            'du' => $du, 'au' => $au,
+            'recettes' => $par('entree', fn ($o) => $o->categorie?->nom ?? 'Sans catégorie'), 'depenses' => $par('sortie', fn ($o) => $o->categorie?->nom ?? 'Sans catégorie'),
+            'parProjet' => $ops->whereNotNull('projet_id')->groupBy(fn ($o) => $o->projet->nom)->map(fn ($c) => [
+                'entrees' => round($c->where('sens', 'entree')->sum('montant_usd'), 2), 'sorties' => round($c->where('sens', 'sortie')->sum('montant_usd'), 2)]),
+            'parMois' => Operation::reelles()->where('date', '>=', today()->subMonthsNoOverflow(5)->startOfMonth())->get()->groupBy(fn ($o) => $o->date->format('Y-m'))->sortKeys()->map(fn ($c) => [
+                'entrees' => round($c->where('sens', 'entree')->sum('montant_usd'), 2), 'sorties' => round($c->where('sens', 'sortie')->sum('montant_usd'), 2)]),
+        ]);
+    }
+}

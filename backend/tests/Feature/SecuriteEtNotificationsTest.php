@@ -1,0 +1,176 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\MessageErp;
+use App\Models\Compte;
+use App\Models\Demande;
+use App\Models\Facture;
+use App\Models\Projet;
+use App\Models\Relance;
+use App\Models\Tiers;
+use App\Models\User;
+use App\Support\DeuxFacteurs;
+use App\Support\Vente;
+use Database\Seeders\ReferenceSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class SecuriteEtNotificationsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        ReferenceSeeder::semer();
+    }
+
+    private function user(string $role, bool $deuxFacteurs = true): User
+    {
+        $u = User::create(['name' => ucfirst($role), 'email' => "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
+        if ($deuxFacteurs && DeuxFacteurs::obligatoire($u)) {
+            $u->forceFill(['deux_facteurs_secret' => encrypt(self::SECRET), 'deux_facteurs_actif_le' => now()])->save();
+        }
+
+        return $u->fresh();
+    }
+
+    private function codeActuel(): string
+    {
+        return DeuxFacteurs::code(self::SECRET, intdiv(time(), 30));
+    }
+
+    public function test_totp_conforme_au_vecteur_de_la_rfc_6238(): void
+    {
+        // Vecteur de test officiel : secret "12345678901234567890", t = 59 s → 94287082 (8 chiffres) → 287082 sur 6 chiffres
+        $this->assertSame('287082', DeuxFacteurs::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1));
+    }
+
+    public function test_un_code_ne_peut_pas_etre_rejoue_et_les_codes_de_secours_servent_une_fois(): void
+    {
+        $u = $this->user('financier');
+        $code = $this->codeActuel();
+        $this->assertTrue(DeuxFacteurs::valider($u, $code));
+        $this->assertFalse(DeuxFacteurs::valider($u->fresh(), $code), 'le même code ne doit pas servir deux fois');
+
+        $codes = DeuxFacteurs::nouveauxCodesSecours($u);
+        $this->assertCount(8, $codes);
+        $this->assertTrue(DeuxFacteurs::valider($u->fresh(), strtolower($codes[0])));
+        $this->assertFalse(DeuxFacteurs::valider($u->fresh(), $codes[0]));
+        $this->assertTrue(DeuxFacteurs::valider($u->fresh(), $codes[1]));
+    }
+
+    public function test_les_profils_sensibles_doivent_activer_la_double_authentification(): void
+    {
+        $sans = $this->user('direction', false);
+        $this->actingAs($sans)->get('/tresorerie')->assertRedirect('/securite');
+        $this->actingAs($sans)->get('/securite')->assertOk();
+        $this->post('/securite/desactiver', ['password' => 'motdepasse1'])->assertForbidden();
+
+        // Facultative pour un commercial
+        $commercial = $this->user('commercial');
+        $this->actingAs($commercial)->get('/')->assertOk();
+    }
+
+    public function test_codes_faux_verrouillent_le_compte_meme_avec_le_bon_mot_de_passe(): void
+    {
+        $this->user('admin');
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/connexion', ['email' => 'admin@test.cd', 'password' => 'motdepasse1'])->assertRedirect('/connexion/code');
+            $this->post('/connexion/code', ['code' => '000000']);
+        }
+        $this->assertTrue(User::first()->verrou_jusqua->isFuture());
+        [$u, $erreur] = \App\Support\Connexion::tenter('admin@test.cd', 'motdepasse1');
+        $this->assertNull($u);
+        $this->assertStringContainsString('verrouillé', $erreur);
+        // Et la 11e tentative de la minute est de toute façon bloquée par la limite anti-attaque
+        $this->post('/connexion', ['email' => 'admin@test.cd', 'password' => 'motdepasse1'])->assertStatus(429);
+        $this->assertGuest();
+    }
+
+    public function test_api_mobile_demande_le_code(): void
+    {
+        $this->user('financier');
+        $this->postJson('/api/connexion', ['email' => 'financier@test.cd', 'password' => 'motdepasse1'])->assertStatus(422)->assertJsonPath('code_requis', true);
+        $this->postJson('/api/connexion', ['email' => 'financier@test.cd', 'password' => 'motdepasse1', 'code' => '000000'])->assertStatus(422);
+        $this->postJson('/api/connexion', ['email' => 'financier@test.cd', 'password' => 'motdepasse1', 'code' => $this->codeActuel()])->assertOk()->assertJsonStructure(['token']);
+
+        $this->user('direction', false);
+        $this->postJson('/api/connexion', ['email' => 'direction@test.cd', 'password' => 'motdepasse1'])->assertStatus(422)->assertJsonMissingPath('token');
+    }
+
+    public function test_administrateur_reinitialise_la_double_authentification(): void
+    {
+        $admin = $this->user('admin');
+        $financier = $this->user('financier');
+        $this->actingAs($admin)->post("/admin/utilisateurs/{$financier->id}/reinitialiser-2fa")->assertRedirect();
+        $this->assertNull($financier->fresh()->deux_facteurs_actif_le);
+        $this->post("/admin/utilisateurs/{$admin->id}/reinitialiser-2fa")->assertStatus(422);
+    }
+
+    public function test_notifications_des_demandes_et_des_jalons(): void
+    {
+        Mail::fake();
+        $chef = $this->user('chef_projet');
+        $direction = $this->user('direction');
+        $financier = $this->user('financier');
+        $admin = $this->user('admin');
+        $admin->update(['notifications_email' => false]);
+        $projet = Projet::create(['nom' => 'Chantier', 'chef_id' => $chef->id, 'statut' => 'En cours']);
+
+        $this->actingAs($chef)->post('/demandes', ['montant' => 900, 'devise' => 'USD', 'motif' => 'Ciment', 'projet_id' => $projet->id]);
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('direction@test.cd') && str_contains($m->sujet, 'à valider'));
+        Mail::assertNotSent(MessageErp::class, fn ($m) => $m->hasTo('admin@test.cd'));
+
+        $this->actingAs($direction)->post('/demandes/'.Demande::first()->id.'/decision', ['decision' => 'Approuvée']);
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('chef_projet@test.cd') && str_contains($m->sujet, 'approuvée'));
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('financier@test.cd') && str_contains($m->sujet, 'décaisser'));
+
+        $jalon = $projet->jalons()->create(['nom' => 'Livraison', 'montant' => 500]);
+        $this->actingAs($chef)->post("/jalons/{$jalon->id}/atteint");
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('financier@test.cd') && str_contains($m->sujet, 'Jalon atteint'));
+    }
+
+    public function test_recapitulatif_quotidien(): void
+    {
+        Mail::fake();
+        $commercial = $this->user('commercial');
+        $financier = $this->user('financier');
+        $this->user('chef_projet'); // rien à signaler : aucun e-mail
+        $t = Tiers::create(['nom' => 'Client X', 'type' => 'client', 'commercial_id' => $commercial->id]);
+        Relance::create(['tiers_id' => $t->id, 'libelle' => 'Rappeler', 'echeance' => today()->subDay(), 'user_id' => $commercial->id]);
+        $this->actingAs($financier);
+        Vente::facturer(['tiers_id' => $t->id, 'devise' => 'USD', 'date' => today()->subDays(40)->toDateString(), 'echeance' => today()->subDays(10)->toDateString()], [['designation' => 'Prestation', 'quantite' => 1, 'prix' => 300]]);
+
+        $this->artisan('erp:rappels')->assertSuccessful();
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('commercial@test.cd') && isset($m->blocs['Relances à faire']) && ! isset($m->blocs['Factures en retard']));
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('financier@test.cd') && isset($m->blocs['Factures en retard']));
+        Mail::assertNotSent(MessageErp::class, fn ($m) => $m->hasTo('chef_projet@test.cd'));
+    }
+
+    public function test_pdf_et_envoi_au_client(): void
+    {
+        Mail::fake();
+        $financier = $this->user('financier');
+        $t = Tiers::create(['nom' => 'Société Éléphant', 'type' => 'client', 'email' => 'client@exemple.cd']);
+        $compte = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD']);
+        $this->actingAs($financier);
+        $f = Vente::facturer(['tiers_id' => $t->id, 'devise' => 'USD'], [['designation' => 'Câblage réseau', 'quantite' => 2, 'prix' => 150]]);
+        $op = \App\Support\Caisse::payerFacture($f, $compte, 100, today()->toDateString(), 'Espèces');
+
+        foreach (["/factures/{$f->id}/pdf", "/recus/{$op->id}/pdf"] as $url) {
+            $r = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $r->getContent());
+        }
+        $this->post("/factures/{$f->id}/envoyer", ['email' => 'client@exemple.cd'])->assertRedirect()->assertSessionHas('ok');
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('client@exemple.cd') && $m->nomPdf === "Facture-{$f->numero}.pdf" && str_starts_with($m->pdf, '%PDF'));
+        $this->assertDatabaseHas('journal', ['entite' => 'facture', 'entite_id' => $f->id, 'detail' => 'client@exemple.cd']);
+
+        // Le commercial ne peut ni télécharger ni envoyer une facture
+        $this->actingAs($this->user('commercial'))->get("/factures/{$f->id}/pdf")->assertForbidden();
+    }
+}

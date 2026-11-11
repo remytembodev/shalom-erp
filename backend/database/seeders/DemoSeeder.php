@@ -1,0 +1,109 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Charge;
+use App\Models\Compte;
+use App\Models\Dette;
+use App\Models\Opportunite;
+use App\Models\Service;
+use App\Models\Taux;
+use App\Models\Tiers;
+use App\Models\User;
+use App\Support\Caisse;
+use App\Support\Vente;
+use Illuminate\Database\Seeder;
+
+/**
+ * Données fictives pour découvrir l'application : php artisan db:seed --class=DemoSeeder
+ * À ne jamais lancer sur la base de production.
+ */
+class DemoSeeder extends Seeder
+{
+    public const MOT_DE_PASSE = 'Demo-2026!';
+
+    public function run(): void
+    {
+        abort_if(User::exists(), 1, 'La base contient déjà des utilisateurs : démonstration annulée.');
+        ReferenceSeeder::semer();
+        $u = [];
+        foreach (['admin' => 'Administrateur Démo', 'direction' => 'Directrice Démo', 'commercial' => 'Commercial Démo', 'financier' => 'Caissier Démo', 'chef_projet' => 'Chef de projet Démo'] as $role => $nom) {
+            $u[$role] = User::create(['name' => $nom, 'email' => "$role@demo.local", 'password' => self::MOT_DE_PASSE, 'role' => $role]);
+        }
+        auth()->setUser($u['financier']);
+
+        Taux::create(['date' => today()->subDays(40)->toDateString(), 'usd_cdf' => 2800]);
+        $usd = Compte::create(['nom' => 'Caisse principale USD', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 3200, 'seuil' => 500]);
+        $cdf = Compte::create(['nom' => 'Caisse CDF', 'type' => 'caisse', 'devise' => 'CDF', 'solde_initial' => 1400000]);
+        $banque = Compte::create(['nom' => 'Compte bancaire USD', 'type' => 'banque', 'devise' => 'USD', 'solde_initial' => 12500]);
+        Compte::create(['nom' => 'Mobile money', 'type' => 'mobile_money', 'devise' => 'CDF', 'solde_initial' => 380000, 'seuil' => 500000]);
+        foreach ([['Installation réseau informatique', 1500], ['Maintenance mensuelle', 300], ['Formation du personnel', 450]] as [$nom, $prix]) {
+            Service::create(['nom' => $nom, 'prix' => $prix, 'devise' => 'USD']);
+        }
+        foreach ([['Loyer du bureau', 600, 'USD'], ['Salaires', 2400, 'USD'], ['Internet et téléphone', 250000, 'CDF']] as [$l, $m, $d]) {
+            Charge::create(['libelle' => $l, 'montant' => $m, 'devise' => $d]);
+        }
+
+        $c = $u['commercial']->id;
+        $donnees = [
+            ['Hôtel Bel Horizon', 'Mme Kabeya', '+243810000101', 'Hôtellerie', 'Recommandation', 'Réseau wifi des chambres', 6800, 'Gagné'],
+            ['Clinique Sainte-Anne', 'Dr Mukendi', '+243810000102', 'Santé', 'Terrain', 'Câblage du nouveau bâtiment', 4200, 'Négociation'],
+            ['École Les Lauréats', 'M. Ilunga', '+243810000103', 'Éducation', 'Réseaux sociaux', 'Salle informatique', 9500, 'Devis envoyé'],
+            ['Transkin SARL', 'Mme Tshala', '+243810000104', 'Transport', 'Appel entrant', 'Maintenance annuelle', 3600, 'Besoin qualifié'],
+            ['Pharmacie du Centre', 'M. Kalala', '+243810000105', 'Santé', 'Terrain', 'Caisse et réseau', 1200, 'Contacté'],
+            ['Boulangerie La Mie', 'Mme Ngalula', '+243810000106', 'Commerce', 'Site web', 'Vidéosurveillance', 2100, 'Perdu'],
+            ['ONG Avenir', 'M. Banza', '+243810000107', 'Associatif', 'Recommandation', 'Formation bureautique', 1800, 'Nouveau'],
+        ];
+        foreach ($donnees as $i => [$nom, $contact, $tel, $secteur, $origine, $titre, $montant, $etape]) {
+            $t = Tiers::create(['nom' => $nom, 'contact' => $contact, 'telephone' => $tel, 'secteur' => $secteur, 'origine' => $origine, 'commercial_id' => $c]);
+            $t->interactions()->create(['type' => 'Appel', 'date' => today()->subDays(12 - $i), 'compte_rendu' => 'Premier échange, besoin exprimé : '.mb_strtolower($titre).'.', 'user_id' => $c]);
+            $o = Opportunite::create(['tiers_id' => $t->id, 'titre' => $titre, 'montant' => $montant, 'devise' => 'USD', 'probabilite' => [20, 30, 50, 60, 75, 100, 0][array_search($etape, Opportunite::ETAPES)],
+                'etape' => $etape === 'Gagné' ? 'Négociation' : $etape, 'date_prevue' => today()->addDays(20 + 10 * $i), 'commercial_id' => $c,
+                'motif_perte' => $etape === 'Perdu' ? 'Prix' : null, 'clos_le' => $etape === 'Perdu' ? today()->subDays(5) : null]);
+            if (! in_array($etape, ['Gagné', 'Perdu'])) {
+                $t->relances()->create(['libelle' => 'Relancer '.$contact, 'echeance' => today()->addDays($i - 3), 'user_id' => $c]);
+            }
+            if ($etape === 'Gagné') {
+                $gagnee = $o;
+            }
+        }
+        Tiers::create(['type' => 'fournisseur', 'nom' => 'Kin Matériel Informatique', 'telephone' => '+243810000201']);
+
+        // Un projet complet : opportunité gagnée, tâches, budget, facture d'acompte encaissée, dépenses
+        $projet = Vente::gagner($gagnee);
+        $projet->update(['chef_id' => $u['chef_projet']->id, 'statut' => 'En cours', 'debut' => today()->subDays(10), 'fin' => today()->addDays(35)]);
+        $etudes = $projet->phases()->create(['nom' => 'Études']);
+        $realisation = $projet->phases()->create(['nom' => 'Réalisation']);
+        $precedente = null;
+        foreach ([[$etudes, 'Visite du site et relevés', 'Terminé', -10, -8], [$etudes, 'Plan de câblage', 'Terminé', -7, -4], [$realisation, 'Achat du matériel', 'En cours', -4, -1],
+            [$realisation, 'Pose des bornes wifi', 'À faire', 2, 9], [$realisation, 'Tests et mise en service', 'À faire', 12, 20]] as [$ph, $titre, $statut, $d, $j]) {
+            $tache = $projet->taches()->create(['phase_id' => $ph->id, 'titre' => $titre, 'statut' => $statut, 'debut' => today()->addDays($d), 'echeance' => today()->addDays($j),
+                'responsable_id' => $u['chef_projet']->id, 'priorite' => $j === -1 ? 'Haute' : 'Normale', 'depend_de' => $precedente]);
+            $precedente = $tache->id;
+            if ($statut !== 'À faire') {
+                $tache->temps()->create(['user_id' => $u['chef_projet']->id, 'date' => today()->addDays(min($j, 0)), 'heures' => 6]);
+            }
+        }
+        $tache->commentaires()->create(['user_id' => $u['direction']->id, 'texte' => "Le client souhaite une démonstration le jour de la mise en service."]);
+        foreach (['Loyer' => 600, 'Salaires' => 2400, 'Achats projet' => 2000, 'Prestations de services' => 6000] as $nom => $m) {
+            \App\Models\Prevision::create(['mois' => today()->format('Y-m'), 'categorie_id' => \App\Models\Categorie::where('nom', $nom)->value('id'), 'montant_usd' => $m]);
+        }
+        foreach (['Matériel' => 2600, 'Main-d\'œuvre' => 900, 'Transport' => 200] as $poste => $m) {
+            $projet->budgets()->create(['poste' => $poste, 'montant' => $m]);
+        }
+        $jalon = $projet->jalons()->first();
+        $facture = Vente::facturer(['tiers_id' => $projet->tiers_id, 'projet_id' => $projet->id, 'jalon_id' => $jalon->id, 'devise' => 'USD', 'date' => today()->subDays(9)->toDateString(),
+            'echeance' => today()->subDays(2)->toDateString()], [['designation' => $projet->nom.' — '.$jalon->nom, 'quantite' => 1, 'prix' => $jalon->montant]]);
+        Caisse::payerFacture($facture, $banque, 1500, today()->subDays(6)->toDateString(), 'Virement');
+        $achats = \App\Models\Categorie::where('nom', 'Achats projet')->value('id');
+        Caisse::enregistrer(['compte_id' => $banque->id, 'sens' => 'sortie', 'montant' => 2150, 'date' => today()->subDays(3)->toDateString(), 'categorie_id' => $achats,
+            'projet_id' => $projet->id, 'poste' => 'Matériel', 'libelle' => 'Bornes wifi et switchs', 'mode' => 'Virement']);
+        Caisse::enregistrer(['compte_id' => $usd->id, 'sens' => 'sortie', 'montant' => 120, 'date' => today()->subDays(2)->toDateString(), 'categorie_id' => \App\Models\Categorie::where('nom', 'like', 'Carburant%')->value('id'),
+            'projet_id' => $projet->id, 'poste' => 'Transport', 'libelle' => 'Transport du matériel', 'mode' => 'Espèces']);
+        Caisse::enregistrer(['compte_id' => $cdf->id, 'sens' => 'sortie', 'montant' => 250000, 'date' => today()->subDays(1)->toDateString(),
+            'categorie_id' => \App\Models\Categorie::where('nom', 'Communication')->value('id'), 'libelle' => 'Abonnement internet', 'mode' => 'Espèces']);
+        Dette::create(['tiers_id' => Tiers::where('type', 'fournisseur')->value('id'), 'libelle' => 'Solde câbles réseau', 'montant' => 480, 'devise' => 'USD', 'echeance' => today()->addDays(12), 'projet_id' => $projet->id]);
+        auth()->setUser($u['chef_projet']);
+        \App\Http\Controllers\DemandeController::creer(['montant' => 650, 'devise' => 'USD', 'motif' => 'Location nacelle pour la pose', 'projet_id' => $projet->id, 'poste' => 'Matériel', 'categorie_id' => $achats], $u['chef_projet']);
+    }
+}

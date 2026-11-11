@@ -1,0 +1,121 @@
+@extends('layouts.app')
+@section('titre', $p->nom)
+@section('contenu')
+@php $u = auth()->user(); $voirFinances = $u->role !== 'commercial'; $retards = $p->taches->filter->enRetard(); @endphp
+<div class="entete">
+  <div><h1>{{ $p->nom }} <span class="badge {{ ['En cours' => 'marque', 'Terminé' => 'ok', 'Suspendu' => 'alerte', 'Annulé' => 'danger'][$p->statut] ?? '' }}">{{ $p->statut }}</span></h1>
+    <p>@if ($p->tiers)<a href="/prospects/{{ $p->tiers_id }}">{{ $p->tiers->nom }}</a> · @endif Chef de projet : {{ $p->chef?->name ?? 'non désigné' }} · {{ jour($p->debut) }} → {{ jour($p->fin) }}</p></div>
+  <div class="actions"><a class="btn clair" href="/projets/{{ $p->id }}/gantt">Gantt</a><a class="btn clair" href="/projets/{{ $p->id }}/kanban">Tableau des tâches</a><a class="btn clair" href="/projets/{{ $p->id }}/rapport">Rapport d'avancement</a></div>
+</div>
+@if ($fin['alerte'] === 'depasse')<div class="message danger">Le budget du projet est dépassé : {{ fmt($fin['depenses'], $p->devise) }} dépensés pour {{ fmt($fin['budget'], $p->devise) }} prévus.</div>
+@elseif ($fin['alerte'])<div class="message alerte">80 % du budget est consommé : {{ fmt($fin['depenses'], $p->devise) }} sur {{ fmt($fin['budget'], $p->devise) }}.</div>@endif
+@if ($retards->isNotEmpty())<div class="message alerte">{{ $retards->count() }} tâche(s) en retard : {{ $retards->pluck('titre')->take(4)->implode(', ') }}</div>@endif
+
+@if ($voirFinances)
+<div class="grille">
+  <div class="carte"><div class="etiquette">Contrat</div><div class="chiffre">{{ fmt($p->montant) }} <small>{{ $p->devise }}</small></div></div>
+  <div class="carte"><div class="etiquette">Facturé</div><div class="chiffre">{{ fmt($fin['facture']) }} <small>{{ $p->devise }}</small></div></div>
+  <div class="carte"><div class="etiquette">Encaissé</div><div class="chiffre">{{ fmt($fin['encaisse']) }} <small>{{ $p->devise }}</small></div></div>
+  <div class="carte"><div class="etiquette">Dépenses</div><div class="chiffre">{{ fmt($fin['depenses']) }} <small>{{ $p->devise }}</small></div><div class="note">Budget : {{ fmt($fin['budget']) }}</div></div>
+  <div class="carte"><div class="etiquette">Marge (facturé − dépenses)</div><div class="chiffre">{{ fmt($fin['marge']) }} <small>{{ $p->devise }}</small></div></div>
+</div>
+@endif
+
+<div class="deux">
+<div>
+  <div class="carte">
+    <h2>Tâches <span class="note">— avancement {{ $p->avancement() }} %</span></h2>
+    <div class="barre-av" style="margin-bottom:12px"><span style="width:{{ $p->avancement() }}%"></span></div>
+    @foreach ($p->phases->push(null) as $phase)
+      @php $taches = $p->taches->where('phase_id', $phase?->id)->sortBy('echeance'); @endphp
+      @if ($phase || $taches->isNotEmpty())
+      <h3>{{ $phase?->nom ?? 'Sans phase' }}</h3>
+      @foreach ($taches as $t)
+      <form method="post" action="/taches/{{ $t->id }}" class="ligne" style="margin-bottom:6px;align-items:center">@csrf
+        <span style="flex:1 1 180px"><a href="/taches/{{ $t->id }}">{{ $t->titre }}</a>
+          <span class="note">· {{ $t->responsable?->name ?? 'non attribuée' }}{{ $t->echeance ? ' · '.jour($t->echeance) : '' }}</span>
+          @if ($t->enRetard())<span class="badge danger">En retard</span>@endif @if ($t->bloquee())<span class="badge">En attente d'une autre tâche</span>@endif @if ($t->priorite === 'Haute')<span class="badge alerte">Priorité haute</span>@endif</span>
+        @if ($modifiable || $t->responsable_id === $u->id)
+        <select name="statut" style="width:auto">@foreach (\App\Models\Tache::STATUTS as $s)<option @selected($t->statut === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair petit">OK</button>
+        @else <span class="badge {{ $t->statut === 'Terminé' ? 'ok' : '' }}">{{ $t->statut }}</span>
+        @endif
+      </form>
+      @endforeach
+      @endif
+    @endforeach
+    @if ($p->taches->isEmpty())<p class="note">Aucune tâche.</p>@endif
+    @if ($modifiable)
+    <details style="margin-top:12px"><summary>Ajouter une tâche</summary>
+      <form method="post" action="/projets/{{ $p->id }}/taches">@csrf
+        <div class="champs">
+          <label class="large">Titre<input name="titre" required></label>
+          <label>Phase<select name="phase_id"><option value="">—</option>@foreach ($p->phases->filter() as $ph)<option value="{{ $ph->id }}">{{ $ph->nom }}</option>@endforeach</select></label>
+          <label>Responsable<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></label>
+          <label>Début<input type="date" name="debut"></label>
+          <label>Échéance<input type="date" name="echeance"></label>
+          <label>Priorité<select name="priorite">@foreach (\App\Models\Tache::PRIORITES as $pr)<option @selected($pr === 'Normale')>{{ $pr }}</option>@endforeach</select></label>
+        </div><p><button class="btn">Ajouter la tâche</button></p>
+      </form></details>
+    <form class="ligne" method="post" action="/projets/{{ $p->id }}/phases">@csrf<label>Nouvelle phase<input name="nom" placeholder="Études, Réalisation, Livraison…" required></label><button class="btn clair">Ajouter la phase</button></form>
+    @endif
+  </div>
+
+  <div class="carte">
+    <h2>Documents</h2>
+    @forelse ($p->documents as $d)<p style="margin:0 0 6px"><a href="/documents/{{ $d->id }}">{{ $d->nom }}</a> <span class="note">{{ jour($d->created_at) }} · {{ $d->user?->name }}</span></p>
+    @empty <p class="note">Aucun document (contrat, plans, comptes rendus, photos, procès-verbal).</p>@endforelse
+    @if ($modifiable)
+    <form class="ligne" method="post" action="/projets/{{ $p->id }}/documents" enctype="multipart/form-data">@csrf<label>Ajouter un fichier (10 Mo max.)<input type="file" name="fichier" required></label><button class="btn clair">Joindre</button></form>
+    @endif
+  </div>
+</div>
+<div>
+  <div class="carte">
+    <h2>Jalons de facturation</h2>
+    <table>
+    @forelse ($p->jalons as $j)
+    <tr><td>{{ $j->nom }}<div class="note">{{ jour($j->echeance) }}</div></td>@if ($voirFinances)<td class="n">{{ fmt($j->montant, $p->devise) }}</td>@endif
+      <td>
+        @if ($j->facture)<a href="/factures/{{ $j->facture_id }}" class="badge ok">Facturé {{ $j->facture->numero }}</a>
+        @elseif ($j->atteint)<span class="badge alerte">Atteint, à facturer</span>
+          @if ($u->peut('tresorerie', 'w') && $j->montant > 0)<a class="btn petit" href="/factures/nouvelle?jalon={{ $j->id }}">Créer la facture</a>@endif
+        @elseif ($modifiable)<form method="post" action="/jalons/{{ $j->id }}/atteint">@csrf<button class="btn clair petit">Marquer atteint</button></form>
+        @else<span class="badge">À venir</span>@endif
+      </td></tr>
+    @empty <tr><td class="note">Aucun jalon.</td></tr>
+    @endforelse
+    </table>
+    @if ($modifiable)
+    <form class="ligne" method="post" action="/projets/{{ $p->id }}/jalons" style="margin-top:10px">@csrf
+      <label>Jalon<input name="nom" required></label><label class="etroit">Échéance<input type="date" name="echeance"></label><label class="etroit">Montant<input name="montant" inputmode="decimal"></label><button class="btn clair">Ajouter</button></form>
+    @endif
+  </div>
+
+  @if ($voirFinances)
+  <div class="carte">
+    <h2>Budget et dépenses réelles</h2>
+    <table><tr><th>Poste</th><th class="n">Budget</th><th class="n">Réel</th><th class="n">Écart</th></tr>
+      @foreach ($fin['postes'] as $l)
+      <tr><td>{{ $l['poste'] }}</td><td class="n">{{ fmt($l['budget']) }}</td><td class="n">{{ fmt($l['reel']) }}</td>
+        <td class="n">@if ($l['reel'] > $l['budget'] && $l['reel'] > 0)<span class="badge danger">{{ fmt($l['budget'] - $l['reel']) }}</span>@else{{ fmt($l['budget'] - $l['reel']) }}@endif</td></tr>
+      @endforeach
+      <tfoot><tr><td>Total ({{ $p->devise }})</td><td class="n">{{ fmt($fin['budget']) }}</td><td class="n">{{ fmt($fin['depenses']) }}</td><td class="n">{{ fmt($fin['budget'] - $fin['depenses']) }}</td></tr></tfoot>
+    </table>
+    <p class="note">Les dépenses réelles viennent des décaissements de trésorerie rattachés au projet. @if ($u->peut('demandes'))<a href="/demandes">Faire une demande de dépense</a>@endif</p>
+    @if ($modifiable)
+    <form class="ligne" method="post" action="/projets/{{ $p->id }}/budgets">@csrf
+      <label>Poste<select name="poste">@foreach (\App\Models\Projet::POSTES as $po)<option>{{ $po }}</option>@endforeach</select></label><label>Budget prévu<input name="montant" inputmode="decimal" required></label><button class="btn clair">Définir</button></form>
+    @endif
+  </div>
+  @endif
+
+  @if ($modifiable)
+  <div class="carte"><details><summary>Modifier le projet</summary>
+    <form method="post" action="/projets/{{ $p->id }}">@csrf @include('projets._champs')<p><button class="btn">Mettre à jour</button></p></form></details>
+    <details><summary>Enregistrer ce projet comme modèle</summary>
+      <p class="note">Les phases, tâches, dépendances, budgets et jalons seront repris pour les prochains projets du même type. Les dates sont recalculées à partir du début du nouveau projet.</p>
+      <form class="ligne" method="post" action="/projets/{{ $p->id }}/modele">@csrf<label>Nom du modèle<input name="nom" value="{{ $p->description ?: $p->nom }}" required></label><button class="btn clair">Enregistrer le modèle</button></form></details></div>
+  @endif
+</div>
+</div>
+@endsection

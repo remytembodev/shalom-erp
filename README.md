@@ -1,0 +1,129 @@
+# ERP Shalom Ekenge Services
+
+Gestion des prospects, de la trésorerie et des projets.
+
+- `backend/` — serveur et interface web, en **Laravel 13** (PHP 8.3). Il fournit aussi l'API de l'application mobile.
+- `mobile/` — application Android et iOS, en **React Native (Expo)**.
+
+## Démarrer le serveur (essai sur un ordinateur)
+
+```bash
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan serve
+```
+
+Ouvrez ensuite http://localhost:8000 : le premier écran crée le compte administrateur.
+L'administrateur crée ensuite les utilisateurs, les comptes de trésorerie (caisses, banques, mobile money) et le catalogue de services.
+
+Pour découvrir l'application avec des données fictives, sur une base vide :
+
+```bash
+php artisan migrate:fresh
+php artisan db:seed --class=DemoSeeder
+```
+
+Comptes de démonstration : `admin@demo.local`, `direction@demo.local`, `commercial@demo.local`, `financier@demo.local`, `chef_projet@demo.local` — mot de passe `Demo-2026!`. Ne lancez jamais cette commande sur la base réelle.
+
+À la première connexion, les profils **Direction**, **Caissier / Financier** et **Administrateur** doivent activer la double authentification : installez Google Authenticator ou Microsoft Authenticator sur votre téléphone et scannez le QR code affiché. Les profils Commercial et Chef de projet peuvent l'activer s'ils le souhaitent (menu « Ma sécurité »).
+
+Tests automatiques :
+
+```bash
+php artisan test
+```
+
+## Démarrer l'application mobile
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Scannez le QR code avec l'application Expo Go. Sur l'écran de connexion, saisissez l'adresse du serveur (par exemple `http://192.168.1.10:8000` en essai, en lançant le serveur avec `php artisan serve --host=0.0.0.0`), puis votre e-mail et votre mot de passe.
+
+Pour produire le fichier d'installation Android (APK/AAB) ou iOS, il faut un compte Expo et la commande `eas build`.
+
+## Double authentification
+
+- Obligatoire pour la direction, le financier et l'administrateur : sans elle, ces profils ne voient que la page « Ma sécurité », et l'application mobile refuse la connexion.
+- À l'activation, 8 codes de secours sont affichés une seule fois : à imprimer et ranger. Chacun permet une connexion sans téléphone.
+- Téléphone perdu et plus de codes de secours : un administrateur clique sur « Réinitialiser » dans Administration ; l'utilisateur configure à nouveau son application à la connexion suivante.
+- Les codes faux comptent comme des échecs de connexion : 5 échecs verrouillent le compte 15 minutes.
+- L'heure du serveur et celle du téléphone doivent être justes (à une minute près).
+
+## E-mails
+
+Par défaut (`MAIL_MAILER=log`), les e-mails ne partent pas : ils sont écrits dans `backend/storage/logs/laravel.log`. Pour les envoyer, renseignez le serveur SMTP de votre messagerie dans `backend/.env`, par exemple :
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.votre-hebergeur.com
+MAIL_PORT=587
+MAIL_USERNAME=erp@votre-entreprise.com
+MAIL_PASSWORD=le-mot-de-passe
+MAIL_FROM_ADDRESS="erp@votre-entreprise.com"
+```
+
+(Avec Gmail : `smtp.gmail.com`, port 587, et un « mot de passe d'application » créé dans les réglages de sécurité du compte Google.)
+
+Vérifiez ensuite avec le bouton **Administration → Envoyer un e-mail de test**.
+
+E-mails envoyés par l'ERP :
+
+| Quand | À qui |
+| --- | --- |
+| Demande de dépense au-dessus du seuil | Direction et administrateurs |
+| Décision sur une demande | Le demandeur ; le financier si elle est approuvée |
+| Jalon de projet atteint | Financier et administrateurs, avec le lien pour créer la facture |
+| Chaque matin à 7 h | Chaque utilisateur : ses relances, tâches en retard, budgets en alerte ; pour le financier, factures en retard, dettes à payer, comptes sous le seuil. Rien n'est envoyé s'il n'y a rien à signaler |
+| Sur demande | Le client : devis ou facture en PDF joint (bouton « Envoyer … par e-mail ») |
+
+Chaque utilisateur peut couper ces e-mails dans « Ma sécurité ».
+
+Le récapitulatif du matin est lancé par le planificateur de Laravel. En production, ajoutez cette ligne à la crontab du serveur :
+
+```
+* * * * * cd /chemin/vers/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Pour voir le récapitulatif sans rien envoyer : `php artisan erp:rappels --apercu`.
+
+## PDF
+
+Devis, factures, reçus et rapports d'avancement se téléchargent en PDF depuis leur page (bouton « Télécharger le PDF »). Les coordonnées et mentions légales viennent d'Administration → Paramètres de l'entreprise.
+
+## Mise en production
+
+- Hébergement avec PHP 8.3, HTTPS obligatoire.
+- Dans `.env` : `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…` (utilisée dans les liens des e-mails), `SESSION_SECURE_COOKIE=true`, `APP_TIMEZONE=Africa/Kinshasa` (ou `Africa/Lubumbashi`).
+- Réglages e-mail (voir plus haut) et ligne de crontab pour le récapitulatif quotidien.
+- Base de données : SQLite convient pour démarrer ; passez à MySQL ou PostgreSQL (`DB_CONNECTION`) au-delà d'une dizaine d'utilisateurs simultanés.
+- Sauvegarde quotidienne de la base et du dossier `storage/app` (pièces jointes) vers un autre site.
+
+## Ce qui est couvert
+
+| Module | Fonctions |
+| --- | --- |
+| Socle | Cinq profils et leurs droits, double authentification (obligatoire pour direction, financier, administrateur) avec codes de secours, verrouillage après 5 échecs, journal d'audit, paramètres, sauvegarde |
+| E-mails | Alertes (dépenses à valider, décisions, jalons à facturer), récapitulatif quotidien, envoi des devis et factures au client avec PDF |
+| PDF | Devis, factures, reçus, rapports d'avancement |
+| Prospects | Fiches, détection de doublons, pipeline par étapes, échanges, relances, devis, conversion gagné → client + projet, motif de perte, import/export CSV, rapports |
+| Trésorerie | Comptes USD/CDF, taux du jour, encaissements et décaissements avec justificatif, transferts et change, factures, paiements partiels, reçus, échéancier, dettes fournisseurs, validation des dépenses au-delà d'un seuil, clôture de caisse, rapprochement bancaire avec import du relevé, prévisionnel 3 mois, comparaison prévu / réalisé par catégorie, rapports, annulation par écriture inverse |
+| Projets | Fiche, phases, tâches (liste, tableau, Gantt, calendrier), dépendances entre tâches, commentaires, temps passé, charge par personne, modèles de projet, jalons de facturation, budget par poste, dépenses réelles issues de la trésorerie, alertes 80 % et 100 %, rentabilité, documents, rapport d'avancement |
+| Transverse | Recherche globale (limitée aux droits du profil), calendrier commun des échéances |
+| Mobile | Tableau de bord, prospects (création, échanges, relances, appel), demandes de dépense et validation, projets et tâches, saisie hors connexion envoyée au retour du réseau |
+
+## Rapprochement bancaire
+
+Menu Trésorerie → Rapprochement bancaire. Exportez le relevé de votre banque en CSV avec les colonnes `date ; libellé ; montant` (montant négatif pour une sortie) ou `date ; libellé ; débit ; crédit`. À l'import, chaque ligne de même montant qu'une écriture de l'ERP, à 5 jours près, est rapprochée automatiquement ; le reste se pointe à la main. Le « solde pointé » doit être égal au solde du relevé.
+
+## Reste à faire par rapport au cahier des charges
+
+- Notifications par SMS ou WhatsApp (les e-mails sont faits) : il faut choisir un fournisseur d'envoi.
+- Application mobile : les commentaires, le temps passé, le Gantt et le calendrier ne sont disponibles que sur la version web.
+- Fichier d'installation Android / iOS à produire avec un compte Expo (`eas build`).

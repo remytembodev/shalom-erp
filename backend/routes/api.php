@@ -1,0 +1,36 @@
+<?php
+
+use App\Http\Controllers\Api\MobileController as M;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/deconnexion', [M::class, 'deconnexion']);
+    Route::get('/moi', [M::class, 'moi']);
+    Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);
+    Route::get('/reference', [M::class, 'reference']);
+
+    Route::middleware('droit:prospects')->group(function () {
+        Route::get('/prospects', [M::class, 'prospects']);
+        Route::get('/prospects/{tiers}', [M::class, 'prospect']);
+        Route::middleware('droit:prospects,w')->group(function () {
+            Route::post('/prospects', [M::class, 'creerProspect']);
+            Route::post('/prospects/{tiers}/interactions', [M::class, 'interaction']);
+            Route::post('/prospects/{tiers}/relances', [M::class, 'relance']);
+            Route::post('/relances/{relance}/fait', [M::class, 'relanceFaite']);
+        });
+    });
+
+    Route::middleware('droit:demandes')->group(function () {
+        Route::get('/demandes', [M::class, 'demandes']);
+        Route::post('/demandes', [M::class, 'creerDemande']);
+        Route::post('/demandes/{demande}/decision', [M::class, 'deciderDemande'])->middleware('droit:valider');
+    });
+
+    Route::middleware('droit:projets')->group(function () {
+        Route::get('/projets', [M::class, 'projets']);
+        Route::get('/projets/{projet}', [M::class, 'projet']);
+        Route::post('/taches/{tache}', [M::class, 'majTache']);
+    });
+});

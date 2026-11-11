@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Mail\MessageErp;
+use App\Models\Compte;
+use App\Models\Demande;
+use App\Models\Dette;
+use App\Models\Facture;
+use App\Models\Projet;
+use App\Models\Relance;
+use App\Models\Tache;
+use App\Models\User;
+use App\Support\Erp;
+use App\Support\Notifier;
+use Illuminate\Console\Command;
+
+/** Récapitulatif quotidien envoyé à chaque utilisateur : seulement ce qui le concerne, et rien s'il n'y a rien à signaler. */
+class EnvoyerRappels extends Command
+{
+    protected $signature = 'erp:rappels {--apercu : affiche les e-mails sans les envoyer}';
+
+    protected $description = 'Envoie le récapitulatif quotidien par e-mail (relances, tâches, factures, budgets)';
+
+    public function handle(): int
+    {
+        $jour = today();
+        $finance = $this->blocsFinance();
+        $envoyes = 0;
+        foreach (User::where('actif', true)->where('notifications_email', true)->get() as $u) {
+            $blocs = [];
+
+            $relances = Relance::with('tiers')->where('user_id', $u->id)->where('fait', false)->where('echeance', '<=', $jour)->orderBy('echeance')->get();
+            if ($relances->isNotEmpty()) {
+                $blocs['Relances à faire'] = $relances->map(fn ($r) => "{$r->tiers->nom} : {$r->libelle}".($r->echeance->lt($jour) ? ' (en retard depuis le '.$r->echeance->format('d/m/Y').')' : " (aujourd'hui)"))->all();
+            }
+
+            $taches = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->whereNotNull('echeance')->where('echeance', '<=', $jour)->orderBy('echeance')->get();
+            if ($taches->isNotEmpty()) {
+                $blocs['Mes tâches'] = $taches->map(fn ($t) => "{$t->titre} — {$t->projet->nom}".($t->echeance->lt($jour) ? ' (en retard depuis le '.$t->echeance->format('d/m/Y').')' : " (échéance aujourd'hui)"))->all();
+            }
+
+            $projets = Projet::with('budgets')->where('statut', 'En cours')
+                ->when(! $u->peut('valider'), fn ($q) => $q->where('chef_id', $u->id))->get()
+                ->filter(fn ($p) => $u->role !== 'commercial' && $p->alerteBudget());
+            if ($projets->isNotEmpty()) {
+                $blocs['Budgets de projets'] = $projets->map(fn ($p) => "{$p->nom} : ".($p->alerteBudget() === 'depasse' ? 'budget dépassé' : '80 % du budget consommé').' ('.Erp::fmt($p->depenses()).' / '.Erp::fmt($p->budgetTotal(), $p->devise).')')->values()->all();
+            }
+
+            if ($u->peut('tresorerie')) {
+                $blocs += $finance;
+            }
+            if ($u->peut('valider') && ($n = Demande::where('statut', 'En attente')->count())) {
+                $blocs['Validation'] = ["{$n} demande(s) de dépense en attente de votre décision"];
+            }
+
+            if (! $blocs) {
+                continue;
+            }
+            $message = new MessageErp('Votre récapitulatif du '.$jour->format('d/m/Y'), "Bonjour {$u->name}, voici ce qui demande votre attention aujourd'hui.", $blocs, Notifier::url('/'), 'Ouvrir le tableau de bord');
+            if ($this->option('apercu')) {
+                $this->line("== {$u->email}");
+                foreach ($blocs as $titre => $lignes) {
+                    $this->line("  {$titre}");
+                    foreach ($lignes as $l) {
+                        $this->line("   - {$l}");
+                    }
+                }
+            } elseif (Notifier::envoyer($u->email, $message)) {
+                $envoyes++;
+            }
+        }
+        if (! $this->option('apercu')) {
+            $this->info("{$envoyes} récapitulatif(s) envoyé(s).");
+            Erp::journal('Envoi des récapitulatifs quotidiens', null, null, "{$envoyes} e-mail(s)");
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function blocsFinance(): array
+    {
+        $b = [];
+        $retards = Facture::with('tiers')->where('annulee', false)->where('echeance', '<', today())->get()->filter(fn ($f) => $f->reste() > 0.005);
+        if ($retards->isNotEmpty()) {
+            $b['Factures en retard'] = $retards->map(fn ($f) => "{$f->numero} — {$f->tiers->nom} : ".Erp::fmt($f->reste(), $f->devise).' (échue le '.$f->echeance->format('d/m/Y').')')->values()->all();
+        }
+        $dettes = Dette::with('tiers')->where('payee', false)->where('echeance', '<=', today()->addDays(3))->orderBy('echeance')->get();
+        if ($dettes->isNotEmpty()) {
+            $b['Dettes fournisseurs à payer'] = $dettes->map(fn ($d) => ($d->tiers?->nom ?? 'Fournisseur').' : '.$d->libelle.' — '.Erp::fmt($d->montant, $d->devise).' (échéance '.$d->echeance->format('d/m/Y').')')->all();
+        }
+        $comptes = Compte::all()->filter->sousSeuil();
+        if ($comptes->isNotEmpty()) {
+            $b['Comptes sous le seuil d\'alerte'] = $comptes->map(fn ($c) => "{$c->nom} : ".Erp::fmt($c->solde(), $c->devise).' (seuil '.Erp::fmt($c->seuil, $c->devise).')')->values()->all();
+        }
+        $aDecaisser = Demande::where('statut', 'Approuvée')->count();
+        if ($aDecaisser) {
+            $b['Dépenses approuvées à décaisser'] = ["{$aDecaisser} demande(s)"];
+        }
+
+        return $b;
+    }
+}

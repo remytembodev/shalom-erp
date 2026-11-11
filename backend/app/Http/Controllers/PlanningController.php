@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Facture;
+use App\Models\Jalon;
+use App\Models\Projet;
+use App\Models\Relance;
+use App\Models\Tache;
+use App\Models\Temps;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+/** Vues de planification : diagramme de Gantt, calendrier et charge par personne. */
+class PlanningController extends Controller
+{
+    public function gantt(Request $r, Projet $projet)
+    {
+        $projet->load(['tiers', 'phases', 'taches.responsable', 'taches.precedente', 'jalons']);
+        abort_unless($projet->visiblePar($r->user()), 403);
+
+        // Une tâche sans date de début est dessinée sur 3 jours avant son échéance
+        $lignes = $projet->taches->filter(fn ($t) => $t->echeance || $t->debut)->map(function ($t) {
+            $fin = $t->echeance ?? $t->debut->copy()->addDays(2);
+            $debut = $t->debut ?? $fin->copy()->subDays(2);
+
+            return (object) ['t' => $t, 'debut' => $debut, 'fin' => $fin->lt($debut) ? $debut : $fin];
+        })->sortBy(fn ($l) => [$l->t->phase_id ?? PHP_INT_MAX, $l->debut->timestamp])->values();
+
+        $bornes = $lignes->flatMap(fn ($l) => [$l->debut, $l->fin])->merge($projet->jalons->pluck('echeance')->filter())->merge(array_filter([$projet->debut, $projet->fin]));
+        $min = ($bornes->min() ?? today())->copy()->startOfWeek();
+        $max = ($bornes->max() ?? today()->addDays(14))->copy()->endOfWeek();
+
+        return view('projets.gantt', ['p' => $projet, 'lignes' => $lignes, 'min' => $min, 'jours' => (int) $min->diffInDays($max) + 1,
+            'sansDate' => $projet->taches->filter(fn ($t) => ! $t->echeance && ! $t->debut)]);
+    }
+
+    public function calendrier(Request $r)
+    {
+        $u = $r->user();
+        $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
+        $du = $mois->copy()->startOfWeek();
+        $au = $mois->copy()->endOfMonth()->endOfWeek();
+        $ev = collect();
+        $ajouter = fn ($date, $type, $texte, $lien, $ton = '') => $ev->push(['jour' => $date->toDateString(), 'type' => $type, 'texte' => $texte, 'lien' => $lien, 'ton' => $ton]);
+
+        $projets = Projet::with('tiers')->whereNotIn('statut', ['Annulé'])->get()->filter->visiblePar($u)->keyBy('id');
+        $miennes = $r->boolean('miennes');
+        Tache::with('projet')->whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])
+            ->when($miennes, fn ($q) => $q->where('responsable_id', $u->id))->get()
+            ->each(fn ($t) => $ajouter($t->echeance, 'Tâche', $t->titre, "/taches/{$t->id}", $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : 'marque')));
+        if (! $miennes) {
+            Jalon::whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])->get()
+                ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
+        }
+        if ($u->peut('prospects')) {
+            Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])
+                ->when($miennes || ! $u->peut('valider'), fn ($q) => $q->where('user_id', $u->id))->get()
+                ->each(fn ($x) => $ajouter($x->echeance, 'Relance', $x->tiers->nom.' : '.$x->libelle, "/prospects/{$x->tiers_id}", $x->enRetard() ? 'danger' : ''));
+        }
+        if ($u->peut('tresorerie') && ! $miennes) {
+            Facture::with('tiers')->where('annulee', false)->whereBetween('echeance', [$du, $au])->get()->filter(fn ($f) => $f->reste() > 0.005)
+                ->each(fn ($f) => $ajouter($f->echeance, 'Facture', "{$f->numero} — {$f->tiers->nom}", "/factures/{$f->id}", $f->enRetard() ? 'danger' : 'alerte'));
+        }
+
+        $semaines = [];
+        for ($j = $du->copy(); $j->lte($au); $j->addDay()) {
+            $semaines[intdiv((int) $du->diffInDays($j), 7)][] = $j->copy();
+        }
+
+        return view('projets.calendrier', ['mois' => $mois, 'semaines' => $semaines, 'ev' => $ev->groupBy('jour'), 'miennes' => $miennes]);
+    }
+
+    /** Charge par personne : tâches ouvertes par semaine sur 4 semaines, retards et heures saisies. */
+    public function charge(Request $r)
+    {
+        abort_if($r->user()->role === 'commercial', 403);
+        $lundi = today()->startOfWeek();
+        $semaines = collect(range(0, 3))->map(fn ($i) => [$lundi->copy()->addWeeks($i), $lundi->copy()->addWeeks($i)->endOfWeek()]);
+        $taches = Tache::with('projet')->where('statut', '!=', 'Terminé')->whereNotNull('responsable_id')
+            ->whereHas('projet', fn ($q) => $q->whereNotIn('statut', ['Terminé', 'Annulé']))->get()->groupBy('responsable_id');
+        $heures = Temps::where('date', '>=', $lundi)->selectRaw('user_id, SUM(heures) h')->groupBy('user_id')->pluck('h', 'user_id');
+        $heuresMois = Temps::where('date', '>=', today()->startOfMonth())->selectRaw('user_id, SUM(heures) h')->groupBy('user_id')->pluck('h', 'user_id');
+
+        $lignes = User::where('actif', true)->orderBy('name')->get()->map(function ($u) use ($taches, $semaines, $heures, $heuresMois, $lundi) {
+            $t = $taches[$u->id] ?? collect();
+
+            return ['user' => $u, 'ouvertes' => $t->count(), 'retard' => $t->filter->enRetard(), 'sansDate' => $t->whereNull('echeance')->count(),
+                'semaines' => $semaines->map(fn ($s) => $t->filter(fn ($x) => $x->echeance && $x->echeance->between($s[0], $s[1])))->all(),
+                'heures' => (float) ($heures[$u->id] ?? 0), 'heuresMois' => (float) ($heuresMois[$u->id] ?? 0)];
+        })->filter(fn ($l) => $l['ouvertes'] || $l['heuresMois'] || in_array($l['user']->role, ['chef_projet']))->values();
+
+        return view('projets.charge', ['lignes' => $lignes, 'semaines' => $semaines]);
+    }
+}

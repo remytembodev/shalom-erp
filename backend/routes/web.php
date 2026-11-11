@@ -1,0 +1,159 @@
+<?php
+
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemandeController;
+use App\Http\Controllers\DevisController;
+use App\Http\Controllers\FactureController;
+use App\Http\Controllers\FichierController;
+use App\Http\Controllers\OpportuniteController;
+use App\Http\Controllers\PdfController;
+use App\Http\Controllers\PlanningController;
+use App\Http\Controllers\RapprochementController;
+use App\Http\Controllers\RechercheController;
+use App\Http\Controllers\TacheController;
+use App\Http\Controllers\ProjetController;
+use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\SecuriteController;
+use App\Http\Controllers\TresorerieController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/installation', [AuthController::class, 'installation']);
+Route::post('/installation', [AuthController::class, 'installer']);
+Route::get('/connexion', [AuthController::class, 'formulaire'])->name('login');
+Route::post('/connexion', [AuthController::class, 'connecter'])->middleware('throttle:10,1');
+Route::get('/connexion/code', [AuthController::class, 'formulaireCode']);
+Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middleware('throttle:10,1');
+
+Route::middleware(['auth', 'deux_facteurs'])->group(function () {
+    Route::post('/deconnexion', [AuthController::class, 'deconnecter']);
+    Route::get('/securite', [SecuriteController::class, 'index']);
+    Route::post('/securite/activer', [SecuriteController::class, 'activer']);
+    Route::post('/securite/codes', [SecuriteController::class, 'regenererCodes']);
+    Route::post('/securite/desactiver', [SecuriteController::class, 'desactiver']);
+    Route::post('/securite/mot-de-passe', [SecuriteController::class, 'motDePasse']);
+    Route::post('/securite/notifications', [SecuriteController::class, 'notifications']);
+    Route::get('/', DashboardController::class);
+    Route::get('/recherche', RechercheController::class);
+    Route::get('/calendrier', [PlanningController::class, 'calendrier']);
+
+    // --- Prospects ---
+    Route::middleware('droit:prospects')->group(function () {
+        Route::get('/prospects', [ProspectController::class, 'index']);
+        Route::get('/prospects/export', [ProspectController::class, 'export']);
+        Route::get('/prospects/rapports', [ProspectController::class, 'rapports']);
+        Route::get('/pipeline', [OpportuniteController::class, 'pipeline']);
+        Route::middleware('droit:prospects,w')->group(function () {
+            Route::get('/prospects/nouveau', [ProspectController::class, 'create']);
+            Route::post('/prospects', [ProspectController::class, 'store']);
+            Route::post('/prospects/import', [ProspectController::class, 'import']);
+            Route::post('/prospects/{tiers}', [ProspectController::class, 'update']);
+            Route::post('/prospects/{tiers}/interactions', [ProspectController::class, 'interaction']);
+            Route::post('/prospects/{tiers}/relances', [ProspectController::class, 'relance']);
+            Route::post('/prospects/{tiers}/documents', [ProspectController::class, 'document']);
+            Route::post('/relances/{relance}/fait', [ProspectController::class, 'relanceFaite']);
+            Route::post('/opportunites', [OpportuniteController::class, 'store']);
+            Route::post('/opportunites/{opportunite}', [OpportuniteController::class, 'update']);
+            Route::post('/opportunites/{opportunite}/etape', [OpportuniteController::class, 'etape']);
+            Route::get('/devis/nouveau', [DevisController::class, 'create']);
+            Route::post('/devis', [DevisController::class, 'store']);
+            Route::post('/devis/{devis}/statut', [DevisController::class, 'statut']);
+            Route::post('/devis/{devis}/envoyer', [PdfController::class, 'envoyerDevis']);
+        });
+        Route::get('/prospects/{tiers}', [ProspectController::class, 'show']);
+        Route::get('/opportunites/{opportunite}', [OpportuniteController::class, 'show']);
+        Route::get('/devis/{devis}', [DevisController::class, 'show']);
+        Route::get('/devis/{devis}/pdf', [PdfController::class, 'devis']);
+    });
+
+    // --- Trésorerie ---
+    Route::middleware('droit:tresorerie')->group(function () {
+        Route::get('/tresorerie', [TresorerieController::class, 'index']);
+        Route::get('/tresorerie/operations', [TresorerieController::class, 'operations']);
+        Route::get('/tresorerie/clotures', [TresorerieController::class, 'clotures']);
+        Route::get('/tresorerie/echeancier', [TresorerieController::class, 'echeancier']);
+        Route::get('/tresorerie/previsionnel', [TresorerieController::class, 'previsionnel']);
+        Route::get('/tresorerie/rapports', [TresorerieController::class, 'rapports']);
+        Route::get('/tresorerie/prevu-realise', [TresorerieController::class, 'prevuRealise']);
+        Route::get('/tresorerie/rapprochement', [RapprochementController::class, 'index']);
+        Route::get('/factures', [FactureController::class, 'index']);
+        Route::get('/justificatifs/{operation}', [FichierController::class, 'justificatif']);
+        Route::get('/recus/{operation}', [FactureController::class, 'recu']);
+        Route::get('/recus/{operation}/pdf', [PdfController::class, 'recu']);
+        Route::middleware('droit:tresorerie,w')->group(function () {
+            Route::post('/tresorerie/operations', [TresorerieController::class, 'storeOperation']);
+            Route::post('/tresorerie/operations/{operation}/annuler', [TresorerieController::class, 'annuler']);
+            Route::post('/tresorerie/transferts', [TresorerieController::class, 'transfert']);
+            Route::post('/tresorerie/taux', [TresorerieController::class, 'taux']);
+            Route::post('/tresorerie/comptes', [TresorerieController::class, 'compte']);
+            Route::post('/tresorerie/clotures', [TresorerieController::class, 'cloturer']);
+            Route::post('/tresorerie/dettes', [TresorerieController::class, 'dette']);
+            Route::post('/tresorerie/dettes/{dette}/payer', [TresorerieController::class, 'payerDette']);
+            Route::post('/tresorerie/prevu-realise', [TresorerieController::class, 'enregistrerPrevisions']);
+            Route::post('/tresorerie/rapprochement/import', [RapprochementController::class, 'importer']);
+            Route::post('/tresorerie/rapprochement/pointer', [RapprochementController::class, 'pointer']);
+            Route::post('/tresorerie/rapprochement/depointer/{operation}', [RapprochementController::class, 'depointer']);
+            Route::post('/tresorerie/rapprochement/lignes/{ligne}/retirer', [RapprochementController::class, 'supprimerLigne']);
+            Route::post('/tresorerie/charges', [TresorerieController::class, 'charge']);
+            Route::post('/tresorerie/charges/{charge}/retirer', [TresorerieController::class, 'retirerCharge']);
+            Route::get('/factures/nouvelle', [FactureController::class, 'create']);
+            Route::post('/factures', [FactureController::class, 'store']);
+            Route::post('/factures/{facture}/paiements', [FactureController::class, 'paiement']);
+            Route::post('/factures/{facture}/annuler', [FactureController::class, 'annuler']);
+            Route::post('/factures/{facture}/envoyer', [PdfController::class, 'envoyerFacture']);
+            Route::post('/demandes/{demande}/payer', [DemandeController::class, 'payer']);
+        });
+        Route::get('/factures/{facture}', [FactureController::class, 'show']);
+        Route::get('/factures/{facture}/pdf', [PdfController::class, 'facture']);
+    });
+
+    // --- Demandes de dépense ---
+    Route::middleware('droit:demandes')->group(function () {
+        Route::get('/demandes', [DemandeController::class, 'index']);
+        Route::post('/demandes', [DemandeController::class, 'store']);
+        Route::post('/demandes/{demande}/decision', [DemandeController::class, 'decision'])->middleware('droit:valider');
+    });
+
+    // --- Projets ---
+    Route::middleware('droit:projets')->group(function () {
+        Route::get('/projets', [ProjetController::class, 'index']);
+        Route::get('/projets/charge', [PlanningController::class, 'charge']);
+        Route::get('/projets/nouveau', [ProjetController::class, 'create'])->middleware('droit:projets,w');
+        Route::post('/projets', [ProjetController::class, 'store'])->middleware('droit:projets,w');
+        Route::get('/projets/{projet}', [ProjetController::class, 'show']);
+        Route::get('/projets/{projet}/kanban', [ProjetController::class, 'kanban']);
+        Route::get('/projets/{projet}/gantt', [PlanningController::class, 'gantt']);
+        Route::get('/projets/{projet}/rapport', [ProjetController::class, 'rapport']);
+        Route::get('/projets/{projet}/rapport/pdf', [PdfController::class, 'rapport']);
+        Route::post('/projets/{projet}', [ProjetController::class, 'update']);
+        Route::post('/projets/{projet}/phases', [ProjetController::class, 'phase']);
+        Route::post('/projets/{projet}/taches', [ProjetController::class, 'tache']);
+        Route::post('/projets/{projet}/jalons', [ProjetController::class, 'jalon']);
+        Route::post('/projets/{projet}/budgets', [ProjetController::class, 'budget']);
+        Route::post('/projets/{projet}/documents', [ProjetController::class, 'document']);
+        Route::post('/taches/{tache}', [ProjetController::class, 'majTache']);
+        Route::get('/taches/{tache}', [TacheController::class, 'show']);
+        Route::post('/taches/{tache}/details', [TacheController::class, 'update']);
+        Route::post('/taches/{tache}/commentaires', [TacheController::class, 'commenter']);
+        Route::post('/taches/{tache}/temps', [TacheController::class, 'temps']);
+        Route::post('/projets/{projet}/modele', [ProjetController::class, 'enregistrerModele']);
+        Route::post('/modeles/{modele}/supprimer', [ProjetController::class, 'supprimerModele'])->middleware('droit:projets,w');
+        Route::post('/jalons/{jalon}/atteint', [ProjetController::class, 'jalonAtteint']);
+    });
+    Route::get('/documents/{document}', [FichierController::class, 'document']);
+
+    // --- Administration ---
+    Route::middleware('droit:admin')->prefix('admin')->group(function () {
+        Route::get('/', [AdminController::class, 'index']);
+        Route::post('/utilisateurs', [AdminController::class, 'utilisateur']);
+        Route::post('/utilisateurs/{user}', [AdminController::class, 'majUtilisateur']);
+        Route::post('/utilisateurs/{user}/reinitialiser-2fa', [AdminController::class, 'reinitialiserDeuxFacteurs']);
+        Route::post('/email-test', [AdminController::class, 'emailTest']);
+        Route::post('/parametres', [AdminController::class, 'parametres']);
+        Route::post('/services', [AdminController::class, 'service']);
+        Route::post('/categories', [AdminController::class, 'categorie']);
+        Route::get('/journal', [AdminController::class, 'journal']);
+        Route::get('/sauvegarde', [AdminController::class, 'sauvegarde']);
+    });
+});

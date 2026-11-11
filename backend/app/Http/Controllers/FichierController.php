@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Document;
+use App\Models\Operation;
+use App\Models\Projet;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+/** Les fichiers ne sont jamais publics : chaque téléchargement vérifie les droits. */
+class FichierController extends Controller
+{
+    public function document(Request $r, Document $document)
+    {
+        $u = $r->user();
+        $ok = $document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : $u->peut('prospects');
+        abort_unless($ok, 403);
+
+        return Storage::download($document->fichier, $document->nom);
+    }
+
+    public function justificatif(Operation $operation)
+    {
+        abort_unless($operation->justificatif, 404);
+
+        return Storage::response($operation->justificatif);
+    }
+}
