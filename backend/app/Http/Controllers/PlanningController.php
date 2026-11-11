@@ -42,11 +42,24 @@ class PlanningController extends Controller
         $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
         $du = $mois->copy()->startOfWeek();
         $au = $mois->copy()->endOfMonth()->endOfWeek();
+        $miennes = $r->boolean('miennes');
+        $ev = self::evenements($u, $du, $au, $miennes);
+
+        $semaines = [];
+        for ($j = $du->copy(); $j->lte($au); $j->addDay()) {
+            $semaines[intdiv((int) $du->diffInDays($j), 7)][] = $j->copy();
+        }
+
+        return view('projets.calendrier', ['mois' => $mois, 'semaines' => $semaines, 'ev' => $ev->groupBy('jour'), 'miennes' => $miennes]);
+    }
+
+    /** Échéances visibles par l'utilisateur entre deux dates (utilisé par le web et le mobile). */
+    public static function evenements(User $u, Carbon $du, Carbon $au, bool $miennes)
+    {
         $ev = collect();
         $ajouter = fn ($date, $type, $texte, $lien, $ton = '') => $ev->push(['jour' => $date->toDateString(), 'type' => $type, 'texte' => $texte, 'lien' => $lien, 'ton' => $ton]);
 
         $projets = Projet::with('tiers')->whereNotIn('statut', ['Annulé'])->get()->filter->visiblePar($u)->keyBy('id');
-        $miennes = $r->boolean('miennes');
         Tache::with('projet')->whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])
             ->when($miennes, fn ($q) => $q->where('responsable_id', $u->id))->get()
             ->each(fn ($t) => $ajouter($t->echeance, 'Tâche', $t->titre, "/taches/{$t->id}", $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : 'marque')));
@@ -64,18 +77,19 @@ class PlanningController extends Controller
                 ->each(fn ($f) => $ajouter($f->echeance, 'Facture', "{$f->numero} — {$f->tiers->nom}", "/factures/{$f->id}", $f->enRetard() ? 'danger' : 'alerte'));
         }
 
-        $semaines = [];
-        for ($j = $du->copy(); $j->lte($au); $j->addDay()) {
-            $semaines[intdiv((int) $du->diffInDays($j), 7)][] = $j->copy();
-        }
-
-        return view('projets.calendrier', ['mois' => $mois, 'semaines' => $semaines, 'ev' => $ev->groupBy('jour'), 'miennes' => $miennes]);
+        return $ev;
     }
 
     /** Charge par personne : tâches ouvertes par semaine sur 4 semaines, retards et heures saisies. */
     public function charge(Request $r)
     {
         abort_if($r->user()->role === 'commercial', 403);
+
+        return view('projets.charge', self::chargeDonnees());
+    }
+
+    public static function chargeDonnees(): array
+    {
         $lundi = today()->startOfWeek();
         $semaines = collect(range(0, 3))->map(fn ($i) => [$lundi->copy()->addWeeks($i), $lundi->copy()->addWeeks($i)->endOfWeek()]);
         $taches = Tache::with('projet')->where('statut', '!=', 'Terminé')->whereNotNull('responsable_id')
@@ -91,6 +105,6 @@ class PlanningController extends Controller
                 'heures' => (float) ($heures[$u->id] ?? 0), 'heuresMois' => (float) ($heuresMois[$u->id] ?? 0)];
         })->filter(fn ($l) => $l['ouvertes'] || $l['heuresMois'] || in_array($l['user']->role, ['chef_projet']))->values();
 
-        return view('projets.charge', ['lignes' => $lignes, 'semaines' => $semaines]);
+        return ['lignes' => $lignes, 'semaines' => $semaines];
     }
 }

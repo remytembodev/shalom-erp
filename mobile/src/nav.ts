@@ -3,6 +3,13 @@ export type Ecran =
   | { nom: 'prospect'; id: number }
   | { nom: 'nouveauProspect' }
   | { nom: 'projet'; id: number }
+  | { nom: 'tache'; id: number }
+  | { nom: 'gantt'; id: number }
+  | { nom: 'calendrier' }
+  | { nom: 'recherche' }
+  | { nom: 'charge' }
   | { nom: 'nouvelleDemande' };
 export type Aller = (e: Ecran) => void;
 export type Onglet = 'accueil' | 'prospects' | 'depenses' | 'projets' | 'compte';
+/** Écran mobile correspondant à un résultat renvoyé par le serveur (null : disponible sur le web seulement). */
+export type Cible = { nom: 'tache' | 'projet' | 'prospect'; id: number } | null;

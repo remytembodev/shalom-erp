@@ -10,6 +10,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/moi', [M::class, 'moi']);
     Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);
     Route::get('/reference', [M::class, 'reference']);
+    Route::get('/calendrier', [M::class, 'calendrier']);
+    Route::get('/recherche', [M::class, 'recherche']);
 
     Route::middleware('droit:prospects')->group(function () {
         Route::get('/prospects', [M::class, 'prospects']);
@@ -32,5 +34,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/projets', [M::class, 'projets']);
         Route::get('/projets/{projet}', [M::class, 'projet']);
         Route::post('/taches/{tache}', [M::class, 'majTache']);
+        Route::get('/taches/{tache}', [M::class, 'tache']);
+        Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
+        Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
+        Route::get('/charge', [M::class, 'charge']);
     });
 });

@@ -55,7 +55,13 @@ class TacheController extends Controller
 
     public function commenter(Request $r, Tache $tache)
     {
-        $t = $this->charger($r, $tache);
+        self::ajouterCommentaire($r, $this->charger($r, $tache));
+
+        return back()->with('ok', 'Commentaire ajouté.');
+    }
+
+    public static function ajouterCommentaire(Request $r, Tache $t): void
+    {
         $d = $r->validate(['texte' => 'required|string|max:3000']);
         $t->commentaires()->create($d + ['user_id' => $r->user()->id]);
         // Sont prévenus : le responsable, le chef de projet et ceux qui ont déjà commenté
@@ -63,20 +69,23 @@ class TacheController extends Controller
         Notifier::utilisateurs(User::whereIn('id', $ids)->get(), new MessageErp(
             "Nouveau commentaire : {$t->titre}", "{$r->user()->name} a commenté la tâche « {$t->titre} » du projet {$t->projet->nom} : ".mb_strimwidth($d['texte'], 0, 400, '…'),
             [], Notifier::url("/taches/{$t->id}"), 'Voir la tâche'));
-
-        return back()->with('ok', 'Commentaire ajouté.');
     }
 
     public function temps(Request $r, Tache $tache)
     {
-        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
-        $d = $r->validate(['date' => 'required|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
-        $h = Erp::nombre($d['heures']);
-        if ($h <= 0 || $h > 24) {
-            return back()->withErrors(['heures' => 'Le nombre d\'heures doit être compris entre 0 et 24.']);
-        }
-        $tache->temps()->create(['date' => $d['date'], 'heures' => $h, 'note' => $d['note'] ?? null, 'user_id' => $r->user()->id]);
+        self::ajouterTemps($r, $tache);
 
         return back()->with('ok', 'Temps enregistré.');
+    }
+
+    public static function ajouterTemps(Request $r, Tache $tache): void
+    {
+        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
+        $d = $r->validate(['date' => 'nullable|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
+        $h = Erp::nombre($d['heures']);
+        if ($h <= 0 || $h > 24) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['heures' => 'Le nombre d\'heures doit être compris entre 0 et 24.']);
+        }
+        $tache->temps()->create(['date' => $d['date'] ?? today()->toDateString(), 'heures' => $h, 'note' => $d['note'] ?? null, 'user_id' => $r->user()->id]);
     }
 }

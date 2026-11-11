@@ -7,13 +7,18 @@ import Accueil from './src/ecrans/Accueil';
 import Compte from './src/ecrans/Compte';
 import Connexion from './src/ecrans/Connexion';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
+import { Calendrier, Charge, Gantt, Recherche } from './src/ecrans/Outils';
 import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
+import FicheTache from './src/ecrans/Tache';
 import { Ecran, Onglet } from './src/nav';
 import { C, Chargement, Message, s } from './src/ui';
 
 const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Mon compte' };
-const TITRES_ECRAN: Record<Ecran['nom'], string> = { prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense' };
+const TITRES_ECRAN: Record<Ecran['nom'], string> = {
+  prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
+  tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
+};
 
 export default function App() {
   const [pret, setPret] = useState(false);
@@ -83,9 +88,14 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   let contenu: React.ReactNode;
   if (ecran?.nom === 'prospect') contenu = <FicheProspect id={ecran.id} types={reference?.types_interaction ?? []} onMessage={notifier} />;
   else if (ecran?.nom === 'nouveauProspect') contenu = <NouveauProspect origines={reference?.origines ?? ['Terrain']} onTermine={terminer} />;
-  else if (ecran?.nom === 'projet') contenu = <FicheProjet id={ecran.id} statuts={reference?.statuts_tache ?? []} onMessage={notifier} />;
+  else if (ecran?.nom === 'projet') contenu = <FicheProjet id={ecran.id} aller={aller} />;
+  else if (ecran?.nom === 'tache') contenu = <FicheTache key={ecran.id} id={ecran.id} statuts={reference?.statuts_tache ?? []} aller={aller} onMessage={notifier} />;
+  else if (ecran?.nom === 'gantt') contenu = <Gantt id={ecran.id} aller={aller} />;
+  else if (ecran?.nom === 'calendrier') contenu = <Calendrier aller={aller} />;
+  else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
+  else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
-  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} /> : erreur ? null : <Chargement />;
+  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} charge={peut('projets') && session.utilisateur.role !== 'commercial'} /> : erreur ? null : <Chargement />;
   else if (onglet === 'prospects') contenu = <ListeProspects aller={aller} version={version} />;
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;

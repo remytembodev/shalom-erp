@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Text, View } from 'react-native';
 import { api, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Barre, Carte, Chargement, Choix, Message, Note, s, Titre } from '../ui';
+import { Badge, Barre, Bouton, Carte, Chargement, Message, Note, s, Titre } from '../ui';
 
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { 'En cours': 'marque', 'Terminé': 'ok', 'Suspendu': 'alerte' };
 
@@ -26,15 +26,8 @@ export function ListeProjets({ aller, version }: { aller: Aller; version: number
   );
 }
 
-export function FicheProjet({ id, statuts, onMessage }: { id: number; statuts: string[]; onMessage: (m: string) => void }) {
-  const { donnees: p, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
-  const [erreurAction, setErreurAction] = useState<string | null>(null);
-
-  async function changer(tache: number, statut: string) {
-    setErreurAction(null);
-    try { await api.post(`/taches/${tache}`, { statut }); onMessage('Tâche mise à jour.'); await recharger(); }
-    catch (e) { setErreurAction(e instanceof Error ? e.message : 'Mise à jour impossible.'); }
-  }
+export function FicheProjet({ id, aller }: { id: number; aller: Aller }) {
+  const { donnees: p, erreur, charge } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
 
   if (!p) return charge ? <Chargement /> : <Message texte={erreur} />;
   const f = p.finances;
@@ -46,8 +39,8 @@ export function FicheProjet({ id, statuts, onMessage }: { id: number; statuts: s
         <Note>{jour(p.debut)} → {jour(p.fin)}</Note>
         <Barre pct={p.avancement} />
         <Note>Avancement {p.avancement} %</Note>
+        <View style={{ marginTop: 10 }}><Bouton titre="Voir le diagramme de Gantt" variante="clair" onPress={() => aller({ nom: 'gantt', id })} /></View>
       </Carte>
-      <Message texte={erreurAction} />
 
       {f && (
         <Carte>
@@ -61,19 +54,18 @@ export function FicheProjet({ id, statuts, onMessage }: { id: number; statuts: s
 
       <Carte>
         <Titre>Tâches</Titre>
+        <Note>Touchez une tâche pour changer son état, commenter ou saisir du temps.</Note>
         {p.taches.length === 0 && <Note>Aucune tâche.</Note>}
         {p.taches.map((t: any) => (
-          <View key={t.id} style={{ marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}>
-            <Text style={s.gras}>{t.titre}</Text>
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginVertical: 4 }}>
+          <Carte key={t.id} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 10, marginBottom: 8 }}>
+            <View style={s.ligne}><Text style={[s.gras, { flex: 1 }]}>{t.titre}</Text><Badge ton={t.statut === 'Terminé' ? 'ok' : t.statut === 'En cours' ? 'marque' : 'neutre'} texte={t.statut} /></View>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
               <Note>{[t.responsable ?? 'Non attribuée', t.echeance ? jour(t.echeance) : null].filter(Boolean).join(' · ')}</Note>
               {t.retard && <Badge ton="danger" texte="En retard" />}
+              {t.bloquee && <Badge texte="En attente d'une autre tâche" />}
               {t.priorite === 'Haute' && <Badge ton="alerte" texte="Priorité haute" />}
             </View>
-            {t.modifiable
-              ? <Choix libelle="État" valeur={t.statut} onChange={(v) => v !== t.statut && changer(t.id, v)} options={statuts.map((x) => ({ valeur: x, texte: x }))} />
-              : <Badge ton={t.statut === 'Terminé' ? 'ok' : 'neutre'} texte={t.statut} />}
-          </View>
+          </Carte>
         ))}
       </Carte>
 

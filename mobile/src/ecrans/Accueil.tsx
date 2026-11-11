@@ -2,12 +2,17 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { fmt, jour } from '../api';
 import { Aller } from '../nav';
-import { Badge, Barre, Carte, Message, Note, s, Titre } from '../ui';
+import { Badge, Barre, Bouton, Carte, Message, Note, s, Titre } from '../ui';
 
-export default function Accueil({ d, aller }: { d: any; aller: Aller }) {
+export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; charge: boolean }) {
   const t = d.tresorerie;
   return (
     <View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+        <View style={{ flex: 1 }}><Bouton titre="Rechercher" variante="clair" onPress={() => aller({ nom: 'recherche' })} /></View>
+        <View style={{ flex: 1 }}><Bouton titre="Calendrier" variante="clair" onPress={() => aller({ nom: 'calendrier' })} /></View>
+        {charge && <View style={{ flex: 1 }}><Bouton titre="Charge" variante="clair" onPress={() => aller({ nom: 'charge' })} /></View>}
+      </View>
       {d.alertes.map((a: string, i: number) => <Message key={i} texte={a} ton="alerte" />)}
 
       {t && (
@@ -45,7 +50,7 @@ export default function Accueil({ d, aller }: { d: any; aller: Aller }) {
         <Carte>
           <Titre>Mes tâches</Titre>
           {d.mes_taches.map((x: any) => (
-            <Carte key={x.id} onPress={() => aller({ nom: 'projet', id: x.projet_id })} style={{ marginBottom: 8, padding: 10 }}>
+            <Carte key={x.id} onPress={() => aller({ nom: 'tache', id: x.id })} style={{ marginBottom: 8, padding: 10 }}>
               <Text style={s.gras}>{x.titre}</Text>
               <Note>{x.projet}</Note>
               <View style={{ marginTop: 4 }}><Badge ton={x.retard ? 'danger' : 'neutre'} texte={`${x.statut}${x.echeance ? ' · ' + jour(x.echeance) : ''}`} /></View>

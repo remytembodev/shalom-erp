@@ -17,7 +17,13 @@ class RechercheController extends Controller
     public function __invoke(Request $r)
     {
         $q = trim((string) $r->query('q'));
-        $u = $r->user();
+
+        return view('recherche', ['q' => $q, 'groupes' => self::chercher($r->user(), $q)]);
+    }
+
+    /** @return array<string, \Illuminate\Support\Collection> résultats groupés par type */
+    public static function chercher(\App\Models\User $u, string $q): array
+    {
         $groupes = [];
         if (mb_strlen($q) >= 2) {
             $comme = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q).'%';
@@ -46,6 +52,6 @@ class RechercheController extends Controller
             $groupes = array_filter(array_map(fn ($g) => collect($g), $groupes), fn ($g) => $g->isNotEmpty());
         }
 
-        return view('recherche', ['q' => $q, 'groupes' => $groupes]);
+        return $groupes;
     }
 }

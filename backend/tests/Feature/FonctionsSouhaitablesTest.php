@@ -166,4 +166,41 @@ class FonctionsSouhaitablesTest extends TestCase
         $this->actingAs($commercial)->get('/recherche?q=Zénith')->assertOk()->assertSee('Zénith wifi')->assertDontSee('Zénith secret')->assertDontSee('Factures');
         $this->get('/recherche?q=%25')->assertOk()->assertDontSee('Zénith');
     }
+
+    public function test_api_mobile_des_nouvelles_fonctions(): void
+    {
+        Mail::fake();
+        $chef = $this->user('chef_projet');
+        $commercial = $this->user('commercial');
+        $client = Tiers::create(['nom' => 'Zénith Hôtel', 'type' => 'client', 'commercial_id' => $commercial->id]);
+        $p = Projet::create(['nom' => 'Zénith wifi', 'tiers_id' => $client->id, 'chef_id' => $chef->id, 'statut' => 'En cours']);
+        $a = $p->taches()->create(['titre' => 'Relevés', 'debut' => today(), 'echeance' => today()->addDays(2), 'responsable_id' => $chef->id]);
+        $b = $p->taches()->create(['titre' => 'Pose', 'debut' => today()->addDays(3), 'echeance' => today()->addDays(6), 'depend_de' => $a->id, 'responsable_id' => $chef->id]);
+        $jeton = fn ($email) => ['Authorization' => 'Bearer '.$this->postJson('/api/connexion', ['email' => $email, 'password' => 'motdepasse1'])->json('token')];
+        $h = $jeton('chef_projet@test.cd');
+
+        $this->postJson("/api/taches/{$b->id}", ['statut' => 'En cours'], $h)->assertStatus(422);
+        $this->postJson("/api/taches/{$a->id}/commentaires", ['texte' => 'Accès au toit confirmé'], $h)->assertCreated();
+        $this->postJson("/api/taches/{$a->id}/temps", ['heures' => '3,5', 'note' => 'Mesures'], $h)->assertCreated();
+        $this->postJson("/api/taches/{$a->id}/temps", ['heures' => 40], $h)->assertStatus(422);
+        $this->getJson("/api/taches/{$a->id}", $h)->assertOk()->assertJsonPath('commentaires.0.texte', 'Accès au toit confirmé')->assertJsonPath('heures_total', 3.5)->assertJsonPath('modifiable', true);
+        $this->getJson("/api/taches/{$b->id}", $h)->assertOk()->assertJsonPath('bloquee', true)->assertJsonPath('precedente.titre', 'Relevés');
+        $this->getJson("/api/projets/{$p->id}", $h)->assertOk()->assertJsonPath('taches.1.depend_de', $a->id)->assertJsonPath('taches.0.debut', today()->toDateString());
+
+        $cal = $this->getJson('/api/calendrier', $h)->assertOk()->json('evenements');
+        $this->assertSame(['nom' => 'tache', 'id' => $a->id], collect($cal)->firstWhere('texte', 'Relevés')['cible']);
+        $this->getJson('/api/recherche?q=Zénith', $h)->assertOk()->assertJsonPath('0.titre', 'Prospects, clients et fournisseurs')->assertJsonPath('0.resultats.0.cible.nom', 'prospect');
+        $this->getJson('/api/charge', $h)->assertOk()->assertJsonPath('personnes.0.ouvertes', 2)->assertJsonPath('personnes.0.heures_semaine', 3.5);
+
+        // Le commercial voit le projet de son client et peut commenter, mais ne saisit pas de temps et n'a pas la charge
+        $this->app['auth']->forgetGuards();
+        $hc = $jeton('commercial@test.cd');
+        $this->getJson("/api/taches/{$a->id}", $hc)->assertOk()->assertJsonPath('modifiable', false);
+        $this->postJson("/api/taches/{$a->id}/commentaires", ['texte' => 'Le client demande la date'], $hc)->assertCreated();
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('chef_projet@test.cd'));
+        $this->postJson("/api/taches/{$a->id}/temps", ['heures' => 1], $hc)->assertForbidden();
+        $this->getJson('/api/charge', $hc)->assertForbidden();
+        $autre = Projet::create(['nom' => 'Autre', 'statut' => 'En cours'])->taches()->create(['titre' => 'Secret']);
+        $this->getJson("/api/taches/{$autre->id}", $hc)->assertForbidden();
+    }
 }

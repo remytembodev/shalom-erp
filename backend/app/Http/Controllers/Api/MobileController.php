@@ -203,13 +203,14 @@ class MobileController extends Controller
 
     public function projet(Request $r, Projet $projet)
     {
-        $projet->load(['tiers', 'chef', 'taches.responsable', 'jalons', 'budgets', 'factures']);
+        $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.precedente', 'jalons', 'budgets', 'factures']);
         $u = $r->user();
         abort_unless($projet->visiblePar($u), 403);
         $modifiable = $projet->modifiablePar($u);
         $d = ['id' => $projet->id, 'nom' => $projet->nom, 'client' => $projet->tiers?->nom, 'chef' => $projet->chef?->name, 'statut' => $projet->statut,
             'description' => $projet->description, 'debut' => $projet->debut?->toDateString(), 'fin' => $projet->fin?->toDateString(), 'avancement' => $projet->avancement(),
             'taches' => $projet->taches->sortBy('echeance')->map(fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'statut' => $t->statut, 'priorite' => $t->priorite,
+                'debut' => $t->debut?->toDateString(), 'depend_de' => $t->depend_de, 'bloquee' => $t->bloquee(), 'phase' => $projet->phases->firstWhere('id', $t->phase_id)?->nom,
                 'echeance' => $t->echeance?->toDateString(), 'retard' => $t->enRetard(), 'responsable' => $t->responsable?->name,
                 'modifiable' => $modifiable || $t->responsable_id === $u->id])->values(),
             'jalons' => $projet->jalons->map(fn ($j) => ['id' => $j->id, 'nom' => $j->nom, 'echeance' => $j->echeance?->toDateString(), 'atteint' => $j->atteint])->values(),
@@ -233,5 +234,74 @@ class MobileController extends Controller
         $tache->update($d);
 
         return ['ok' => true, 'statut' => $tache->statut];
+    }
+
+    // --- Fiche d'une tâche : commentaires, temps passé, dépendance ---
+    public function tache(Request $r, Tache $tache)
+    {
+        $tache->load(['projet.tiers', 'phase', 'responsable', 'precedente', 'commentaires.user', 'temps.user']);
+        $u = $r->user();
+        abort_unless($tache->projet->visiblePar($u), 403);
+        $saisie = $tache->projet->modifiablePar($u) || $tache->responsable_id === $u->id;
+
+        return ['id' => $tache->id, 'titre' => $tache->titre, 'statut' => $tache->statut, 'priorite' => $tache->priorite, 'projet_id' => $tache->projet_id, 'projet' => $tache->projet->nom,
+            'phase' => $tache->phase?->nom, 'responsable' => $tache->responsable?->name, 'debut' => $tache->debut?->toDateString(), 'echeance' => $tache->echeance?->toDateString(),
+            'retard' => $tache->enRetard(), 'bloquee' => $tache->bloquee(), 'modifiable' => $saisie,
+            'precedente' => $tache->precedente ? ['id' => $tache->precedente->id, 'titre' => $tache->precedente->titre, 'statut' => $tache->precedente->statut] : null,
+            'commentaires' => $tache->commentaires->map(fn ($c) => ['id' => $c->id, 'auteur' => $c->user->name, 'date' => $c->created_at->format('d/m/Y H:i'), 'texte' => $c->texte])->values(),
+            'temps' => $tache->temps->take(30)->map(fn ($x) => ['id' => $x->id, 'auteur' => $x->user->name, 'date' => $x->date->toDateString(), 'heures' => $x->heures, 'note' => $x->note])->values(),
+            'heures_total' => round((float) $tache->temps->sum('heures'), 2)];
+    }
+
+    public function commenterTache(Request $r, Tache $tache)
+    {
+        $tache->load(['projet.tiers', 'commentaires']);
+        abort_unless($tache->projet->visiblePar($r->user()), 403);
+        \App\Http\Controllers\TacheController::ajouterCommentaire($r, $tache);
+
+        return response()->json(['ok' => true], 201);
+    }
+
+    public function tempsTache(Request $r, Tache $tache)
+    {
+        \App\Http\Controllers\TacheController::ajouterTemps($r, $tache);
+
+        return response()->json(['ok' => true], 201);
+    }
+
+    /** Transforme un lien web en écran mobile ; null si l'écran n'existe que sur le web. */
+    private static function cible(string $lien): ?array
+    {
+        return preg_match('#^/(taches|projets|prospects)/(\d+)$#', $lien, $m)
+            ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect'][$m[1]], 'id' => (int) $m[2]] : null;
+    }
+
+    public function calendrier(Request $r)
+    {
+        $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? \Illuminate\Support\Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
+        $ev = \App\Http\Controllers\PlanningController::evenements($r->user(), $mois->copy(), $mois->copy()->endOfMonth(), $r->boolean('miennes'));
+
+        return ['mois' => $mois->format('Y-m'), 'libelle' => ucfirst($mois->translatedFormat('F Y')),
+            'evenements' => $ev->sortBy('jour')->values()->map(fn ($e) => ['jour' => $e['jour'], 'type' => $e['type'], 'texte' => $e['texte'], 'ton' => $e['ton'], 'cible' => self::cible($e['lien'])])];
+    }
+
+    public function recherche(Request $r)
+    {
+        $groupes = \App\Http\Controllers\RechercheController::chercher($r->user(), trim((string) $r->query('q')));
+
+        return collect($groupes)->map(fn ($lignes, $titre) => ['titre' => $titre,
+            'resultats' => $lignes->map(fn ($l) => ['titre' => $l['titre'], 'detail' => $l['detail'], 'cible' => self::cible($l['lien'])])->values()])->values();
+    }
+
+    public function charge(Request $r)
+    {
+        abort_if($r->user()->role === 'commercial', 403);
+        $d = \App\Http\Controllers\PlanningController::chargeDonnees();
+        $tache = fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'projet' => $t->projet->nom];
+
+        return ['semaines' => $d['semaines']->map(fn ($s, $i) => $i === 0 ? 'Cette semaine' : 'Semaine du '.$s[0]->format('d/m'))->all(),
+            'personnes' => $d['lignes']->map(fn ($l) => ['id' => $l['user']->id, 'nom' => $l['user']->name, 'role' => $l['user']->libelleRole(), 'ouvertes' => $l['ouvertes'],
+                'sans_date' => $l['sansDate'], 'heures_semaine' => $l['heures'], 'heures_mois' => $l['heuresMois'], 'retard' => $l['retard']->map($tache)->values(),
+                'semaines' => collect($l['semaines'])->map(fn ($ts) => $ts->map($tache)->values())->all()])->values()];
     }
 }

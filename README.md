@@ -116,7 +116,7 @@ Devis, factures, reçus et rapports d'avancement se téléchargent en PDF depuis
 | Trésorerie | Comptes USD/CDF, taux du jour, encaissements et décaissements avec justificatif, transferts et change, factures, paiements partiels, reçus, échéancier, dettes fournisseurs, validation des dépenses au-delà d'un seuil, clôture de caisse, rapprochement bancaire avec import du relevé, prévisionnel 3 mois, comparaison prévu / réalisé par catégorie, rapports, annulation par écriture inverse |
 | Projets | Fiche, phases, tâches (liste, tableau, Gantt, calendrier), dépendances entre tâches, commentaires, temps passé, charge par personne, modèles de projet, jalons de facturation, budget par poste, dépenses réelles issues de la trésorerie, alertes 80 % et 100 %, rentabilité, documents, rapport d'avancement |
 | Transverse | Recherche globale (limitée aux droits du profil), calendrier commun des échéances |
-| Mobile | Tableau de bord, prospects (création, échanges, relances, appel), demandes de dépense et validation, projets et tâches, saisie hors connexion envoyée au retour du réseau |
+| Mobile | Tableau de bord, prospects (création, échanges, relances, appel), demandes de dépense et validation, projets, fiche de tâche (état, dépendance, commentaires, temps passé), Gantt, calendrier, recherche globale, charge par personne, saisie hors connexion envoyée au retour du réseau |
 
 ## Rapprochement bancaire
 
@@ -125,5 +125,5 @@ Menu Trésorerie → Rapprochement bancaire. Exportez le relevé de votre banque
 ## Reste à faire par rapport au cahier des charges
 
 - Notifications par SMS ou WhatsApp (les e-mails sont faits) : il faut choisir un fournisseur d'envoi.
-- Application mobile : les commentaires, le temps passé, le Gantt et le calendrier ne sont disponibles que sur la version web.
+- Application mobile : restent sur le web seulement la planification des tâches (dates, dépendances, modèles), les devis, la facturation, le rapprochement bancaire et le prévu / réalisé.
 - Fichier d'installation Android / iOS à produire avec un compte Expo (`eas build`).
