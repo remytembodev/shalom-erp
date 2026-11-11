@@ -20,14 +20,14 @@ class EnvoyerRappels extends Command
 {
     protected $signature = 'erp:rappels {--apercu : affiche les e-mails sans les envoyer}';
 
-    protected $description = 'Envoie le récapitulatif quotidien par e-mail (relances, tâches, factures, budgets)';
+    protected $description = 'Envoie le récapitulatif quotidien par e-mail et WhatsApp (relances, tâches, factures, budgets)';
 
     public function handle(): int
     {
         $jour = today();
         $finance = $this->blocsFinance();
         $envoyes = 0;
-        foreach (User::where('actif', true)->where('notifications_email', true)->get() as $u) {
+        foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true))->get() as $u) {
             $blocs = [];
 
             $relances = Relance::with('tiers')->where('user_id', $u->id)->where('fait', false)->where('echeance', '<=', $jour)->orderBy('echeance')->get();
@@ -66,13 +66,13 @@ class EnvoyerRappels extends Command
                         $this->line("   - {$l}");
                     }
                 }
-            } elseif (Notifier::envoyer($u->email, $message)) {
+            } elseif (Notifier::utilisateur($u, $message)) {
                 $envoyes++;
             }
         }
         if (! $this->option('apercu')) {
             $this->info("{$envoyes} récapitulatif(s) envoyé(s).");
-            Erp::journal('Envoi des récapitulatifs quotidiens', null, null, "{$envoyes} e-mail(s)");
+            Erp::journal('Envoi des récapitulatifs quotidiens', null, null, "{$envoyes} destinataire(s)");
         }
 
         return self::SUCCESS;

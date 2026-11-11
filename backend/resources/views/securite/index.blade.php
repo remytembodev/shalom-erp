@@ -51,11 +51,18 @@
     </form>
   </div>
   <div class="carte">
-    <h2>Notifications par e-mail</h2>
+    <h2>Notifications</h2>
+    <p class="note">Récapitulatif quotidien (relances, tâches et factures en retard), demandes de dépense à valider, décisions sur mes demandes, commentaires sur mes tâches.</p>
     <form method="post" action="/securite/notifications">@csrf
-      <label style="font-weight:400"><input type="checkbox" name="notifications_email" value="1" @checked($u->notifications_email)>Recevoir les e-mails de l'ERP : récapitulatif quotidien (relances, tâches et factures en retard), demandes de dépense à valider, décisions sur mes demandes.</label>
+      <label style="font-weight:400"><input type="checkbox" name="notifications_email" value="1" @checked(old('notifications_email', $u->notifications_email))>Les recevoir par e-mail ({{ $u->email }})</label>
+      <label style="font-weight:400;margin-top:8px"><input type="checkbox" name="notifications_whatsapp" value="1" @checked(old('notifications_whatsapp', $u->notifications_whatsapp))>Les recevoir sur WhatsApp</label>
+      <label style="margin-top:8px">Mon numéro WhatsApp (format international)<input name="telephone" value="{{ old('telephone', $u->telephone ? '+'.$u->telephone : '') }}" inputmode="tel" placeholder="+243 81 000 0000"></label>
       <p><button class="btn clair">Enregistrer</button></p>
     </form>
+    @if ($u->telephone)
+    <form method="post" action="/securite/whatsapp-test">@csrf<button class="btn clair petit">M'envoyer un WhatsApp de test</button>
+      @if (\App\Support\WhatsApp::mode() !== 'meta')<span class="note">WhatsApp n'est pas encore branché : les messages sont seulement écrits dans le journal du serveur.</span>@endif</form>
+    @endif
   </div>
 </div>
 </div>

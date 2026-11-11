@@ -81,8 +81,30 @@ class SecuriteController extends Controller
 
     public function notifications(Request $r)
     {
-        $r->user()->update(['notifications_email' => $r->boolean('notifications_email')]);
+        $r->validate(['telephone' => 'nullable|string|max:30']);
+        $numero = \App\Support\WhatsApp::numero($r->input('telephone'));
+        if ($r->filled('telephone') && ! $numero) {
+            return back()->withInput()->withErrors(['telephone' => 'Numéro invalide. Saisissez-le au format international, par exemple +243 81 000 0000.']);
+        }
+        if ($r->boolean('notifications_whatsapp') && ! $numero) {
+            return back()->withInput()->withErrors(['telephone' => 'Indiquez votre numéro WhatsApp pour recevoir les notifications.']);
+        }
+        $r->user()->update(['notifications_email' => $r->boolean('notifications_email'), 'notifications_whatsapp' => $r->boolean('notifications_whatsapp'), 'telephone' => $numero]);
 
-        return back()->with('ok', 'Préférence enregistrée.');
+        return back()->with('ok', 'Préférences enregistrées.');
+    }
+
+    public function testWhatsApp(Request $r)
+    {
+        $u = $r->user();
+        if (! $u->telephone) {
+            return back()->withErrors(['telephone' => "Enregistrez d'abord votre numéro WhatsApp."]);
+        }
+        if (! \App\Support\WhatsApp::envoyer($u->telephone, 'Message de test', "Si vous lisez ce message, les notifications WhatsApp de l'ERP fonctionnent.")) {
+            return back()->withErrors(['telephone' => "L'envoi a échoué. Vérifiez les réglages WHATSAPP_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
+        }
+
+        return back()->with('ok', \App\Support\WhatsApp::mode() === 'meta' ? "Message de test envoyé au +{$u->telephone}."
+            : "Message généré, mais WhatsApp est en mode « log » : il est écrit dans storage/logs/laravel.log au lieu d'être envoyé. Voir le README pour brancher le compte WhatsApp.");
     }
 }

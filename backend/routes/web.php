@@ -34,6 +34,7 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
     Route::post('/securite/desactiver', [SecuriteController::class, 'desactiver']);
     Route::post('/securite/mot-de-passe', [SecuriteController::class, 'motDePasse']);
     Route::post('/securite/notifications', [SecuriteController::class, 'notifications']);
+    Route::post('/securite/whatsapp-test', [SecuriteController::class, 'testWhatsApp'])->middleware('throttle:5,1');
     Route::get('/', DashboardController::class);
     Route::get('/recherche', RechercheController::class);
     Route::get('/calendrier', [PlanningController::class, 'calendrier']);

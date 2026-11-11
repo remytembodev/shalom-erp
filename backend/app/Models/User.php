@@ -33,7 +33,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'actif' => 'boolean', 'verrou_jusqua' => 'datetime', 'deux_facteurs_actif_le' => 'datetime', 'notifications_email' => 'boolean'];
+        return ['password' => 'hashed', 'actif' => 'boolean', 'verrou_jusqua' => 'datetime', 'deux_facteurs_actif_le' => 'datetime', 'notifications_email' => 'boolean', 'notifications_whatsapp' => 'boolean'];
     }
 
     public function peut(string $module, string $niveau = 'r'): bool

@@ -93,6 +93,42 @@ Le récapitulatif du matin est lancé par le planificateur de Laravel. En produc
 
 Pour voir le récapitulatif sans rien envoyer : `php artisan erp:rappels --apercu`.
 
+## Notifications WhatsApp
+
+Chaque utilisateur choisit dans « Ma sécurité » de recevoir ses notifications par e-mail, sur WhatsApp, ou les deux, et y saisit son numéro au format international (`+243…`). Les mêmes notifications que par e-mail sont envoyées (demandes de dépense, décisions, jalons à facturer, commentaires, récapitulatif du matin), en version courte avec un lien vers l'ERP. Les devis et factures destinés aux clients restent envoyés par e-mail, avec le PDF.
+
+Par défaut (`WHATSAPP_MODE=log`), rien n'est envoyé : les messages sont écrits dans `backend/storage/logs/laravel.log`. Pour les envoyer réellement, l'ERP utilise l'API officielle « WhatsApp Cloud » de Meta :
+
+1. Créez un compte sur business.facebook.com, puis une application de type « Business » sur developers.facebook.com et ajoutez-lui le produit **WhatsApp**.
+2. Ajoutez le numéro de téléphone de l'entreprise (un numéro qui n'est pas déjà utilisé dans l'application WhatsApp classique) et relevez son **identifiant de numéro** (« Phone number ID »).
+3. Créez un **jeton d'accès permanent** (utilisateur système, autorisation `whatsapp_business_messaging`).
+4. Dans le gestionnaire WhatsApp, créez un **modèle de message** : nom `notification_erp`, catégorie « Utilitaire », langue « Français », corps :
+
+   ```
+   Notification ERP : {{1}}
+
+   {{2}}
+
+   Message automatique de Shalom Ekenge Services.
+   ```
+
+   Attendez son approbation par Meta.
+5. Renseignez `backend/.env` :
+
+   ```
+   WHATSAPP_MODE=meta
+   WHATSAPP_TOKEN=le-jeton-permanent
+   WHATSAPP_NUMERO_ID=identifiant-du-numero
+   WHATSAPP_MODELE=notification_erp
+   WHATSAPP_LANGUE=fr
+   WHATSAPP_VERSION=v21.0
+   ```
+
+   `WHATSAPP_VERSION` est la version de l'API indiquée dans le tableau de bord de votre application Meta.
+6. Vérifiez avec le bouton **Ma sécurité → M'envoyer un WhatsApp de test**. En cas de refus, le motif donné par Meta est écrit dans `storage/logs/laravel.log`.
+
+Meta facture les messages envoyés à l'initiative de l'entreprise, selon le pays du destinataire : consultez sa grille tarifaire avant d'activer l'envoi. Un échec d'envoi ne bloque jamais l'action en cours dans l'ERP.
+
 ## PDF
 
 Devis, factures, reçus et rapports d'avancement se téléchargent en PDF depuis leur page (bouton « Télécharger le PDF »). Les coordonnées et mentions légales viennent d'Administration → Paramètres de l'entreprise.
@@ -110,6 +146,7 @@ Devis, factures, reçus et rapports d'avancement se téléchargent en PDF depuis
 | Module | Fonctions |
 | --- | --- |
 | Socle | Cinq profils et leurs droits, double authentification (obligatoire pour direction, financier, administrateur) avec codes de secours, verrouillage après 5 échecs, journal d'audit, paramètres, sauvegarde |
+| WhatsApp | Mêmes notifications que par e-mail, au choix de chaque utilisateur, par l'API officielle de Meta |
 | E-mails | Alertes (dépenses à valider, décisions, jalons à facturer), récapitulatif quotidien, envoi des devis et factures au client avec PDF |
 | PDF | Devis, factures, reçus, rapports d'avancement |
 | Prospects | Fiches, détection de doublons, pipeline par étapes, échanges, relances, devis, conversion gagné → client + projet, motif de perte, import/export CSV, rapports |
@@ -124,6 +161,7 @@ Menu Trésorerie → Rapprochement bancaire. Exportez le relevé de votre banque
 
 ## Reste à faire par rapport au cahier des charges
 
-- Notifications par SMS ou WhatsApp (les e-mails sont faits) : il faut choisir un fournisseur d'envoi.
+- Notifications par SMS (les e-mails et WhatsApp sont faits).
+- WhatsApp : l'envoi réel reste à vérifier avec votre compte Meta ; il n'a été testé qu'en simulation.
 - Application mobile : restent sur le web seulement la planification des tâches (dates, dépendances, modèles), les devis, la facturation, le rapprochement bancaire et le prévu / réalisé.
 - Fichier d'installation Android / iOS à produire avec un compte Expo (`eas build`).

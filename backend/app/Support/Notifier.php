@@ -13,7 +13,7 @@ class Notifier
     /** Utilisateurs actifs ayant au moins un des profils donnés et acceptant les e-mails. */
     public static function profils(array $roles, ?int $sauf = null)
     {
-        return User::whereIn('role', $roles)->where('actif', true)->where('notifications_email', true)
+        return User::whereIn('role', $roles)->where('actif', true)
             ->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->get();
     }
 
@@ -21,12 +21,40 @@ class Notifier
     {
         $n = 0;
         foreach ($users as $u) {
-            if ($u && $u->actif && $u->notifications_email && $u->email && self::envoyer($u->email, clone $message)) {
+            if ($u && self::utilisateur($u, $message)) {
                 $n++;
             }
         }
 
         return $n;
+    }
+
+    /** Envoie à un utilisateur par e-mail et par WhatsApp, selon ses préférences. Renvoie true si au moins un canal a réussi. */
+    public static function utilisateur(User $u, MessageErp $message): bool
+    {
+        if (! $u->actif) {
+            return false;
+        }
+        $ok = false;
+        if ($u->notifications_email && $u->email) {
+            $ok = self::envoyer($u->email, clone $message);
+        }
+        if ($u->notifications_whatsapp && $u->telephone) {
+            $ok = WhatsApp::envoyer($u->telephone, $message->sujet, self::texteCourt($message)) || $ok;
+        }
+
+        return $ok;
+    }
+
+    /** Version courte du message pour WhatsApp : introduction, sections à la suite, puis le lien. */
+    public static function texteCourt(MessageErp $m): string
+    {
+        $texte = $m->intro;
+        foreach ($m->blocs as $titre => $lignes) {
+            $texte .= ' '.mb_strtoupper($titre).' : '.implode(' ; ', array_slice($lignes, 0, 5)).(count($lignes) > 5 ? ' ; … (+'.(count($lignes) - 5).')' : '').'.';
+        }
+
+        return WhatsApp::nettoyer($texte, 680).($m->lien ? ' '.$m->lien : '');
     }
 
     public static function envoyer(string $adresse, MessageErp $message): bool

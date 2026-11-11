@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'mode' => env('WHATSAPP_MODE', 'log'), // log = rien n'est envoyé ; meta = API WhatsApp Cloud
+        'token' => env('WHATSAPP_TOKEN'),
+        'numero_id' => env('WHATSAPP_NUMERO_ID'),
+        'modele' => env('WHATSAPP_MODELE', 'notification_erp'),
+        'langue' => env('WHATSAPP_LANGUE', 'fr'),
+        'version' => env('WHATSAPP_VERSION', 'v21.0'),
+    ],
+
 ];
