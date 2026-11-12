@@ -59,6 +59,24 @@ https://app.shalomekenge.com/api/planificateur?jeton=VOTRE-PHRASE
 
 Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une seule fois par jour.
 
+## Autre méthode : installation manuelle, sans GitHub Actions
+
+À utiliser si GitHub refuse de lancer la mise en ligne (par exemple pour un problème de facturation du compte). Il faut le paquet `erp-lws.zip`, qui contient l'ERP et ses bibliothèques.
+
+1. **LWS Panel** : PHP 8.3 ou plus, une base MySQL vide, et une sauvegarde du CRM actuel.
+2. **Déposer le paquet** : avec le gestionnaire de fichiers du LWS Panel, envoyez `erp-lws.zip` dans le dossier web (`htdocs`) et décompressez-le. Vous obtenez un dossier `erp`. Supprimez ensuite le fichier zip du serveur. Si le gestionnaire ne décompresse pas les archives, décompressez le zip sur votre ordinateur et envoyez le dossier `erp` avec FileZilla (comptez 30 à 60 minutes).
+3. **Remplir la configuration** : ouvrez le fichier `erp/.env` avec l'éditeur du gestionnaire de fichiers (affichez les fichiers cachés s'il n'apparaît pas) et remplacez les cinq `A_REMPLIR` : serveur, nom, utilisateur et mot de passe de la base, puis `DEPLOY_TOKEN`, une longue phrase de votre invention (30 caractères ou plus, lettres et chiffres seulement).
+4. **Bascule** : faites pointer le sous-domaine `app.shalomekenge.com` sur le dossier `erp/public`.
+5. **Créer les tables** : ouvrez dans votre navigateur l'adresse suivante, avec votre phrase à la place de `VOTRE-PHRASE`. La réponse doit commencer par `{"ok":true`.
+
+   ```
+   https://app.shalomekenge.com/api/deploiement?jeton=VOTRE-PHRASE
+   ```
+
+6. Ouvrez https://app.shalomekenge.com et créez le compte administrateur, puis programmez la tâche planifiée (étape 5 plus haut).
+
+Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `app`, `bootstrap`, `config`, `database`, `lang`, `public`, `resources`, `routes` et `vendor` par ceux du nouveau paquet, **sans toucher à `.env` ni à `storage`**, puis rouvrez l'adresse de l'étape 5.
+
 ## Ensuite
 
 - **Mises à jour** : chaque modification envoyée sur `main` est testée puis mise en ligne toute seule, base de données comprise.
