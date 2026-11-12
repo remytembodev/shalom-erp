@@ -1,0 +1,9 @@
+# Sécurité : si le sous-domaine pointe sur ce dossier au lieu de « public », tout est renvoyé vers public/
+# et aucun fichier de l'application (.env, storage, vendor…) n'est lisible depuis Internet.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<FilesMatch "^\.env|composer\.(json|lock)$|artisan$">
+    Require all denied
+</FilesMatch>

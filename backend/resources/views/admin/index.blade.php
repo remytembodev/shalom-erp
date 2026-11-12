@@ -4,7 +4,7 @@
 <div class="entete"><div><h1>Administration</h1><p>WhatsApp : @if (\App\Support\WhatsApp::configure())<span class="badge ok">branché</span>@else<span class="badge alerte">non branché (mode journal)</span>@endif · {{ $utilisateurs->where('notifications_whatsapp', true)->count() }} utilisateur(s) abonné(s)</p></div>
   <div class="actions">
     <form method="post" action="/admin/email-test">@csrf<button class="btn clair">Envoyer un e-mail de test</button></form>
-    <a class="btn clair" href="/admin/sauvegarde">Télécharger une sauvegarde</a>
+    @if (config('database.default') === 'sqlite')<a class="btn clair" href="/admin/sauvegarde">Télécharger une sauvegarde</a>@endif
   </div></div>
 <div class="carte defile">
   <h2>Utilisateurs</h2>

@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['droit' => \App\Http\Middleware\Droit::class, 'deux_facteurs' => \App\Http\Middleware\ExigeDeuxFacteurs::class]);
         $middleware->redirectGuestsTo('/connexion');
+        // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

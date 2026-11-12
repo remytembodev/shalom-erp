@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Database\Seeders\ReferenceSeeder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+
+/**
+ * Remplace le terminal sur un hébergement mutualisé : ces deux adresses lancent la mise à jour de la base
+ * et les tâches planifiées. Elles exigent le jeton DEPLOY_TOKEN et répondent 404 s'il est absent ou faux.
+ */
+class DeploiementController extends Controller
+{
+    private function verifier(Request $r): void
+    {
+        $attendu = (string) config('app.deploy_token');
+        $recu = (string) ($r->header('X-Deploy-Token') ?: $r->query('jeton'));
+        abort_unless(strlen($attendu) >= 20 && hash_equals($attendu, $recu), 404);
+    }
+
+    public function installer(Request $r)
+    {
+        $this->verifier($r);
+        foreach (['app/private', 'framework/cache/data', 'framework/sessions', 'framework/views', 'logs'] as $dossier) {
+            File::ensureDirectoryExists(storage_path($dossier));
+        }
+        // La clé de chiffrement est créée une seule fois et ne quitte jamais le serveur
+        $cle = storage_path('app/.cle');
+        $nouvelleCle = false;
+        if (! config('app.key') && ! is_file($cle)) {
+            File::put($cle, 'base64:'.base64_encode(random_bytes(32)));
+            @chmod($cle, 0600);
+            $nouvelleCle = true;
+        }
+        Artisan::call('migrate', ['--force' => true]);
+        $migrations = trim(Artisan::output());
+        ReferenceSeeder::semer();
+        foreach (['config:clear', 'route:clear', 'view:clear'] as $commande) {
+            Artisan::call($commande);
+        }
+
+        return ['ok' => true, 'cle_creee' => $nouvelleCle, 'migrations' => preg_split('/\R/', $migrations), 'php' => PHP_VERSION, 'base' => config('database.default')];
+    }
+
+    public function planificateur(Request $r)
+    {
+        $this->verifier($r);
+        // L'hébergeur appelle cette adresse à intervalle régulier (une fois par heure suffit) :
+        // le récapitulatif part au premier appel après 7 h, une seule fois par jour.
+        $fait = [];
+        if (now()->hour >= 7 && \App\Support\Erp::param('rappels_envoyes_le') !== today()->toDateString()) {
+            \App\Support\Erp::definir('rappels_envoyes_le', today()->toDateString());
+            Artisan::call('erp:rappels');
+            Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
+            $fait[] = 'récapitulatif quotidien';
+        }
+
+        return ['ok' => true, 'fait' => $fait];
+    }
+}

@@ -5,6 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
 
+// Hébergement mutualisé sans terminal : mise à jour de la base et tâches planifiées déclenchées par une adresse protégée
+Route::post('/deploiement', [\App\Http\Controllers\DeploiementController::class, 'installer']);
+Route::match(['get', 'post'], '/planificateur', [\App\Http\Controllers\DeploiementController::class, 'planificateur']);
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);

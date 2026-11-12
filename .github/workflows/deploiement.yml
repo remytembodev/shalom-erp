@@ -1,0 +1,129 @@
+name: Tests et mise en ligne
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/**']
+  workflow_dispatch:
+
+concurrency:
+  group: mise-en-ligne
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (MySQL)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: erp_test
+          MYSQL_ROOT_PASSWORD: mot-de-passe-de-test
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, gd, intl, zip, dom
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Lancer les tests sur MySQL, comme en production
+        run: php artisan test
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: erp_test
+          DB_USERNAME: root
+          DB_PASSWORD: mot-de-passe-de-test
+
+  mise-en-ligne:
+    name: Mise en ligne sur LWS
+    needs: tests
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL || 'https://app.shalomekenge.com' }}
+    steps:
+      - name: Vérifier que les identifiants LWS sont enregistrés
+        id: pret
+        run: |
+          if [ -z "${{ secrets.FTP_SERVER }}" ] || [ -z "${{ secrets.FTP_USERNAME }}" ] || [ -z "${{ secrets.FTP_PASSWORD }}" ]; then
+            echo "::warning::Mise en ligne ignorée : les secrets FTP_SERVER, FTP_USERNAME et FTP_PASSWORD ne sont pas encore enregistrés (voir DEPLOIEMENT.md)."
+            echo "ok=non" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pret.outputs.ok == 'oui'
+      - uses: shivammathur/setup-php@v2
+        if: steps.pret.outputs.ok == 'oui'
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Installer les bibliothèques de production
+        if: steps.pret.outputs.ok == 'oui'
+        working-directory: backend
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+      - name: Écrire le fichier de configuration à partir des secrets
+        if: steps.pret.outputs.ok == 'oui'
+        run: python3 .github/scripts/ecrire-env.py
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          APP_TIMEZONE: ${{ vars.APP_TIMEZONE }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          MAIL_HOST: ${{ secrets.MAIL_HOST }}
+          MAIL_PORT: ${{ secrets.MAIL_PORT }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_FROM_ADDRESS: ${{ secrets.MAIL_FROM_ADDRESS }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          WHATSAPP_VERSION: ${{ vars.WHATSAPP_VERSION }}
+      - name: Préparer les dossiers d'écriture
+        if: steps.pret.outputs.ok == 'oui'
+        working-directory: backend
+        run: |
+          rm -rf tests database/database.sqlite storage/logs/*.log
+          for d in storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache; do
+            mkdir -p "$d" && touch "$d/index.html"
+          done
+      - name: Envoyer les fichiers sur LWS
+        if: steps.pret.outputs.ok == 'oui'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOLE || 'ftps' }}
+          local-dir: ./backend/
+          server-dir: ${{ vars.FTP_DOSSIER || 'htdocs/erp/' }}
+          timeout: 120000
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+      - name: Mettre à jour la base de données
+        if: steps.pret.outputs.ok == 'oui'
+        run: |
+          code=$(curl -sS -o reponse.json -w '%{http_code}' -X POST "$APP_URL/api/deploiement" -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" -H 'Accept: application/json' --max-time 120 || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Les fichiers sont envoyés, mais $APP_URL/api/deploiement a répondu $code. Si c'est la première mise en ligne, faites pointer le sous-domaine vers le dossier erp/public dans le LWS Panel (voir DEPLOIEMENT.md), puis relancez."
+            head -c 600 reponse.json || true
+            exit 1
+          fi
+          cat reponse.json

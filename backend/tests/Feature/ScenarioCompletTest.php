@@ -254,6 +254,6 @@ class ScenarioCompletTest extends TestCase
         $this->postJson("/api/taches/{$tache->id}", ['statut' => 'Terminé'], $hc)->assertOk();
         $this->getJson("/api/projets/{$projet->id}", $hc)->assertOk()->assertJsonPath('avancement', 100)->assertJsonPath('finances.devise', 'USD');
         $this->postJson('/api/demandes', ['montant' => 5000, 'devise' => 'USD', 'motif' => 'Ciment', 'projet_id' => $projet->id], $hc)->assertCreated()->assertJsonPath('statut', 'En attente');
-        $this->postJson('/api/demandes/1/decision', ['decision' => 'Approuvée'], $hc)->assertForbidden();
+        $this->postJson('/api/demandes/'.Demande::firstOrFail()->id.'/decision', ['decision' => 'Approuvée'], $hc)->assertForbidden();
     }
 }

@@ -97,7 +97,9 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'key' => env('APP_KEY'),
+    'deploy_token' => env('DEPLOY_TOKEN'),
+
+    'key' => env('APP_KEY') ?: (is_file(storage_path('app/.cle')) ? trim((string) file_get_contents(storage_path('app/.cle'))) : null),
 
     'previous_keys' => [
         ...array_filter(
