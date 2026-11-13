@@ -4,7 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { api, aujourdhui, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Cible } from '../nav';
-import { Badge, Bouton, C, Carte, Chargement, Message, Note, s, Titre } from '../ui';
+import { Badge, Bouton, C, Carte, Chargement, Message, Note, P, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'ok' | 'danger' | 'alerte' | 'marque' | 'neutre'> = { ok: 'ok', danger: 'danger', alerte: 'alerte', marque: 'marque' };
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -27,7 +27,7 @@ export function Calendrier({ aller }: { aller: Aller }) {
     <View>
       <View style={[s.ligne, { marginBottom: 10 }]}>
         <Bouton titre="‹" variante="clair" onPress={() => setMois(decalerMois(mois, -1))} />
-        <Text style={[s.gras, { flex: 1, textAlign: 'center', fontSize: 17 }]}>{donnees?.libelle ?? ' '}</Text>
+        <T style={[s.gras, { flex: 1, textAlign: 'center', fontSize: 17 }]}>{donnees?.libelle ?? ' '}</T>
         <Bouton titre="›" variante="clair" onPress={() => setMois(decalerMois(mois, 1))} />
       </View>
       <View style={{ marginBottom: 12 }}><Bouton titre={miennes ? 'Voir toutes les échéances' : 'Seulement les miennes'} variante="clair" onPress={() => setMiennes(!miennes)} /></View>
@@ -39,7 +39,7 @@ export function Calendrier({ aller }: { aller: Aller }) {
           <Titre>{JOURS[versDate(date).getDay()][0].toUpperCase() + JOURS[versDate(date).getDay()].slice(1)} {Number(date.slice(8, 10))}{date === aujourdhui() ? " — aujourd'hui" : ''}</Titre>
           {evs.map((e, i) => (
             <Carte key={i} onPress={e.cible ? () => aller(e.cible) : undefined} style={{ padding: 10, marginBottom: 6 }}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Badge ton={TON[e.ton] ?? 'neutre'} texte={e.type} /><Text style={{ flex: 1 }}>{e.texte}</Text></View>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Badge ton={TON[e.ton] ?? 'neutre'} texte={e.type} /><T style={{ flex: 1 }}>{e.texte}</T></View>
               {!e.cible && <Note>Détail disponible sur la version web</Note>}
             </Carte>
           ))}
@@ -69,7 +69,7 @@ export function Recherche({ aller }: { aller: Aller }) {
           <Titre>{g.titre}</Titre>
           {g.resultats.map((r: { titre: string; detail: string; cible: Cible }, i: number) => (
             <Carte key={i} onPress={r.cible ? () => aller(r.cible!) : undefined} style={{ padding: 10, marginBottom: 6 }}>
-              <Text style={s.gras}>{r.titre}</Text>
+              <T style={s.gras}>{r.titre}</T>
               <Note>{r.detail}{r.cible ? '' : ' · à ouvrir sur la version web'}</Note>
             </Carte>
           ))}
@@ -109,7 +109,7 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
   return (
     <View>
       <Carte>
-        <Text style={[s.gras, { fontSize: 17 }]}>{p.nom}</Text>
+        <T style={[s.gras, { fontSize: 17 }]}>{p.nom}</T>
         <Note>Faites glisser le diagramme vers la gauche pour voir la suite. Touchez une tâche pour l'ouvrir.</Note>
       </Carte>
       <Carte style={{ padding: 0, overflow: 'hidden' }}>
@@ -118,14 +118,14 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
             <View style={{ flexDirection: 'row', height: 24, borderBottomWidth: 1, borderBottomColor: C.trait }}>
               <View style={{ width: NOM_PX }} />
               <View style={{ flex: 1 }}>
-                {semaines.map((d, i) => <Text key={i} style={{ position: 'absolute', left: i * 7 * JOUR_PX + 3, top: 4, fontSize: 10, color: C.doux }}>{`${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`}</Text>)}
+                {semaines.map((d, i) => <T key={i} style={{ position: 'absolute', left: i * 7 * JOUR_PX + 3, top: 4, fontSize: 10, color: C.doux }}>{`${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`}</T>)}
               </View>
             </View>
             {lignes.map(({ t, debut, fin }: any) => (
               <Carte key={t.id} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ flexDirection: 'row', padding: 0, marginBottom: 0, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, minHeight: 44 }}>
                 <View style={{ width: NOM_PX, padding: 6, justifyContent: 'center' }}>
-                  <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: '600', color: C.texte }}>{t.titre}</Text>
-                  {t.depend_de && <Text numberOfLines={1} style={{ fontSize: 10, color: C.doux }}>après {titres[t.depend_de] ?? '…'}</Text>}
+                  <T numberOfLines={2} style={{ fontSize: 12, fontWeight: '600', color: C.texte }}>{t.titre}</T>
+                  {t.depend_de && <T numberOfLines={1} style={{ fontSize: 10, color: C.doux }}>après {titres[t.depend_de] ?? '…'}</T>}
                 </View>
                 <View style={{ flex: 1 }}>
                   {semaines.map((_, i) => <View key={i} style={{ position: 'absolute', left: i * 7 * JOUR_PX, top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: '#edf1ef' }} />)}
@@ -136,7 +136,7 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
             ))}
             {jalons.map((j: any) => (
               <View key={`j${j.id}`} style={{ flexDirection: 'row', minHeight: 40, borderBottomWidth: 1, borderBottomColor: C.trait, backgroundColor: '#f7f9f8' }}>
-                <View style={{ width: NOM_PX, padding: 6, justifyContent: 'center' }}><Text numberOfLines={2} style={{ fontSize: 11, color: C.doux }}>Jalon : {j.nom}</Text></View>
+                <View style={{ width: NOM_PX, padding: 6, justifyContent: 'center' }}><T numberOfLines={2} style={{ fontSize: 11, color: C.doux }}>Jalon : {j.nom}</T></View>
                 <View style={{ flex: 1 }}>
                   {xAuj !== null && <View style={{ position: 'absolute', left: xAuj, top: 0, bottom: 0, borderLeftWidth: 2, borderLeftColor: C.danger }} />}
                   <View style={{ position: 'absolute', left: x(versDate(j.echeance)), top: 14, width: 12, height: 12, backgroundColor: j.atteint ? C.ok : '#c9862a', transform: [{ rotate: '45deg' }] }} />
@@ -165,19 +165,19 @@ export function Charge({ aller }: { aller: Aller }) {
       {donnees.personnes.length === 0 && <Note>Aucune tâche attribuée.</Note>}
       {donnees.personnes.map((p: any) => (
         <Carte key={p.id}>
-          <View style={s.ligne}><Text style={[s.gras, { flex: 1 }]}>{p.nom}</Text><Badge ton={p.retard.length ? 'danger' : 'ok'} texte={p.retard.length ? `${p.retard.length} en retard` : 'Aucun retard'} /></View>
+          <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{p.nom}</T><Badge ton={p.retard.length ? 'danger' : 'ok'} texte={p.retard.length ? `${p.retard.length} en retard` : 'Aucun retard'} /></View>
           <Note>{p.role} · {p.ouvertes} tâche(s) ouverte(s){p.sans_date ? `, dont ${p.sans_date} sans date` : ''}</Note>
           <Note>Heures saisies : {String(p.heures_semaine).replace('.', ',')} cette semaine · {String(p.heures_mois).replace('.', ',')} ce mois</Note>
           {p.retard.map((t: any) => (
             <Carte key={`r${t.id}`} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 6, marginBottom: 0, backgroundColor: '#fbe9e7' }}>
-              <Text style={{ color: '#8c1d18' }}>{t.titre} — {t.projet}</Text>
+              <T style={{ color: '#8c1d18' }}>{t.titre} — {t.projet}</T>
             </Carte>
           ))}
           {donnees.semaines.map((libelle: string, i: number) => p.semaines[i].length > 0 && (
             <View key={libelle} style={{ marginTop: 8 }}>
               <Note>{libelle} : {p.semaines[i].length} tâche(s){p.semaines[i].length > 5 ? ' — semaine chargée' : ''}</Note>
               {p.semaines[i].map((t: any) => (
-                <Carte key={t.id} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 4, marginBottom: 0 }}><Text>{t.titre} <Text style={{ color: C.doux }}>— {t.projet}</Text></Text></Carte>
+                <Carte key={t.id} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 4, marginBottom: 0 }}><T>{t.titre} <T style={{ color: C.doux }}>— {t.projet}</T></T></Carte>
               ))}
             </View>
           ))}

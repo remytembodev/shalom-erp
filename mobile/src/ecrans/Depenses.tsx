@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { api, envoyerOuDifferer, fmt, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, Carte, Champ, Chargement, Choix, Message, Note, s } from '../ui';
+import { Badge, Bouton, Carte, Champ, Chargement, Choix, Message, Note, P, T, s } from '../ui';
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
@@ -21,14 +21,14 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 
   return (
     <View>
-      <View style={{ marginBottom: 12 }}><Bouton titre="Nouvelle demande de dépense" onPress={() => aller({ nom: 'nouvelleDemande' })} /></View>
+      <View style={{ marginBottom: 12 }}><Bouton titre="Nouvelle demande de dépense" variante="or" icone="plus" onPress={() => aller({ nom: 'nouvelleDemande' })} /></View>
       <Message texte={erreur ?? erreurAction} />
       {charge && !donnees && <Chargement />}
       {donnees?.length === 0 && <Note>Aucune demande.</Note>}
       {donnees?.map((d) => (
         <Carte key={d.id}>
-          <View style={s.ligne}><Text style={[s.gras, { flex: 1 }]}>{fmt(d.montant, d.devise)}</Text><Badge ton={TON[d.statut] ?? 'alerte'} texte={d.statut} /></View>
-          <Text>{d.motif}</Text>
+          <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{fmt(d.montant, d.devise)}</T><Badge ton={TON[d.statut] ?? 'alerte'} texte={d.statut} /></View>
+          <T>{d.motif}</T>
           <Note>{[jour(d.date), d.demandeur, d.projet].filter(Boolean).join(' · ')}</Note>
           {d.statut === 'En attente' && peut('valider') && (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -79,7 +79,7 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
       {projet !== null && <Choix libelle="Poste budgétaire" valeur={poste} onChange={setPoste} options={[{ valeur: null, texte: 'Non précisé' }, ...reference.postes.map((p: string) => ({ valeur: p, texte: p }))]} />}
       <Note>Jusqu'à {fmt(reference.seuil_validation_usd, 'USD')}, la demande est approuvée d'office. Au-delà, la direction doit la valider.</Note>
       <View style={{ height: 10 }} />
-      <Bouton titre="Envoyer la demande" onPress={envoyer} charge={charge} />
+      <Bouton titre="Envoyer la demande" variante="or" onPress={envoyer} charge={charge} />
     </Carte>
   );
 }

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Linking, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, TextInput, View } from 'react-native';
 import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, Carte, Champ, Chargement, Choix, Message, Note, s, Titre } from '../ui';
+import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
   const [q, setQ] = useState('');
@@ -16,13 +16,13 @@ export function ListeProspects({ aller, version }: { aller: Aller; version: numb
           accessibilityLabel="Rechercher un prospect" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
         <Bouton titre="Chercher" variante="clair" onPress={() => setRecherche(q)} />
       </View>
-      {peut('prospects', 'w') && <View style={{ marginBottom: 12 }}><Bouton titre="Nouveau prospect" onPress={() => aller({ nom: 'nouveauProspect' })} /></View>}
+      {peut('prospects', 'w') && <View style={{ marginBottom: 12 }}><Bouton titre="Nouveau prospect" variante="or" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} /></View>}
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees?.length === 0 && <Note>Aucune fiche ne correspond.</Note>}
       {donnees?.map((t) => (
         <Carte key={t.id} onPress={() => aller({ nom: 'prospect', id: t.id })}>
-          <View style={s.ligne}><Text style={[s.gras, { flex: 1 }]}>{t.nom}</Text><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
+          <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{t.nom}</T><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
           <Note>{[t.contact, t.telephone, t.secteur].filter(Boolean).join(' · ') || 'Aucune coordonnée'}</Note>
         </Carte>
       ))}
@@ -62,7 +62,7 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
       <Choix libelle="Origine du contact" valeur={f.origine} onChange={maj('origine')} options={origines.map((o) => ({ valeur: o, texte: o }))} />
       {doublon
         ? <Bouton titre="Ce n'est pas un doublon, créer quand même" onPress={() => enregistrer(true)} charge={charge} />
-        : <Bouton titre="Enregistrer le prospect" onPress={() => enregistrer()} charge={charge} />}
+        : <Bouton titre="Enregistrer le prospect" variante="or" onPress={() => enregistrer()} charge={charge} />}
     </Carte>
   );
 }
@@ -90,11 +90,17 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
   return (
     <View>
       <Carte>
-        <View style={s.ligne}><Text style={[s.gras, { flex: 1, fontSize: 18 }]}>{t.nom}</Text><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
+        <View style={s.ligne}><T style={[s.gras, { flex: 1, fontSize: 18 }]}>{t.nom}</T><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
         <Note>{[t.contact, t.secteur, t.origine].filter(Boolean).join(' · ')}</Note>
         {!!t.adresse && <Note>{t.adresse}</Note>}
         <Note>Commercial : {t.commercial ?? 'non attribué'}</Note>
-        {!!t.telephone && <View style={{ marginTop: 10 }}><Bouton titre={`Appeler ${t.telephone}`} variante="clair" onPress={() => Linking.openURL(`tel:${t.telephone}`)} /></View>}
+        {(!!t.telephone || !!t.email) && (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            {!!t.telephone && <Contact icone="phone" libelle="Appeler" plein onPress={() => Linking.openURL(`tel:${t.telephone}`)} />}
+            {!!t.telephone && <Contact icone="message-circle" libelle="WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${String(t.telephone).replace(/\D/g, '')}`)} />}
+            {!!t.email && <Contact icone="mail" libelle="E-mail" onPress={() => Linking.openURL(`mailto:${t.email}`)} />}
+          </View>
+        )}
       </Carte>
       <Message texte={erreurAction} />
 
@@ -103,7 +109,7 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
         {t.relances.length === 0 && <Message ton="alerte" texte="Aucune prochaine action planifiée pour cette fiche." />}
         {t.relances.map((r: any) => (
           <View key={r.id} style={[s.ligne, { marginBottom: 8 }]}>
-            <View style={{ flex: 1 }}><Text>{r.libelle}</Text><Badge ton={r.retard ? 'danger' : 'alerte'} texte={jour(r.echeance)} /></View>
+            <View style={{ flex: 1 }}><T>{r.libelle}</T><Badge ton={r.retard ? 'danger' : 'alerte'} texte={jour(r.echeance)} /></View>
             {t.modifiable && <Bouton titre="Fait" variante="clair" charge={occupe === `r${r.id}`} onPress={() => agir(`r${r.id}`, () => api.post(`/relances/${r.id}/fait`), 'Relance marquée comme faite.')} />}
           </View>
         ))}
@@ -130,8 +136,8 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
         {t.interactions.length === 0 && <Note>Aucun échange enregistré.</Note>}
         {t.interactions.map((i: any) => (
           <View key={i.id} style={{ marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Badge texte={i.type} /><Text style={s.gras}>{jour(i.date)}</Text><Note>{i.auteur}</Note></View>
-            <Text>{i.compte_rendu}</Text>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Badge texte={i.type} /><T style={s.gras}>{jour(i.date)}</T><Note>{i.auteur}</Note></View>
+            <T>{i.compte_rendu}</T>
           </View>
         ))}
       </Carte>
@@ -141,7 +147,7 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
           <Titre>Opportunités</Titre>
           {t.opportunites.map((o: any) => (
             <View key={o.id} style={[s.ligne, { marginBottom: 6 }]}>
-              <View style={{ flex: 1 }}><Text>{o.titre}</Text><Note>{fmt(o.montant, o.devise)}</Note></View>
+              <View style={{ flex: 1 }}><T>{o.titre}</T><Note>{fmt(o.montant, o.devise)}</Note></View>
               <Badge ton={o.etape === 'Gagné' ? 'ok' : o.etape === 'Perdu' ? 'danger' : 'marque'} texte={o.etape} />
             </View>
           ))}
@@ -149,5 +155,15 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
         </Carte>
       )}
     </View>
+  );
+}
+
+function Contact({ icone, libelle, onPress, plein }: { icone: NomIcone; libelle: string; onPress: () => void; plein?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle}
+      style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: plein ? C.bleu : C.fond, borderWidth: plein ? 0 : 1, borderColor: C.trait }, pressed && { opacity: 0.75 }]}>
+      <Icone nom={icone} couleur={plein ? '#fff' : C.bleu} />
+      <T style={{ fontSize: 12, fontFamily: P.texteMoyen, color: plein ? '#fff' : C.bleu }}>{libelle}</T>
+    </Pressable>
   );
 }

@@ -1,22 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { connecter, dernierServeur, ErreurApi, Session } from '../api';
-import { Bouton, C, Carte, Champ, Message, Note } from '../ui';
+import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
+
+const SERVEUR_PAR_DEFAUT = 'app.shalomekenge.com';
 
 export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => void }) {
-  const [serveur, setServeur] = useState('');
+  const [serveur, setServeur] = useState(SERVEUR_PAR_DEFAUT);
+  const [modifierServeur, setModifierServeur] = useState(false);
   const [email, setEmail] = useState('');
   const [mdp, setMdp] = useState('');
+  const [voirMdp, setVoirMdp] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [charge, setCharge] = useState(false);
   const [code, setCode] = useState('');
   const [codeRequis, setCodeRequis] = useState(false);
 
-  useEffect(() => { dernierServeur().then((s) => s && setServeur(s)); }, []);
+  useEffect(() => { dernierServeur().then((s) => s && setServeur(s.replace(/^https:\/\//, ''))); }, []);
 
   async function valider() {
-    if (!serveur.trim() || !email.trim() || !mdp) { setErreur('Renseignez les trois champs.'); return; }
-    if (codeRequis && !code.trim()) { setErreur('Saisissez le code de votre application d\'authentification.'); return; }
+    if (!serveur.trim() || !email.trim() || !mdp) { setErreur('Renseignez votre adresse e-mail et votre mot de passe.'); return; }
+    if (codeRequis && !code.trim()) { setErreur("Saisissez le code de votre application d'authentification."); return; }
     setCharge(true); setErreur(null);
     try { onConnecte(await connecter(serveur, email.trim(), mdp, codeRequis ? code.trim() : undefined)); }
     catch (e) {
@@ -34,26 +39,71 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.marqueFonce }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>Shalom Ekenge Services</Text>
-        <Text style={{ color: '#a9c9c1', marginBottom: 20 }}>Prospects, dépenses et projets sur le terrain</Text>
-        <Carte>
-          <Message texte={erreur} />
-          <Champ libelle="Adresse du serveur" value={serveur} onChangeText={setServeur} placeholder="erp.votre-entreprise.com" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-          <Champ libelle="Adresse e-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
-          <Champ libelle="Mot de passe" value={mdp} onChangeText={(v) => { setMdp(v); setCodeRequis(false); }} secureTextEntry onSubmitEditing={valider} />
-          {codeRequis && (
-            <>
-              <Message ton="alerte" texte="Saisissez le code à 6 chiffres affiché dans votre application d'authentification (ou un code de secours)." />
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bleu }} edges={['top']}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+          <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 28, paddingHorizontal: 24, gap: 18 }}>
+            <Image source={require('../../assets/logo-cercle.png')} style={{ width: 128, height: 128 }} accessibilityLabel="Shalom Ekenge Services" />
+            <T style={{ fontFamily: P.titre, fontSize: 18, lineHeight: 25, color: '#fff', textAlign: 'center' }}>
+              Protéger aujourd'hui,{'\n'}<T style={{ fontFamily: P.titre, fontSize: 18, color: C.or }}>sécuriser demain.</T>
+            </T>
+          </View>
+
+          <View style={{ flexGrow: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 32 }}>
+            <T accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 24, marginBottom: 4 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
+            <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>
+              {codeRequis ? "Saisissez le code à 6 chiffres affiché dans votre application d'authentification, ou un code de secours." : 'Prospects, dépenses et projets sur le terrain.'}
+            </T>
+            <Message texte={erreur} />
+
+            {!codeRequis && (
+              <>
+                <Champ libelle="Adresse e-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="username" />
+                <View>
+                  <Champ libelle="Mot de passe" value={mdp} onChangeText={(v) => { setMdp(v); setCodeRequis(false); }} secureTextEntry={!voirMdp} autoComplete="password" textContentType="password" onSubmitEditing={valider} />
+                  <Pressable onPress={() => setVoirMdp(!voirMdp)} accessibilityRole="button" accessibilityLabel={voirMdp ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                    style={{ position: 'absolute', right: 4, top: 27, width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icone nom={voirMdp ? 'eye-off' : 'eye'} couleur={C.doux} />
+                  </Pressable>
+                </View>
+              </>
+            )}
+            {codeRequis && (
               <Champ libelle="Code de vérification" value={code} onChangeText={setCode} keyboardType="number-pad" autoFocus autoComplete="one-time-code" textContentType="oneTimeCode" onSubmitEditing={valider} />
-            </>
-          )}
-          <Bouton titre={codeRequis ? 'Valider le code' : 'Se connecter'} onPress={valider} charge={charge} />
-          <View style={{ height: 10 }} />
-          <Note>L'adresse du serveur est celle que vous utilisez dans le navigateur pour ouvrir l'ERP.</Note>
-        </Carte>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            )}
+
+            <View style={{ marginTop: 4 }}>
+              <Bouton titre={codeRequis ? 'Valider le code' : 'Se connecter'} onPress={valider} charge={charge} />
+            </View>
+            {codeRequis && (
+              <Pressable onPress={() => { setCodeRequis(false); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
+                <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Revenir à l'identifiant</T>
+              </Pressable>
+            )}
+
+            <View style={{ marginTop: 18, padding: 14, borderRadius: 12, backgroundColor: C.fond }}>
+              {modifierServeur ? (
+                <Champ libelle="Adresse du serveur" value={serveur} onChangeText={setServeur} placeholder={SERVEUR_PAR_DEFAUT} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <T style={{ fontSize: 12, color: C.doux }}>Serveur</T>
+                    <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }} numberOfLines={1}>{serveur}</T>
+                  </View>
+                  <Pressable onPress={() => setModifierServeur(true)} accessibilityRole="button" accessibilityLabel="Changer de serveur" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <T style={{ fontFamily: P.texteMoyen, fontSize: 14, textDecorationLine: 'underline' }}>Changer</T>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 }}>
+              <Icone nom="lock" taille={15} couleur={C.doux} />
+              <T style={{ fontSize: 12, color: C.doux, flex: 1 }}>Vos saisies hors connexion partent dès le retour du réseau.</T>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }

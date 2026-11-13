@@ -46,7 +46,7 @@
     <span class="badge {{ $d->statut === 'Accepté' ? 'ok' : ($d->statut === 'Refusé' ? 'danger' : '') }}">{{ $d->statut }}</span></p>
   @empty <p class="note">Aucun devis pour cette opportunité.</p>
   @endforelse
-  @if ($modifiable && $o->ouverte())<a class="btn" href="/devis/nouveau?opportunite={{ $o->id }}">Créer un devis</a>@endif
+  @if ($modifiable && $o->ouverte())<a class="btn or" href="/devis/nouveau?opportunite={{ $o->id }}"><x-icone nom="plus" taille="18" trait="2.25" />Créer un devis</a>@endif
 </div>
 </div>
 @endsection

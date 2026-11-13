@@ -1,3 +1,10 @@
+import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
+import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat/800ExtraBold';
+import { OpenSans_400Regular } from '@expo-google-fonts/open-sans/400Regular';
+import { OpenSans_600SemiBold } from '@expo-google-fonts/open-sans/600SemiBold';
+import { OpenSans_700Bold } from '@expo-google-fonts/open-sans/700Bold';
+import Feather from '@expo/vector-icons/Feather';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -12,8 +19,10 @@ import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
 import FicheTache from './src/ecrans/Tache';
 import { Ecran, Onglet } from './src/nav';
-import { C, Chargement, Message, s } from './src/ui';
+import { C, Chargement, Icone, Message, NomIcone, P, T, s } from './src/ui';
 
+const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', depenses: 'credit-card', projets: 'briefcase', compte: 'user' };
+const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Compte' };
 const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Mon compte' };
 const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
@@ -23,6 +32,7 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
 export default function App() {
   const [pret, setPret] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [policesPretes] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
 
   useEffect(() => {
     definirExpiration(() => setSession(null));
@@ -32,7 +42,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {!pret ? <View style={{ flex: 1, backgroundColor: C.marqueFonce }} />
+      {!pret || !policesPretes ? <View style={{ flex: 1, backgroundColor: C.bleu }} />
         : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
         : <Connexion onConnecte={setSession} />}
     </SafeAreaProvider>
@@ -102,15 +112,30 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else contenu = <Compte session={session} onDeconnexion={onDeconnexion} onMessage={notifier} version={version + enAttente} />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.marqueFonce }} edges={['top', 'left', 'right']}>
-      <View style={{ paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {ecran && <Pressable onPress={retour} accessibilityRole="button" accessibilityLabel="Retour" hitSlop={10}><Text style={{ color: '#fff', fontSize: 16 }}>‹ Retour</Text></Pressable>}
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', flex: 1 }} numberOfLines={1}>{ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</Text>
-        {enAttente > 0 && <Pressable onPress={() => { setPile([]); setOnglet('compte'); }} accessibilityRole="button"><Text style={{ color: '#ffd98a', fontSize: 13 }}>{enAttente} en attente</Text></Pressable>}
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bleu }} edges={['top', 'left', 'right']}>
+      <View style={{ paddingHorizontal: 8, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {ecran ? (
+          <Pressable onPress={retour} accessibilityRole="button" accessibilityLabel="Retour" hitSlop={6} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icone nom="chevron-left" taille={26} couleur="#fff" />
+          </Pressable>
+        ) : <View style={{ width: 12 }} />}
+        <T accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontFamily: P.titre, flex: 1 }} numberOfLines={1}>{ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</T>
+        {enAttente > 0 && (
+          <Pressable onPress={() => { setPile([]); setOnglet('compte'); }} accessibilityRole="button" accessibilityLabel={`${enAttente} saisie(s) en attente d'envoi`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: 'rgba(242,135,5,.18)', marginRight: 4 }}>
+            <Icone nom="wifi-off" taille={14} couleur={C.orSurBleu} />
+            <T style={{ color: C.orSurBleu, fontSize: 13, fontFamily: P.texteGras }}>{enAttente} en attente</T>
+          </Pressable>
+        )}
+        {!ecran && (
+          <Pressable onPress={() => aller({ nom: 'recherche' })} accessibilityRole="button" accessibilityLabel="Rechercher" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icone nom="search" taille={22} couleur="#fff" />
+          </Pressable>
+        )}
       </View>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"
-          refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.marque} />}>
+          refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.bleu} colors={[C.or]} />}>
           <Message texte={message} ton="ok" />
           {!ecran && onglet === 'accueil' && <Message texte={erreur} />}
           {contenu}
@@ -118,15 +143,19 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
       </KeyboardAvoidingView>
       {!ecran && (
         <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait }}>
-          <View style={{ flexDirection: 'row' }}>
-            {onglets.map((o) => (
-              <Pressable key={o} onPress={() => { setMessage(null); setOnglet(o); }} accessibilityRole="tab" accessibilityState={{ selected: onglet === o }}
-                style={{ flex: 1, paddingVertical: 12, alignItems: 'center', borderTopWidth: 3, borderTopColor: onglet === o ? C.marque : 'transparent' }}>
-                <Text style={{ fontSize: 12, fontWeight: onglet === o ? '700' : '500', color: onglet === o ? C.marque : C.doux }} numberOfLines={1}>
-                  {o === 'accueil' ? 'Accueil' : o === 'compte' ? 'Compte' : TITRES[o]}
-                </Text>
-              </Pressable>
-            ))}
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: 4 }}>
+            {onglets.map((o) => {
+              const actif = onglet === o;
+              return (
+                <Pressable key={o} onPress={() => { setMessage(null); setOnglet(o); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={LIBELLES[o]}
+                  style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+                  <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: actif ? '#FFE6C4' : 'transparent' }}>
+                    <Icone nom={ICONES[o]} taille={21} couleur={actif ? C.bleu : C.texte2} />
+                  </View>
+                  <T style={{ fontSize: 11, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{LIBELLES[o]}</T>
+                </Pressable>
+              );
+            })}
           </View>
         </SafeAreaView>
       )}

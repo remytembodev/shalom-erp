@@ -5,7 +5,7 @@
   <div><h1>Prospects et clients</h1><p>{{ $tiers->total() }} fiche(s)</p></div>
   <div class="actions">
     <a class="btn clair" href="/prospects/export?{{ http_build_query(request()->query()) }}">Exporter (Excel/CSV)</a>
-    @if (auth()->user()->peut('prospects', 'w'))<a class="btn" href="/prospects/nouveau">Nouveau prospect</a>@endif
+    @if (auth()->user()->peut('prospects', 'w'))<a class="btn or" href="/prospects/nouveau"><x-icone nom="plus" taille="18" trait="2.25" />Nouveau prospect</a>@endif
   </div>
 </div>
 <div class="carte">

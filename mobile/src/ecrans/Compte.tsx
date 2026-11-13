@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
-import { Bouton, Carte, Message, Note, s, Titre } from '../ui';
+import { Bouton, Carte, Message, Note, P, T, Titre, s } from '../ui';
 
 export default function Compte({ session, onDeconnexion, onMessage, version }: { session: Session; onDeconnexion: () => void; onMessage: (m: string) => void; version: number }) {
   const [file, setFile] = useState<EnAttente[]>([]);
@@ -19,7 +19,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   return (
     <View>
       <Carte>
-        <Text style={[s.gras, { fontSize: 18 }]}>{session.utilisateur.nom}</Text>
+        <T style={[s.gras, { fontSize: 18 }]}>{session.utilisateur.nom}</T>
         <Note>{session.utilisateur.role_libelle} · {session.utilisateur.email}</Note>
         <Note>{session.entreprise} — {session.serveur}</Note>
       </Carte>
@@ -28,7 +28,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
         {file.length === 0 && <Note>Aucune. Toutes vos saisies sont sur le serveur.</Note>}
         {file.map((e) => (
           <View key={e.id} style={{ marginBottom: 10 }}>
-            <Text>{e.libelle}</Text>
+            <T>{e.libelle}</T>
             {e.erreur
               ? <><Message texte={`Refusée par le serveur : ${e.erreur}`} /><Bouton titre="Retirer cette saisie" variante="danger" onPress={async () => { await retirerEnAttente(e.id); setFile(await fileAttente()); }} /></>
               : <Note>En attente de réseau</Note>}

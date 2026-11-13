@@ -32,7 +32,7 @@
         <label class="large">Libellé<input name="libelle" value="{{ old('libelle') }}" required></label>
         <label class="large">Justificatif (PDF ou photo)<input type="file" name="justificatif" accept=".pdf,image/*"></label>
       </div>
-      <p><button class="btn">Enregistrer l'opération</button></p>
+      <p><button class="btn or">Enregistrer l'opération</button></p>
       <p class="note">Une dépense supérieure à {{ fmt(\App\Support\Erp::param('seuil_validation_usd'), 'USD') }} doit passer par une <a href="/demandes">demande de dépense</a> approuvée par la direction.</p>
     </form>
   </div>

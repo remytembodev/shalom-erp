@@ -5,7 +5,7 @@
   <div><h1>Factures clients</h1></div>
   <div class="actions">
     <form class="ligne" method="get"><select name="statut" style="width:auto"><option value="">Tous les statuts</option>@foreach (['Impayée', 'Partielle', 'Payée', 'Annulée'] as $s)<option @selected(request('statut') === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Filtrer</button></form>
-    @if (auth()->user()->peut('tresorerie', 'w'))<a class="btn" href="/factures/nouvelle">Nouvelle facture</a>@endif
+    @if (auth()->user()->peut('tresorerie', 'w'))<a class="btn or" href="/factures/nouvelle"><x-icone nom="plus" taille="18" trait="2.25" />Nouvelle facture</a>@endif
   </div>
 </div>
 <div class="carte defile"><table>

@@ -8,7 +8,7 @@
   <div class="actions">
     @if (session('recu'))<a class="btn clair" href="/recus/{{ session('recu') }}/pdf" target="_blank">Reçu PDF</a>@endif
     @if ($ecrire && ! $f->annulee && $f->paye() == 0)<form method="post" action="/factures/{{ $f->id }}/annuler" data-confirmer="Annuler cette facture ?">@csrf<button class="btn danger">Annuler la facture</button></form>@endif
-    <a class="btn" href="/factures/{{ $f->id }}/pdf" target="_blank">Télécharger le PDF</a>
+    <a class="btn clair" href="/factures/{{ $f->id }}/pdf" target="_blank"><x-icone nom="telecharger" taille="18" />Télécharger le PDF</a>
   </div>
 </div>
 @if ($ecrire && ! $f->annulee)
@@ -26,7 +26,7 @@
     <label>Compte d'encaissement<select name="compte_id" required>@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }} ({{ $c->devise }})</option>@endforeach</select></label>
     <label class="etroit">Date<input type="date" name="date" value="{{ today()->toDateString() }}" required></label>
     <label>Mode<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option>{{ $m }}</option>@endforeach</select></label>
-    <button class="btn">Encaisser</button>
+    <button class="btn or">Encaisser</button>
   </form>
   <p class="note">Acompte ou paiement partiel possible. Si le compte est dans une autre devise, la conversion se fait au taux du jour.</p>
 </div>

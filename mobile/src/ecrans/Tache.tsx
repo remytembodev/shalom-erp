@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { api, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, Carte, Champ, Chargement, Choix, Message, Note, s, Titre } from '../ui';
+import { Badge, Bouton, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
 
 export default function FicheTache({ id, statuts, aller, onMessage }: { id: number; statuts: string[]; aller: Aller; onMessage: (m: string) => void }) {
   const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/taches/${id}`), [id]);
@@ -27,7 +27,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
   return (
     <View>
       <Carte>
-        <Text style={[s.gras, { fontSize: 18 }]}>{t.titre}</Text>
+        <T style={[s.gras, { fontSize: 18 }]}>{t.titre}</T>
         <Note>{[t.projet, t.phase].filter(Boolean).join(' · ')}</Note>
         <Note>Responsable : {t.responsable ?? 'non attribuée'}</Note>
         <Note>{jour(t.debut)} → {jour(t.echeance)}</Note>
@@ -40,7 +40,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
       </Carte>
       {t.bloquee && t.precedente && (
         <Carte onPress={() => aller({ nom: 'tache', id: t.precedente.id })} style={{ backgroundColor: '#fff3d6' }}>
-          <Text style={{ color: '#6b4700' }}>Cette tâche dépend de « {t.precedente.titre} », qui n'est pas encore terminée. Touchez pour l'ouvrir.</Text>
+          <T style={{ color: '#6b4700' }}>Cette tâche dépend de « {t.precedente.titre} », qui n'est pas encore terminée. Touchez pour l'ouvrir.</T>
         </Carte>
       )}
       <Message texte={erreurAction} />
@@ -57,8 +57,8 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.commentaires.length === 0 && <Note>Aucun commentaire.</Note>}
         {t.commentaires.map((c: any) => (
           <View key={c.id} style={{ marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}><Text style={s.gras}>{c.auteur}</Text><Note>{c.date}</Note></View>
-            <Text>{c.texte}</Text>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}><T style={s.gras}>{c.auteur}</T><Note>{c.date}</Note></View>
+            <T>{c.texte}</T>
           </View>
         ))}
         <Champ libelle="Ajouter un commentaire" value={commentaire} onChangeText={setCommentaire} multiline />
@@ -82,7 +82,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.temps.length === 0 && <Note>Aucun temps saisi.</Note>}
         {t.temps.map((x: any) => (
           <View key={x.id} style={[s.ligne, { paddingVertical: 3 }]}>
-            <Note>{jour(x.date)} · {x.auteur}{x.note ? ' · ' + x.note : ''}</Note><Text style={{ fontVariant: ['tabular-nums'] }}>{fmt(x.heures)} h</Text>
+            <Note>{jour(x.date)} · {x.auteur}{x.note ? ' · ' + x.note : ''}</Note><T style={{ fontVariant: ['tabular-nums'] }}>{fmt(x.heures)} h</T>
           </View>
         ))}
       </Carte>

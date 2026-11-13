@@ -13,7 +13,7 @@
       <label>Projet<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}">{{ $p->nom }}</option>@endforeach</select></label>
       <label>Poste budgétaire<select name="poste"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option>{{ $po }}</option>@endforeach</select></label>
       <label class="large">Motif<input name="motif" required></label>
-    </div><p><button class="btn">Envoyer la demande</button></p>
+    </div><p><button class="btn or">Envoyer la demande</button></p>
   </form>
 </div>
 <div class="carte defile"><table>

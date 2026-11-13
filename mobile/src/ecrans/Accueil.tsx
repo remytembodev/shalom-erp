@@ -1,33 +1,41 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { fmt, jour } from '../api';
+import { Pressable, View } from 'react-native';
+import { fmt, jour, peut } from '../api';
 import { Aller } from '../nav';
-import { Badge, Barre, Bouton, Carte, Message, Note, s, Titre } from '../ui';
+import { Badge, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; charge: boolean }) {
   const t = d.tresorerie;
   return (
     <View>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        <View style={{ flex: 1 }}><Bouton titre="Rechercher" variante="clair" onPress={() => aller({ nom: 'recherche' })} /></View>
-        <View style={{ flex: 1 }}><Bouton titre="Calendrier" variante="clair" onPress={() => aller({ nom: 'calendrier' })} /></View>
-        {charge && <View style={{ flex: 1 }}><Bouton titre="Charge" variante="clair" onPress={() => aller({ nom: 'charge' })} /></View>}
+      <View accessibilityRole="toolbar" style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 16 }}>
+        {peut('prospects', 'w') && <Raccourci icone="user-plus" libelle="Prospect" cle onPress={() => aller({ nom: 'nouveauProspect' })} />}
+        {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
+        <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
+        {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
+        <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
       </View>
       {d.alertes.map((a: string, i: number) => <Message key={i} texte={a} ton="alerte" />)}
 
       {t && (
+        <Carte style={{ backgroundColor: C.bleu, borderColor: C.bleu }}>
+          <T style={{ color: C.menuTexte, fontSize: 13 }}>Trésorerie totale</T>
+          <T style={[s.chiffre, { color: '#fff', fontSize: 28, marginVertical: 2 }]}>{fmt(t.total_usd)} <T style={{ color: C.orSurBleu, fontSize: 14, fontFamily: P.texteGras }}>USD</T></T>
+          <T style={{ color: C.menuTexte, fontSize: 13 }}>Tous comptes, au taux du jour</T>
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginVertical: 12 }} />
+          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Encaissé ce mois</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.entrees_mois)}</T></View>
+          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Décaissé ce mois</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.sorties_mois)}</T></View>
+          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>À recouvrer</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.a_recouvrer_usd)}</T></View>
+        </Carte>
+      )}
+      {t && (
         <Carte>
-          <Titre>Trésorerie</Titre>
-          <Text style={s.chiffre}>{fmt(t.total_usd, 'USD')}</Text>
-          <Note>Tous comptes, au taux du jour</Note>
-          <View style={[s.ligne, { marginTop: 10 }]}><Note>Encaissé ce mois</Note><Text style={s.gras}>{fmt(t.entrees_mois)}</Text></View>
-          <View style={s.ligne}><Note>Décaissé ce mois</Note><Text style={s.gras}>{fmt(t.sorties_mois)}</Text></View>
-          <View style={s.ligne}><Note>À recouvrer</Note><Text style={s.gras}>{fmt(t.a_recouvrer_usd)}</Text></View>
+          <Titre>Soldes par compte</Titre>
           {t.nb_en_retard > 0 && <View style={{ marginTop: 6 }}><Badge ton="danger" texte={`${t.nb_en_retard} facture(s) en retard : ${fmt(t.en_retard_usd, 'USD')}`} /></View>}
           <View style={{ marginTop: 10 }}>
             {t.comptes.map((c: any) => (
               <View key={c.id} style={[s.ligne, { paddingVertical: 4 }]}>
-                <Text style={{ flex: 1 }}>{c.nom}{c.alerte ? ' ⚠' : ''}</Text><Text style={{ fontVariant: ['tabular-nums'] }}>{fmt(c.solde, c.devise)}</Text>
+                <View style={{ flex: 1, gap: 2 }}><T>{c.nom}</T>{c.alerte && <Badge ton="alerte" texte="Sous le seuil" />}</View><T style={{ fontVariant: ['tabular-nums'], fontFamily: P.texteMoyen }}>{fmt(c.solde, c.devise)}</T>
               </View>
             ))}
           </View>
@@ -39,8 +47,8 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
         {d.relances.length === 0 && <Note>Aucune relance en attente.</Note>}
         {d.relances.map((r: any) => (
           <Carte key={r.id} onPress={() => aller({ nom: 'prospect', id: r.tiers_id })} style={{ marginBottom: 8, padding: 10 }}>
-            <Text style={s.gras}>{r.tiers}</Text>
-            <Text>{r.libelle}</Text>
+            <T style={s.gras}>{r.tiers}</T>
+            <T>{r.libelle}</T>
             <View style={{ marginTop: 4 }}><Badge ton={r.retard ? 'danger' : 'alerte'} texte={r.retard ? `En retard depuis le ${jour(r.echeance)}` : "Aujourd'hui"} /></View>
           </Carte>
         ))}
@@ -51,7 +59,7 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
           <Titre>Mes tâches</Titre>
           {d.mes_taches.map((x: any) => (
             <Carte key={x.id} onPress={() => aller({ nom: 'tache', id: x.id })} style={{ marginBottom: 8, padding: 10 }}>
-              <Text style={s.gras}>{x.titre}</Text>
+              <T style={s.gras}>{x.titre}</T>
               <Note>{x.projet}</Note>
               <View style={{ marginTop: 4 }}><Badge ton={x.retard ? 'danger' : 'neutre'} texte={`${x.statut}${x.echeance ? ' · ' + jour(x.echeance) : ''}`} /></View>
             </Carte>
@@ -62,13 +70,26 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
       {d.pipeline && (
         <Carte>
           <Titre>Pipeline commercial</Titre>
-          {d.pipeline.etapes.map((e: any) => (
-            <View key={e.etape} style={[s.ligne, { paddingVertical: 4 }]}>
-              <Text style={{ flex: 1 }}>{e.etape}</Text><Text style={{ width: 30, textAlign: 'right' }}>{e.nombre}</Text>
-              <Text style={{ width: 110, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)}</Text>
-            </View>
-          ))}
-          <Note>Conversion : {d.pipeline.taux_conversion === null ? '—' : d.pipeline.taux_conversion + ' %'} · Prévisionnel : {fmt(d.pipeline.previsionnel_usd, 'USD')}</Note>
+          {(() => {
+            const ouvertes = d.pipeline.etapes.filter((e: any) => !['Gagné', 'Perdu'].includes(e.etape));
+            const max = Math.max(1, ...ouvertes.map((e: any) => e.valeur_usd));
+            const teintes = ['#B9C4D4', '#8D9DB4', '#5F7393', '#2E4669', C.bleu];
+            return ouvertes.map((e: any, i: number) => (
+              <View key={e.etape} style={{ paddingVertical: 5 }}>
+                <View style={s.ligne}>
+                  <T style={{ fontSize: 14 }}>{e.etape} <T style={{ fontSize: 13, color: C.texte2 }}>· {e.nombre}</T></T>
+                  <T style={{ fontSize: 14, fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} $</T>
+                </View>
+                <View style={{ height: 8, borderRadius: 4, backgroundColor: C.traitFin, marginTop: 5, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.round(100 * e.valeur_usd / max)}%`, height: '100%', borderRadius: 4, backgroundColor: teintes[i] ?? C.bleu }} />
+                </View>
+              </View>
+            ));
+          })()}
+          <View style={{ flexDirection: 'row', gap: 24, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.traitFin }}>
+            <View><Note>Conversion</Note><T style={{ fontFamily: P.titre, fontSize: 17 }}>{d.pipeline.taux_conversion === null ? '—' : d.pipeline.taux_conversion + ' %'}</T></View>
+            <View><Note>Prévisionnel pondéré</Note><T style={{ fontFamily: P.titre, fontSize: 17, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.previsionnel_usd)} $</T></View>
+          </View>
         </Carte>
       )}
 
@@ -77,7 +98,7 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
           <Titre>Projets en cours</Titre>
           {d.projets.map((p: any) => (
             <Carte key={p.id} onPress={() => aller({ nom: 'projet', id: p.id })} style={{ marginBottom: 8, padding: 10 }}>
-              <Text style={s.gras}>{p.nom}</Text>
+              <T style={s.gras}>{p.nom}</T>
               <Note>{p.client}</Note>
               <Barre pct={p.avancement} />
               <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={`${p.retards} tâche(s) en retard`} />}</View>
@@ -87,5 +108,16 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
         </Carte>
       )}
     </View>
+  );
+}
+
+function Raccourci({ icone, libelle, onPress, cle }: { icone: NomIcone; libelle: string; onPress: () => void; cle?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 64, paddingVertical: 4 }, pressed && { opacity: 0.7 }]}>
+      <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cle ? C.or : '#fff', borderWidth: cle ? 0 : 1, borderColor: C.trait }}>
+        <Icone nom={icone} taille={22} couleur={C.bleu} />
+      </View>
+      <T style={{ fontSize: 12, fontFamily: P.texteMoyen }}>{libelle}</T>
+    </Pressable>
   );
 }
