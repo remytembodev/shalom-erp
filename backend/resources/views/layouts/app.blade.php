@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=6">
+<link rel="stylesheet" href="/css/app.css?v=7">
 <script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>
@@ -173,6 +173,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=3"></script>
+<script src="/js/app.js?v=4"></script>
 </body>
 </html>
