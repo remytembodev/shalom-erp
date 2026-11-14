@@ -17,13 +17,15 @@ class AdminController extends Controller
     public function index()
     {
         return view('admin.index', ['utilisateurs' => User::orderBy('name')->get(), 'params' => Erp::params(),
+            'departements' => \App\Models\Departement::with('responsable')->withCount('membres')->orderBy('nom')->get(),
             'services' => Service::orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get()]);
     }
 
     public function utilisateur(Request $r)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email|max:190|unique:users,email',
-            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::min(8)]]);
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::min(8)],
+            'departement_id' => 'nullable|exists:departements,id']);
         $d['email'] = mb_strtolower($d['email']);
         $u = User::create($d);
         Erp::journal('Création d\'utilisateur', 'utilisateur', $u->id, "{$u->email} ({$u->role})");
@@ -34,7 +36,7 @@ class AdminController extends Controller
     public function majUtilisateur(Request $r, User $user)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'role' => ['required', Rule::in(array_keys(User::ROLES))],
-            'actif' => 'nullable|boolean', 'password' => ['nullable', Password::min(8)]]);
+            'actif' => 'nullable|boolean', 'password' => ['nullable', Password::min(8)], 'departement_id' => 'nullable|exists:departements,id']);
         $d['actif'] = $r->boolean('actif');
         // Il doit toujours rester au moins un administrateur actif
         if (($d['role'] !== 'admin' || ! $d['actif']) && $user->role === 'admin' && User::where('role', 'admin')->where('actif', true)->where('id', '!=', $user->id)->doesntExist()) {
@@ -122,5 +124,32 @@ class AdminController extends Controller
         Erp::journal('Téléchargement d\'une sauvegarde');
 
         return response()->download($copie)->deleteFileAfterSend();
+    }
+
+    /** Services internes (organigramme) : nom et chef de service. */
+    public function departement(Request $r)
+    {
+        $d = $r->validate(['nom' => 'required|string|max:120|unique:departements,nom', 'responsable_id' => 'nullable|exists:users,id']);
+        $dep = \App\Models\Departement::create($d);
+        if ($dep->responsable_id) {
+            User::whereKey($dep->responsable_id)->whereNull('departement_id')->update(['departement_id' => $dep->id]);
+        }
+        Erp::journal('Création de service', 'departement', $dep->id, $dep->nom);
+
+        return back()->with('ok', 'Service « '.$dep->nom.' » créé.');
+    }
+
+    public function majDepartement(Request $r, \App\Models\Departement $departement)
+    {
+        $d = $r->validate(['nom' => ['required', 'string', 'max:120', Rule::unique('departements', 'nom')->ignore($departement->id)],
+            'responsable_id' => 'nullable|exists:users,id', 'actif' => 'nullable|boolean']);
+        $d['actif'] = $r->boolean('actif');
+        $departement->update($d);
+        if ($departement->responsable_id) {
+            User::whereKey($departement->responsable_id)->whereNull('departement_id')->update(['departement_id' => $departement->id]);
+        }
+        Erp::journal('Modification de service', 'departement', $departement->id, $departement->nom);
+
+        return back()->with('ok', 'Service mis à jour.');
     }
 }

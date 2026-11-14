@@ -153,6 +153,7 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
         Route::post('/courriers', [CourrierController::class, 'store'])->middleware('droit:courrier,w');
         Route::get('/courriers/{courrier}', [CourrierController::class, 'show']);
         Route::post('/courriers/{courrier}', [CourrierController::class, 'update']);
+        Route::post('/courriers/{courrier}/annoter', [CourrierController::class, 'annoter']);
         Route::get('/courriers/{courrier}/fichier', [CourrierController::class, 'fichier']);
         Route::post('/courriers/{courrier}/fichier', [CourrierController::class, 'joindre']);
     });
@@ -180,6 +181,8 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
         Route::post('/parametres', [AdminController::class, 'parametres']);
         Route::post('/services', [AdminController::class, 'service']);
         Route::post('/categories', [AdminController::class, 'categorie']);
+        Route::post('/departements', [AdminController::class, 'departement']);
+        Route::post('/departements/{departement}', [AdminController::class, 'majDepartement']);
         Route::get('/journal', [AdminController::class, 'journal']);
         Route::get('/sauvegarde', [AdminController::class, 'sauvegarde']);
     });

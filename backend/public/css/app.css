@@ -554,3 +554,16 @@ dialog.palette form { margin: 0; }
 .initiales.grand.sens-courrier { margin: 0; width: 56px; height: 56px; border-radius: 14px; }
 .encart-stock { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--bleu-clair); font-size: .9rem; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Annotations du courrier */
+.mentions-choix { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mentions-choix legend { font-size: .82rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
+.mentions-choix label { position: relative; font-weight: 400; }
+.mentions-choix input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mentions-choix span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 99px; font-size: .86rem; color: var(--texte); background: #fff; }
+.mentions-choix input:checked + span { background: var(--bleu); border-color: var(--bleu); color: #fff; font-weight: 600; }
+.mentions-choix input:focus-visible + span { outline: 2px solid var(--or); outline-offset: 2px; }
+.fil-activite .mentions { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.fil-activite .puce.transfert { background: var(--or-clair); color: var(--or-texte); }
+.fil-activite .puce.statut { background: var(--ok-fond); color: var(--ok); }
+.fil-activite .puce.annotation { background: var(--bleu); color: #fff; }

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Mail\MessageErp;
 use App\Models\Courrier;
+use App\Models\CourrierAnnotation;
+use App\Models\Departement;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
@@ -21,12 +23,14 @@ class CourrierController extends Controller
     {
         $u = $r->user();
 
-        return Courrier::visibles($u)->with(['tiers', 'responsable'])
+        return Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])
             ->when($r->query('vue') === 'entrants', fn ($q) => $q->where('sens', 'entrant'))
             ->when($r->query('vue') === 'sortants', fn ($q) => $q->where('sens', 'sortant'))
             ->when($r->query('vue') === 'a_traiter', fn ($q) => $q->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
                 ->orWhere(fn ($s) => $s->where('sens', 'sortant')->where('statut', 'À envoyer'))))
             ->when($r->query('vue') === 'mes', fn ($q) => $q->where('affecte_a', $u->id))
+            ->when($r->query('vue') === 'service', fn ($q) => $q->whereIn('departement_id', $this->mesServices($u)))
+            ->when($r->filled('service'), fn ($q) => $q->where('departement_id', $r->service))
             ->when($r->filled('q'), function ($q) use ($r) {
                 $c = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], trim($r->q)).'%';
                 $q->where(fn ($w) => $w->where('objet', 'like', $c)->orWhere('numero', 'like', $c)->orWhere('reference_externe', 'like', $c)
@@ -39,9 +43,16 @@ class CourrierController extends Controller
             ->orderByDesc('date')->orderByDesc('id');
     }
 
+    /** Services de l'utilisateur : celui dont il est membre et ceux qu'il dirige. */
+    private function mesServices(User $u): array
+    {
+        return Departement::where('responsable_id', $u->id)->pluck('id')->push($u->departement_id)->filter()->unique()->values()->all();
+    }
+
     private function listes(): array
     {
         return [
+            'departements' => Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get(),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(['id', 'name', 'role']),
             'tiersListe' => Tiers::orderBy('nom')->get(['id', 'nom', 'type']),
             'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(['id', 'nom']),
@@ -65,6 +76,7 @@ class CourrierController extends Controller
                 'a_traiter' => (clone $base)->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
                     ->orWhere(fn ($s) => $s->where('sens', 'sortant')->where('statut', 'À envoyer')))->count(),
                 'mes' => (clone $base)->where('affecte_a', $u->id)->whereIn('statut', ['À traiter', 'En cours', 'À envoyer'])->count(),
+                'service' => ($s = $this->mesServices($u)) ? (clone $base)->whereIn('departement_id', $s)->whereIn('statut', ['À traiter', 'En cours'])->count() : null,
             ],
         ]);
     }
@@ -87,6 +99,7 @@ class CourrierController extends Controller
             'confidentiel' => 'nullable|boolean',
             'statut' => ['nullable', Rule::in(Courrier::STATUTS[$sens] ?? [])],
             'affecte_a' => 'nullable|exists:users,id',
+            'departement_id' => 'nullable|exists:departements,id',
             'instruction' => 'nullable|string|max:2000',
             'echeance' => 'nullable|date',
             'projet_id' => 'nullable|exists:projets,id',
@@ -105,6 +118,7 @@ class CourrierController extends Controller
         $origine = isset($d['reponse_a']) ? Courrier::find($d['reponse_a']) : null;
         abort_if($origine && ! $origine->visiblePar($u), 403);
 
+        $this->orienter($d);
         $fichier = $r->file('fichier');
         unset($d['fichier']);
         $d['confidentiel'] = $r->boolean('confidentiel');
@@ -118,6 +132,10 @@ class CourrierController extends Controller
 
         $c = DB::transaction(function () use ($d, $origine) {
             $c = Courrier::create($d + ['numero' => Courrier::prochainNumero($d['sens'], (int) substr($d['date'], 0, 4))]);
+            if ($c->departement_id || $c->affecte_a || $c->instruction) {
+                $c->tracer($c->departement_id ? 'transfert' : 'imputation', auth()->user(), [
+                    'texte' => $c->instruction, 'departement_id' => $c->departement_id, 'affecte_a' => $c->affecte_a, 'statut' => $c->statut]);
+            }
             // Une réponse envoyée clôt le traitement du courrier reçu
             if ($origine && $c->sens === 'sortant' && in_array($origine->statut, ['À traiter', 'En cours'], true)) {
                 $origine->update(['statut' => 'Traité', 'traite_le' => today()]);
@@ -134,7 +152,7 @@ class CourrierController extends Controller
     public function show(Request $r, Courrier $courrier)
     {
         abort_unless($courrier->visiblePar($r->user()), 403);
-        $courrier->load(['tiers', 'responsable', 'auteur', 'projet', 'origine', 'reponses']);
+        $courrier->load(['tiers', 'responsable', 'auteur', 'projet', 'origine', 'reponses', 'departement.responsable', 'annotations.auteur', 'annotations.departement', 'annotations.destinataire']);
 
         return view('courriers.show', $this->listes() + ['c' => $courrier]);
     }
@@ -148,8 +166,7 @@ class CourrierController extends Controller
             'statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])],
             'notes' => 'nullable|string|max:3000',
         ] + ($ecrire ? [
-            'affecte_a' => 'nullable|exists:users,id', 'instruction' => 'nullable|string|max:2000', 'echeance' => 'nullable|date',
-            'priorite' => ['required', Rule::in(Courrier::PRIORITES)], 'confidentiel' => 'nullable|boolean',
+            'echeance' => 'nullable|date', 'priorite' => ['required', Rule::in(Courrier::PRIORITES)], 'confidentiel' => 'nullable|boolean',
         ] : []));
         if ($ecrire) {
             $d['confidentiel'] = $r->boolean('confidentiel');
@@ -157,14 +174,95 @@ class CourrierController extends Controller
         if (in_array($d['statut'], ['Traité', 'Envoyé', 'Classé'], true) && ! $courrier->traite_le) {
             $d['traite_le'] = today();
         }
-        $ancien = $courrier->affecte_a;
+        $ancienStatut = $courrier->statut;
         $courrier->update($d);
-        Erp::journal('Suivi de courrier', 'courrier', $courrier->id, $courrier->numero.' · '.$courrier->statut);
-        if ($courrier->affecte_a && $courrier->affecte_a !== $ancien) {
-            $this->prevenir($courrier, $u);
+        if ($courrier->statut !== $ancienStatut) {
+            $courrier->tracer('statut', $u, ['statut' => $courrier->statut]);
         }
+        Erp::journal('Suivi de courrier', 'courrier', $courrier->id, $courrier->numero.' · '.$courrier->statut);
 
         return back()->with('ok', 'Courrier mis à jour.');
+    }
+
+    /** Annotation de la hiérarchie, avec ou sans réaffectation à un service et à une personne. */
+    public function annoter(Request $r, Courrier $courrier)
+    {
+        $u = $r->user();
+        abort_unless($courrier->reaffectablePar($u), 403);
+        $annoter = $courrier->annotablePar($u);
+        $d = $r->validate([
+            'mentions' => 'nullable|array', 'mentions.*' => [Rule::in(CourrierAnnotation::MENTIONS)],
+            'texte' => 'nullable|string|max:2000',
+            'departement_id' => 'nullable|exists:departements,id',
+            'affecte_a' => 'nullable|exists:users,id',
+            'echeance' => 'nullable|date',
+        ]);
+        $mentions = $annoter ? implode(' · ', $d['mentions'] ?? []) : '';
+        $texte = trim((string) ($d['texte'] ?? ''));
+        // Sans champ d'affectation dans la demande, le courrier reste où il est
+        $nouveau = $r->hasAny(['departement_id', 'affecte_a'])
+            ? ['departement_id' => $d['departement_id'] ?? null, 'affecte_a' => $d['affecte_a'] ?? null]
+            : ['departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a];
+        if ($r->hasAny(['departement_id', 'affecte_a'])) {
+            $this->orienter($nouveau, $courrier);
+        }
+        $transfert = (int) $nouveau['departement_id'] !== (int) $courrier->departement_id;
+        $imputation = (int) $nouveau['affecte_a'] !== (int) $courrier->affecte_a;
+        if (! $annoter && ! $transfert && ! $imputation) {
+            return back()->withErrors(['departement_id' => 'Choisissez un autre service ou une autre personne.'])->withInput();
+        }
+        if ($mentions === '' && $texte === '' && ! $transfert && ! $imputation) {
+            return back()->withErrors(['texte' => 'Cochez une mention, écrivez une annotation ou réaffectez le courrier.'])->withInput();
+        }
+
+        DB::transaction(function () use ($courrier, $u, $nouveau, $mentions, $texte, $transfert, $imputation, $d) {
+            $maj = $nouveau + ['instruction' => trim($mentions.($mentions && $texte ? ' — ' : '').$texte) ?: $courrier->instruction];
+            if (! empty($d['echeance'])) {
+                $maj['echeance'] = $d['echeance'];
+            }
+            // Un courrier réaffecté repart en traitement s'il avait été clos
+            if (($transfert || $imputation) && $courrier->sens === 'entrant' && in_array($courrier->statut, ['Traité', 'Classé'], true)) {
+                $maj['statut'] = 'En cours';
+                $maj['traite_le'] = null;
+            }
+            if (str_contains($mentions, 'Urgent')) {
+                $maj['priorite'] = 'Urgente';
+            }
+            $courrier->update($maj);
+            $courrier->tracer($transfert ? 'transfert' : ($imputation ? 'imputation' : 'annotation'), $u, [
+                'mentions' => $mentions ?: null, 'texte' => $texte ?: null,
+                'departement_id' => $transfert ? $courrier->departement_id : null, 'affecte_a' => $imputation || $transfert ? $courrier->affecte_a : null,
+                'statut' => $courrier->statut,
+            ]);
+        });
+        Erp::journal('Annotation de courrier', 'courrier', $courrier->id, $courrier->numero.($transfert ? ' · transmis au service '.$courrier->departement?->nom : '').($mentions ? ' · '.$mentions : ''));
+        if ($imputation || $transfert) {
+            $this->prevenir($courrier, $u);
+        }
+        $message = $transfert ? 'Courrier transmis au service '.$courrier->fresh('departement')->departement?->nom.'.' : ($imputation ? 'Courrier réaffecté.' : 'Annotation ajoutée.');
+
+        return back()->with('ok', $message);
+    }
+
+    /**
+     * Cohérence service / personne : la personne choisie doit appartenir au service ;
+     * un courrier envoyé à un service sans personne désignée revient au chef de ce service.
+     */
+    private function orienter(array &$d, ?Courrier $courrier = null): void
+    {
+        $service = ! empty($d['departement_id']) ? Departement::find($d['departement_id']) : null;
+        if (! $service) {
+            $d['departement_id'] = null;
+
+            return;
+        }
+        if (! empty($d['affecte_a'])) {
+            if (! $service->comprend((int) $d['affecte_a'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['affecte_a' => 'Cette personne ne fait pas partie du service '.$service->nom.'.']);
+            }
+        } else {
+            $d['affecte_a'] = $service->responsable_id;
+        }
     }
 
     public function fichier(Request $r, Courrier $courrier)
@@ -214,10 +312,11 @@ class CourrierController extends Controller
         $lignes = $c->confidentiel ? ['Courrier confidentiel : son contenu est visible uniquement dans l\'ERP.'] : array_filter([
             'De : '.$c->nomCorrespondant(), 'Objet : '.$c->objet, 'Priorité : '.$c->priorite,
             $c->echeance ? 'Réponse attendue avant le '.jour($c->echeance) : null,
-            $c->instruction ? 'Consigne : '.$c->instruction : null,
+            $c->instruction ? 'Annotation : '.$c->instruction : null,
         ]);
+        $service = $c->departement_id ? Departement::find($c->departement_id)?->nom : null;
         Notifier::utilisateur($resp, new MessageErp(
-            "Courrier à traiter : {$c->numero}", "{$auteur->name} vous a confié le courrier {$c->numero}.",
+            "Courrier à traiter : {$c->numero}", "{$auteur->name} vous a confié le courrier {$c->numero}".($service ? " (service {$service})" : '').'.',
             ['Courrier' => array_values($lignes)], Notifier::url("/courriers/{$c->id}"), 'Ouvrir le courrier'));
     }
 }

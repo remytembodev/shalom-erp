@@ -28,11 +28,9 @@
       <fieldset class="choix-segment"><legend>Priorité</legend>
         @foreach (\App\Models\Courrier::PRIORITES as $p)<label><input type="radio" name="priorite" value="{{ $p }}" @checked($val('priorite', 'Normale') === $p)><span>{{ $p }}</span></label>@endforeach
       </fieldset>
-      <div class="champs">
-        <label>Confier à<select name="affecte_a"><option value="">Personne pour l'instant</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}" @selected($val('affecte_a') == $x->id)>{{ $x->name }} ({{ $x->libelleRole() }})</option>@endforeach</select></label>
-        <label>Réponse attendue avant le<input type="date" name="echeance" value="{{ $val('echeance') }}" min="{{ today()->toDateString() }}" data-raccourcis="futur"></label>
-      </div>
-      <label>Consigne pour le responsable<textarea name="instruction" rows="2" placeholder="Ex. : préparer un devis et me le soumettre">{{ $val('instruction') }}</textarea></label>
+      @include('courriers._orientation', ['prefixe' => $id, 'serviceChoisi' => $val('departement_id'), 'personneChoisie' => $val('affecte_a')])
+      <label>Réponse attendue avant le<input type="date" name="echeance" value="{{ $val('echeance') }}" min="{{ today()->toDateString() }}" data-raccourcis="futur"></label>
+      <label>Consigne<textarea name="instruction" rows="2" placeholder="Ex. : préparer un devis et le soumettre à la direction">{{ $val('instruction') }}</textarea></label>
       @endif
       <label>Projet concerné<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected($val('projet_id', $origine?->projet_id) == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
       <label>{{ $entrant ? 'Copie scannée ou photo' : 'Copie du courrier envoyé' }}<input type="file" name="fichier" accept=".pdf,image/*,.doc,.docx" data-aide="PDF, photo ou Word · 10 Mo max."></label>

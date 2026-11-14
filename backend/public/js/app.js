@@ -223,6 +223,23 @@
     ['dragleave', 'drop'].forEach(function (t) { zone.addEventListener(t, function () { zone.classList.remove('survol'); }); });
   });
 
+  // ---------- Service puis personne : la liste des personnes se limite au service choisi ----------
+  $$('select[data-service-pour]').forEach(function (service) {
+    var personne = document.getElementById(service.getAttribute('data-service-pour'));
+    if (!personne) return;
+    var maj = function (changement) {
+      var v = service.value;
+      $$('optgroup', personne).forEach(function (g) {
+        var garder = !v || g.getAttribute('data-service') === v;
+        g.hidden = !garder; g.disabled = !garder;
+      });
+      var choisie = personne.selectedOptions[0];
+      if (changement && choisie && choisie.parentNode.tagName === 'OPTGROUP' && choisie.parentNode.disabled) personne.value = '';
+    };
+    service.addEventListener('change', function () { maj(true); });
+    maj(false);
+  });
+
   // ---------- Raccourcis de date ----------
   var iso = function (d) { var m = d.getMonth() + 1, j = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (j < 10 ? '0' : '') + j; };
   var lisible = function (v) { if (!v) return ''; var p = v.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, function (c) { return c.toUpperCase(); }); };

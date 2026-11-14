@@ -44,6 +44,11 @@ class User extends Authenticatable
         return $d !== null && ($d === true || $niveau === 'r' || $d === 'rw');
     }
 
+    public function departement()
+    {
+        return $this->belongsTo(Departement::class);
+    }
+
     public function libelleRole(): string
     {
         return self::ROLES[$this->role] ?? $this->role;

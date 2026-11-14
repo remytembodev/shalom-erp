@@ -8,11 +8,12 @@
   </div></div>
 <div class="carte defile">
   <h2>Utilisateurs</h2>
-  <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>
+  <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Service</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>
   @foreach ($utilisateurs as $x)
   <tr><form method="post" action="/admin/utilisateurs/{{ $x->id }}">@csrf
     <td><input name="name" value="{{ $x->name }}" required></td><td>{{ $x->email }}</td>
     <td><select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></td>
+    <td><select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></td>
     <td><input type="checkbox" name="actif" value="1" @checked($x->actif)></td>
     <td><input type="password" name="password" placeholder="Inchangé" autocomplete="new-password" minlength="8"></td>
     <td><button class="btn clair petit">Enregistrer</button></td></form>
@@ -25,8 +26,34 @@
   <form class="ligne" method="post" action="/admin/utilisateurs">@csrf
     <label>Nom<input name="name" required></label><label>E-mail<input type="email" name="email" required></label>
     <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></label>
+    <label>Service<select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
     <label>Mot de passe (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn">Créer</button>
   </form>
+</div>
+<div class="carte">
+  <h2>Services de l'entreprise</h2>
+  <p class="note" style="margin-top:-6px">L'organigramme sert à orienter le courrier : un courrier transmis à un service revient à son chef, qui peut l'annoter et le confier à un membre. À ne pas confondre avec le catalogue des services vendus aux clients, plus bas.</p>
+  <div class="defile"><table>
+    <thead><tr><th>Service</th><th>Chef de service</th><th class="n">Membres</th><th>Actif</th><th></th></tr></thead>
+    <tbody>
+    @forelse ($departements as $dep)
+    <tr><form method="post" action="/admin/departements/{{ $dep->id }}">@csrf
+      <td><input name="nom" value="{{ $dep->nom }}" required></td>
+      <td><select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs->where('actif', true) as $x)<option value="{{ $x->id }}" @selected($dep->responsable_id === $x->id)>{{ $x->name }}</option>@endforeach</select></td>
+      <td class="n">{{ $dep->membres_count }}</td>
+      <td><input type="checkbox" name="actif" value="1" @checked($dep->actif)></td>
+      <td><button class="btn clair petit">Enregistrer</button></td></form></tr>
+    @empty
+    <tr><td colspan="5" class="note">Aucun service. Créez par exemple Direction générale, Commercial, Technique, Finances, Secrétariat.</td></tr>
+    @endforelse
+    </tbody>
+  </table></div>
+  <form class="ligne" method="post" action="/admin/departements" style="margin-top:14px">@csrf
+    <label>Nouveau service<input name="nom" placeholder="Technique" required></label>
+    <label>Chef de service<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs->where('actif', true) as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></label>
+    <button class="btn">Créer le service</button>
+  </form>
+  <p class="note">Rattachez ensuite chaque utilisateur à son service dans le tableau des utilisateurs ci-dessus.</p>
 </div>
 <div class="deux">
   <div class="carte">

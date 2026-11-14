@@ -158,4 +158,77 @@ class CourrierEtStockTest extends TestCase
         $this->expectException(ValidationException::class);
         Stock::mouvement($a, 'sortie', ['quantite' => 1]);
     }
+
+    public function test_hierarchie_annote_et_reaffecte_a_un_service(): void
+    {
+        $direction = $this->user('direction');
+        $secretaire = $this->user('secretariat');
+        $chefTech = $this->user('chef_projet');
+        $technicien = $this->user('chef_projet', '2');
+        $commercial = $this->user('commercial');
+        $tech = \App\Models\Departement::create(['nom' => 'Technique', 'responsable_id' => $chefTech->id]);
+        $com = \App\Models\Departement::create(['nom' => 'Commercial', 'responsable_id' => $commercial->id]);
+        $technicien->update(['departement_id' => $tech->id]);
+        $chefTech->update(['departement_id' => $tech->id]);
+
+        // Le secrétariat oriente vers la direction
+        $this->actingAs($secretaire)->post('/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'correspondant' => 'Hôtel', 'objet' => 'Panne du système', 'type' => 'Réclamation', 'affecte_a' => $direction->id]);
+        $c = Courrier::firstOrFail();
+        $this->assertCount(1, $c->annotations);
+
+        // Le secrétariat ne peut que réaffecter : pas de mention
+        $this->post("/courriers/{$c->id}/annoter", ['texte' => 'Je note']);
+        $this->assertSame(1, $c->annotations()->count());
+
+        // La direction annote et transmet au service Technique sans désigner de personne : le chef de service reçoit le courrier
+        $this->actingAs($direction)->withSession(['deux_facteurs_ok' => true])
+            ->post("/courriers/{$c->id}/annoter", ['mentions' => ['Pour attribution', 'Urgent'], 'texte' => 'Intervenir sous 48 h.', 'departement_id' => $tech->id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $c->refresh();
+        $this->assertSame($tech->id, $c->departement_id);
+        $this->assertSame($chefTech->id, $c->affecte_a);
+        $this->assertSame('Urgente', $c->priorite);
+        $this->assertSame('Pour attribution · Urgent — Intervenir sous 48 h.', $c->instruction);
+        $derniere = $c->annotations()->get()->last();
+        $this->assertSame('transfert', $derniere->type);
+        $this->assertSame('Pour attribution · Urgent', $derniere->mentions);
+
+        // Une personne hors du service est refusée
+        $this->post("/courriers/{$c->id}/annoter", ['departement_id' => $tech->id, 'affecte_a' => $commercial->id])->assertSessionHasErrors('affecte_a');
+        // Rien à enregistrer : refusé
+        $this->post("/courriers/{$c->id}/annoter", ['departement_id' => $tech->id, 'affecte_a' => $chefTech->id])->assertSessionHasErrors('texte');
+
+        // Le chef du service voit, annote et confie à un membre
+        $this->assertTrue($c->annotablePar($chefTech));
+        $this->actingAs($chefTech)->get('/courriers?vue=service')->assertOk()->assertSee($c->numero);
+        $this->post("/courriers/{$c->id}/annoter", ['mentions' => ['Me rendre compte'], 'departement_id' => $tech->id, 'affecte_a' => $technicien->id])->assertSessionHasNoErrors();
+        $this->assertSame($technicien->id, $c->fresh()->affecte_a);
+
+        // Le technicien traite mais n'annote pas ; un membre d'un autre service ne voit rien
+        $this->assertFalse($c->fresh()->annotablePar($technicien));
+        $this->actingAs($technicien)->get("/courriers/{$c->id}")->assertOk()->assertSee('Transmis au service Technique')->assertSee('Me rendre compte')->assertDontSee('Annoter / réaffecter');
+        $this->post("/courriers/{$c->id}", ['statut' => 'Traité', 'notes' => 'Caméra remplacée'])->assertRedirect();
+        $this->assertSame('statut', $c->annotations()->get()->last()->type);
+        $this->actingAs($commercial)->get("/courriers/{$c->id}")->assertForbidden();
+
+        // Réaffecté au service Commercial, le courrier repart en traitement
+        $this->actingAs($direction)->post("/courriers/{$c->id}/annoter", ['departement_id' => $com->id, 'texte' => 'Proposer un contrat de maintenance.']);
+        $c->refresh();
+        $this->assertSame('En cours', $c->statut);
+        $this->assertSame($commercial->id, $c->affecte_a);
+        $this->assertCount(5, $c->annotations);
+        $this->get("/courriers/{$c->id}")->assertSee('Circuit du courrier')->assertSee('Transmis au service Commercial');
+    }
+
+    public function test_administration_des_services(): void
+    {
+        $admin = $this->user('admin');
+        $chef = $this->user('chef_projet');
+        $this->actingAs($admin)->withSession(['deux_facteurs_ok' => true])
+            ->post('/admin/departements', ['nom' => 'Technique', 'responsable_id' => $chef->id])->assertRedirect();
+        $dep = \App\Models\Departement::firstOrFail();
+        $this->assertSame($dep->id, $chef->fresh()->departement_id);
+        $this->get('/admin')->assertOk()->assertSee("Services de l'entreprise", false)->assertSee('Technique');
+        $this->post('/admin/departements', ['nom' => 'Technique'])->assertSessionHasErrors('nom');
+    }
 }

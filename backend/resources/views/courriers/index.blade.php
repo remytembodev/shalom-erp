@@ -11,9 +11,11 @@
     [null, 'Tous', $compteurs['tous']], ['entrants', 'Entrants', $compteurs['entrants']], ['sortants', 'Sortants', $compteurs['sortants']],
     ['a_traiter', 'En attente', $compteurs['a_traiter']], ['mes', 'Qui me sont confiés', $compteurs['mes']],
   ];
+  if ($compteurs['service'] !== null) $vues[] = ['service', 'Mon service', $compteurs['service']];
   $filtres = array_filter([
     'type' => request('type') ? 'Type : '.request('type') : null,
     'responsable' => request('responsable') ? 'Responsable : '.($utilisateurs->firstWhere('id', request('responsable'))?->name ?? '?') : null,
+    'service' => request('service') ? 'Service : '.($departements->firstWhere('id', request('service'))?->nom ?? '?') : null,
     'du' => request('du') ? 'Depuis le '.jour(request('du')) : null,
     'au' => request('au') ? "Jusqu'au ".jour(request('au')) : null,
   ]);
@@ -38,12 +40,13 @@
     @endforeach
   </nav>
   <form class="outils" method="get" role="search">
-    @foreach (request()->only(['vue', 'type', 'responsable', 'du', 'au']) as $k => $v)@if ($v !== null && $v !== '')<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
+    @foreach (request()->only(['vue', 'type', 'responsable', 'service', 'du', 'au']) as $k => $v)@if ($v !== null && $v !== '')<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
     <label class="champ-rech"><x-icone nom="recherche" taille="17" /><span class="visuellement-cache">Rechercher</span><input name="q" type="search" value="{{ request('q') }}" placeholder="Numéro, objet, correspondant, référence"></label>
     <details class="deroulant filtres">
       <summary class="btn clair"><x-icone nom="filtre" taille="16" />Filtres @if (count($filtres))<span class="badge marque">{{ count($filtres) }}</span>@endif</summary>
       <div class="deroulant-panneau">
         <label>Type<select name="type"><option value="">Tous</option>@foreach (\App\Models\Courrier::TYPES as $t)<option @selected(request('type') === $t)>{{ $t }}</option>@endforeach</select></label>
+        @if ($departements->isNotEmpty())<label>Service<select name="service"><option value="">Tous</option>@foreach ($departements as $d)<option value="{{ $d->id }}" @selected(request('service') == $d->id)>{{ $d->nom }}</option>@endforeach</select></label>@endif
         <label>Responsable<select name="responsable"><option value="">Tous</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}" @selected(request('responsable') == $x->id)>{{ $x->name }}</option>@endforeach</select></label>
         <div class="deux-champs"><label>Du<input type="date" name="du" value="{{ request('du') }}"></label><label>Au<input type="date" name="au" value="{{ request('au') }}"></label></div>
         <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/courriers">Réinitialiser</a><button class="btn petit">Appliquer</button></div>
@@ -60,7 +63,7 @@
   @endif
   <div class="defile">
   <table data-triable>
-    <thead><tr><th>Numéro</th><th>Date</th><th>Correspondant</th><th>Objet</th><th>Responsable</th><th>Statut</th></tr></thead>
+    <thead><tr><th>Numéro</th><th>Date</th><th>Correspondant</th><th>Objet</th><th>Service / responsable</th><th>Statut</th></tr></thead>
     <tbody>
     @forelse ($courriers as $c)
     <tr data-href="/courriers/{{ $c->id }}">
@@ -75,7 +78,7 @@
         @if ($c->priorite === 'Urgente')<span class="badge danger">Urgent</span>@endif
         {{ $c->objet }}<div class="note">{{ $c->type }}@if ($c->fichier) · copie jointe @endif</div>
       </td>
-      <td>@if ($c->responsable)<div class="cellule-nom" style="min-width:0"><x-initiales :nom="$c->responsable->name" />{{ $c->responsable->name }}</div>@else<span class="note">—</span>@endif</td>
+      <td>@if ($c->responsable)<div class="cellule-nom" style="min-width:0"><x-initiales :nom="$c->responsable->name" /><span>{{ $c->responsable->name }}@if ($c->departement)<small>{{ $c->departement->nom }}</small>@endif</span></div>@elseif ($c->departement){{ $c->departement->nom }}@else<span class="note">—</span>@endif</td>
       <td>
         <span class="badge {{ $tonStatut[$c->statut] ?? '' }}">{{ $c->statut }}</span>
         @if ($c->enRetard())<div><span class="badge danger">Réponse en retard</span></div>@elseif ($c->enAttente() && $c->echeance)<div class="note">avant le {{ jour($c->echeance) }}</div>@endif

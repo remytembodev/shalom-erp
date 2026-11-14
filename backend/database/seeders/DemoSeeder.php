@@ -128,18 +128,35 @@ class DemoSeeder extends Seeder
         \App\Support\Stock::mouvement($art[2], 'sortie', ['quantite' => 2, 'date' => today()->subDays(5)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-001']);
         \App\Support\Stock::mouvement($art[4], 'sortie', ['quantite' => 1, 'date' => today()->subDays(4)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-002']);
 
+        // Organigramme : services et chefs de service
+        $services = [];
+        foreach (['Direction générale' => 'direction', 'Commercial' => 'commercial', 'Technique' => 'chef_projet', 'Finances' => 'financier', 'Secrétariat' => 'secretariat'] as $nomService => $chef) {
+            $services[$nomService] = \App\Models\Departement::create(['nom' => $nomService, 'responsable_id' => $u[$chef]->id]);
+            $u[$chef]->update(['departement_id' => $services[$nomService]->id]);
+        }
+        $u['admin']->update(['departement_id' => $services['Direction générale']->id]);
+
         // Courrier : reçus, dont un confié au commercial, et une réponse envoyée
         auth()->setUser($u['secretariat']);
         $hotel = Tiers::where('type', 'client')->first();
         $ao = \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0001', 'date' => today()->subDays(6), 'correspondant' => 'Port autonome de Matadi',
             'objet' => "Appel d'offres : vidéosurveillance des quais 3 et 4", 'type' => "Appel d'offres", 'mode' => 'Main propre', 'priorite' => 'Urgente', 'statut' => 'En cours',
-            'affecte_a' => $u['commercial']->id, 'echeance' => today()->addDays(4), 'instruction' => "Préparer l'offre technique et financière, me la soumettre avant envoi.", 'user_id' => $u['secretariat']->id]);
+            'affecte_a' => $u['commercial']->id, 'departement_id' => $services['Commercial']->id, 'echeance' => today()->addDays(4), 'instruction' => "Préparer l'offre technique et financière, me la soumettre avant envoi.", 'user_id' => $u['secretariat']->id]);
         \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0002', 'date' => today()->subDays(3), 'tiers_id' => $hotel?->id, 'correspondant' => $hotel ? null : 'Hôtel Bel Horizon',
             'objet' => 'Réclamation : caméra du parking hors service', 'type' => 'Réclamation', 'mode' => 'E-mail', 'priorite' => 'Normale', 'statut' => 'À traiter',
-            'affecte_a' => $u['chef_projet']->id, 'echeance' => today()->subDay(), 'user_id' => $u['secretariat']->id]);
+            'affecte_a' => $u['chef_projet']->id, 'departement_id' => $services['Technique']->id, 'echeance' => today()->subDay(), 'user_id' => $u['secretariat']->id]);
         \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0003', 'date' => today()->subDays(2), 'correspondant' => 'Direction générale des impôts',
             'objet' => 'Avis de contrôle fiscal', 'type' => 'Courrier officiel', 'mode' => 'Coursier', 'priorite' => 'Urgente', 'confidentiel' => true, 'statut' => 'À traiter',
             'affecte_a' => $u['direction']->id, 'user_id' => $u['secretariat']->id]);
+        // Circuit : orienté vers la direction, annoté puis transmis au service concerné
+        foreach ([[$ao, 'Commercial', 'Pour attribution · Urgent', "Préparer l'offre technique et financière, me la soumettre avant envoi."],
+            [\App\Models\Courrier::where('numero', 'CE-'.today()->year.'-0002')->first(), 'Technique', 'Pour suite à donner · Me rendre compte', 'Envoyer un technicien et proposer un geste commercial.']] as [$cr, $nomService, $mentions, $texte]) {
+            $cr->tracer('imputation', $u['secretariat'], ['affecte_a' => $u['direction']->id, 'statut' => 'À traiter']);
+            $cr->tracer('transfert', $u['direction'], ['mentions' => $mentions, 'texte' => $texte, 'departement_id' => $services[$nomService]->id, 'affecte_a' => $cr->affecte_a, 'statut' => $cr->statut]);
+            $cr->update(['instruction' => $mentions.' — '.$texte]);
+        }
+        $ao->tracer('statut', $u['commercial'], ['statut' => 'En cours']);
+
         $invitation = \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0004', 'date' => today()->subDays(9), 'correspondant' => 'Fédération des entreprises du Congo',
             'objet' => 'Invitation au salon de la sécurité', 'type' => 'Invitation', 'mode' => 'Poste / DHL', 'statut' => 'Traité', 'traite_le' => today()->subDays(7), 'user_id' => $u['secretariat']->id]);
         \App\Models\Courrier::create(['sens' => 'sortant', 'numero' => 'CS-'.today()->year.'-0001', 'date' => today()->subDays(7), 'correspondant' => 'Fédération des entreprises du Congo',
