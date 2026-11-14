@@ -29,7 +29,6 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 
   return (
     <View>
-      <View style={{ marginBottom: 12 }}><Bouton titre="Nouvelle demande de dépense" variante="or" icone="plus" onPress={() => aller({ nom: 'nouvelleDemande' })} /></View>
       <Message texte={erreur ?? erreurAction} />
       {charge && !donnees && <Chargement />}
       {donnees?.length === 0 && <Note>Aucune demande.</Note>}

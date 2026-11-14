@@ -1,7 +1,9 @@
 // Composants et couleurs partagés — charte Shalom Ekenge Services
 import Feather from '@expo/vector-icons/Feather';
+import * as Haptics from 'expo-haptics';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const C = {
   bleu: '#0B1F3A', bleu2: '#132B4D', bleuClair: '#EEF2F8',
@@ -63,10 +65,38 @@ export function Champ({ libelle, ...props }: TextInputProps & { libelle: string 
   );
 }
 
-/** Choix unique parmi une courte liste, en pastilles. */
-export function Choix<T extends string | number | null>({ libelle, options, valeur, onChange }: {
-  libelle: string; options: { valeur: T; texte: string }[]; valeur: T; onChange: (v: T) => void;
+/** Retour tactile discret ; sans effet sur le web. */
+export function vibrer(type: 'succes' | 'erreur' | 'leger' = 'leger') {
+  if (Platform.OS === 'web') return;
+  try {
+    if (type === 'leger') Haptics.selectionAsync();
+    else Haptics.notificationAsync(type === 'succes' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
+  } catch { /* appareil sans moteur de vibration */ }
+}
+
+type Option<T> = { valeur: T; texte: string; detail?: string };
+
+/** Choix unique : pastilles pour une courte liste, panneau du bas (avec recherche) au-delà de 5 options. */
+export function Choix<T extends string | number | null>({ libelle, options, valeur, onChange, mode }: {
+  libelle: string; options: Option<T>[]; valeur: T; onChange: (v: T) => void; mode?: 'pastilles' | 'feuille';
 }) {
+  const [ouvert, setOuvert] = React.useState(false);
+  const enFeuille = mode ? mode === 'feuille' : options.length > 5;
+  if (enFeuille) {
+    const choisi = options.find((o) => o.valeur === valeur);
+    return (
+      <View style={{ marginBottom: 14 }}>
+        <Text style={s.libelle}>{libelle}</Text>
+        <Pressable onPress={() => setOuvert(true)} accessibilityRole="button" accessibilityLabel={`${libelle} : ${choisi?.texte ?? 'à choisir'}`} accessibilityHint="Ouvre la liste des choix"
+          style={({ pressed }) => [s.champ, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, pressed && { borderColor: C.bleu }]}>
+          <Text style={{ fontFamily: P.texte, fontSize: 16, color: choisi ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{choisi?.texte ?? 'Choisir…'}</Text>
+          <Icone nom="chevron-down" taille={20} couleur={C.texte2} />
+        </Pressable>
+        <FeuilleChoix visible={ouvert} titre={libelle} options={options} valeur={valeur} onFermer={() => setOuvert(false)}
+          onChoisir={(v) => { vibrer(); onChange(v); setOuvert(false); }} />
+      </View>
+    );
+  }
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={s.libelle}>{libelle}</Text>
@@ -74,7 +104,7 @@ export function Choix<T extends string | number | null>({ libelle, options, vale
         {options.map((o) => {
           const actif = o.valeur === valeur;
           return (
-            <Pressable key={String(o.valeur)} onPress={() => onChange(o.valeur)} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
+            <Pressable key={String(o.valeur)} onPress={() => { if (!actif) vibrer(); onChange(o.valeur); }} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
               style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
               <Text style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{o.texte}</Text>
             </Pressable>
@@ -82,6 +112,157 @@ export function Choix<T extends string | number | null>({ libelle, options, vale
         })}
       </View>
     </View>
+  );
+}
+
+/** Panneau qui monte du bas de l'écran, avec recherche quand la liste est longue. */
+export function FeuilleChoix<T extends string | number | null>({ visible, titre, options, valeur, onChoisir, onFermer }: {
+  visible: boolean; titre: string; options: Option<T>[]; valeur: T; onChoisir: (v: T) => void; onFermer: () => void;
+}) {
+  const [q, setQ] = React.useState('');
+  const marges = useSafeAreaInsets();
+  React.useEffect(() => { if (!visible) setQ(''); }, [visible]);
+  const sansAccent = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const filtrees = q ? options.filter((o) => sansAccent(o.texte + ' ' + (o.detail ?? '')).includes(sansAccent(q))) : options;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer la liste" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,31,58,.45)' }]} />
+        <View accessibilityViewIsModal style={{ maxHeight: '78%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 + marges.bottom }}>
+          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
+          <View style={[s.ligne, { marginBottom: 12 }]}>
+            <Text accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 18, color: C.texte }}>{titre}</Text>
+            <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.fond, alignItems: 'center', justifyContent: 'center' }}>
+              <Icone nom="x" taille={20} />
+            </Pressable>
+          </View>
+          {options.length > 8 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.fond, marginBottom: 8 }}>
+              <Icone nom="search" taille={18} couleur={C.doux} />
+              <TextInput value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor="#8A96A8" accessibilityLabel={`Filtrer : ${titre}`}
+                style={{ flex: 1, fontFamily: P.texte, fontSize: 16, color: C.texte }} />
+            </View>
+          )}
+          <ScrollView keyboardShouldPersistTaps="handled" accessibilityRole="list">
+            {filtrees.length === 0 && <Text style={[s.note, { padding: 12 }]}>Aucun résultat.</Text>}
+            {filtrees.map((o) => {
+              const actif = o.valeur === valeur;
+              return (
+                <Pressable key={String(o.valeur)} onPress={() => onChoisir(o.valeur)} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
+                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 12, borderRadius: 12 }, actif && { backgroundColor: C.bleuClair }, pressed && { backgroundColor: C.fond }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: actif ? P.texteGras : P.texteMoyen, fontSize: 16, color: C.texte }}>{o.texte}</Text>
+                    {!!o.detail && <Text style={[s.note, { marginTop: 1 }]}>{o.detail}</Text>}
+                  </View>
+                  {actif && <Icone nom="check" taille={22} couleur={C.bleu} />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Bouton d'action principal flottant, au-dessus de la barre d'onglets. */
+export function BoutonFlottant({ libelle, icone = 'plus', onPress }: { libelle: string; icone?: NomIcone; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { vibrer(); onPress(); }} accessibilityRole="button" accessibilityLabel={libelle}
+      style={({ pressed }) => [{ position: 'absolute', right: 20, bottom: 20, width: 60, height: 60, borderRadius: 18, backgroundColor: C.or, alignItems: 'center', justifyContent: 'center',
+        shadowColor: C.bleu, shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+      <Icone nom={icone} taille={28} couleur={C.bleu} />
+    </Pressable>
+  );
+}
+
+/** Ligne qu'on balaie vers la gauche pour déclencher une action (ex. marquer une relance comme faite). */
+export function Balayable({ children, libelle, icone = 'check', onAction, onPress, accessibilityLabel }: {
+  children: React.ReactNode; libelle: string; icone?: NomIcone; onAction: () => void; onPress?: () => void; accessibilityLabel?: string;
+}) {
+  const x = React.useRef(new Animated.Value(0)).current;
+  const glisse = React.useRef(false); // vrai pendant un balayage : le toucher n'ouvre pas la ligne
+  const largeur = 96;
+  const lacher = (dx: number) => {
+    setTimeout(() => { glisse.current = false; }, 350);
+    if (dx < -largeur) {
+      vibrer('succes');
+      Animated.timing(x, { toValue: -500, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start(() => { onAction(); x.setValue(0); });
+    } else {
+      Animated.spring(x, { toValue: 0, useNativeDriver: Platform.OS !== 'web', bounciness: 6 }).start();
+    }
+  };
+  const horizontal = (g: { dx: number; dy: number }) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5;
+  const geste = React.useRef(PanResponder.create({
+    // Capture : dès que le geste est horizontal, la carte ne reçoit plus le toucher (pas d'ouverture de la fiche)
+    onMoveShouldSetPanResponderCapture: (_, g) => horizontal(g),
+    onMoveShouldSetPanResponder: (_, g) => horizontal(g),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => { glisse.current = true; },
+    onPanResponderMove: (_, g) => { glisse.current = true; x.setValue(Math.min(0, Math.max(-largeur * 1.6, g.dx))); },
+    onPanResponderRelease: (_, g) => lacher(g.dx),
+    onPanResponderTerminate: () => lacher(0),
+  })).current;
+  return (
+    <View style={{ marginBottom: 8, borderRadius: 16, overflow: 'hidden' }}
+      accessibilityActions={[{ name: 'magicTap', label: libelle }, { name: 'longpress', label: libelle }]}
+      onAccessibilityAction={() => { vibrer('succes'); onAction(); }}>
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.ok, borderRadius: 16, alignItems: 'flex-end', justifyContent: 'center',
+        opacity: x.interpolate({ inputRange: [-40, -4, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' }) }}>
+        <View style={{ width: largeur, alignItems: 'center', gap: 4 }}>
+          <Icone nom={icone} taille={22} couleur="#fff" />
+          <Text style={{ color: '#fff', fontFamily: P.texteGras, fontSize: 13 }}>{libelle}</Text>
+        </View>
+      </Animated.View>
+      <Animated.View {...geste.panHandlers} style={{ transform: [{ translateX: x }] }}>
+        {onPress ? (
+          <Pressable onPress={() => { if (!glisse.current) onPress(); }} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+            accessibilityHint={`Balayer vers la gauche ou appui long : ${libelle}`} style={({ pressed }) => pressed && { opacity: 0.8 }}>{children}</Pressable>
+        ) : children}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Bloc gris animé qui annonce un contenu en cours de chargement. */
+export function Squelette({ largeur = '100%', hauteur = 14, rayon = 6, style }: { largeur?: number | `${number}%`; hauteur?: number; rayon?: number; style?: ViewStyle }) {
+  const o = React.useRef(new Animated.Value(0.55)).current;
+  React.useEffect(() => {
+    let boucle: Animated.CompositeAnimation | null = null;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduit) => {
+      if (reduit) return;
+      boucle = Animated.loop(Animated.sequence([
+        Animated.timing(o, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(o, { toValue: 0.55, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
+      ]));
+      boucle.start();
+    }).catch(() => {});
+    return () => boucle?.stop();
+  }, [o]);
+  return <Animated.View style={[{ width: largeur, height: hauteur, borderRadius: rayon, backgroundColor: '#E3E8EF', opacity: o }, style]} />;
+}
+
+/** Message éphémère en bas de l'écran (confirmation d'une action). */
+export function Toast({ texte, onFin }: { texte: string | null; onFin: () => void }) {
+  const y = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (!texte) return;
+    vibrer('succes');
+    AccessibilityInfo.announceForAccessibility?.(texte);
+    y.setValue(0);
+    Animated.timing(y, { toValue: 1, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start();
+    const t = setTimeout(onFin, 4500);
+    return () => clearTimeout(t);
+  }, [texte, onFin, y]);
+  if (!texte) return null;
+  return (
+    <Animated.View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, bottom: 16, opacity: y, transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+      <Pressable onPress={onFin} accessibilityRole="button" accessibilityLabel={`${texte}. Toucher pour fermer.`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: C.bleu, shadowColor: C.bleu, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Icone nom="check" taille={16} couleur="#fff" /></View>
+        <Text style={{ flex: 1, color: '#fff', fontFamily: P.texteMoyen, fontSize: 14, lineHeight: 20 }}>{texte}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -123,7 +304,17 @@ export function T({ style, ...props }: React.ComponentProps<typeof Text>) {
 
 export const Titre = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.titre}>{children}</Text>;
 export const Note = ({ children }: { children: React.ReactNode }) => <Text style={s.note}>{children}</Text>;
-export const Chargement = () => <View style={{ padding: 40 }}><ActivityIndicator color={C.bleu} size="large" /></View>;
+/** Chargement : des blocs gris à la forme du contenu, plutôt qu'une roue qui tourne. */
+export const Chargement = ({ lignes = 3 }: { lignes?: number }) => (
+  <View accessibilityRole="progressbar" accessibilityLabel="Chargement en cours" accessibilityState={{ busy: true }}>
+    {Array.from({ length: lignes }).map((_, i) => (
+      <View key={i} style={[s.carte, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+        <Squelette largeur={44} hauteur={44} rayon={12} />
+        <View style={{ flex: 1, gap: 8 }}><Squelette largeur={i % 2 ? '55%' : '72%'} hauteur={13} /><Squelette largeur="40%" hauteur={11} /></View>
+      </View>
+    ))}
+  </View>
+);
 
 export const s = StyleSheet.create({
   carte: { backgroundColor: C.carte, borderRadius: 16, borderWidth: 1, borderColor: C.trait, padding: 16, marginBottom: 12 },

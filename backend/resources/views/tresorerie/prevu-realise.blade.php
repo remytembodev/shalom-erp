@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('titre', 'Prévu / réalisé')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Prévu / réalisé</span>@endsection
 @section('contenu')
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <div class="entete">
@@ -10,6 +11,7 @@
     <button class="btn clair" data-imprimer>Imprimer / PDF</button>
   </div>
 </div>
+@include('tresorerie._onglets')
 <form method="post" action="/tresorerie/prevu-realise">@csrf<input type="hidden" name="mois" value="{{ $mois }}">
 @foreach (['Recettes' => $recettes, 'Dépenses' => $depenses] as $titre => $lignes)
 <div class="carte defile"><h2>{{ $titre }}</h2>

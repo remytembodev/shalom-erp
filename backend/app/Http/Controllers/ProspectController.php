@@ -15,10 +15,11 @@ class ProspectController extends Controller
 {
     private function filtre(Request $r)
     {
-        return Tiers::with('commercial')
+        return Tiers::with(['commercial', 'relances' => fn ($q) => $q->where('fait', false)->orderBy('echeance')])
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('nom', 'like', '%'.$r->q.'%')->orWhere('contact', 'like', '%'.$r->q.'%')
                 ->orWhere('telephone', 'like', '%'.$r->q.'%')->orWhere('email', 'like', '%'.$r->q.'%')))
             ->when($r->filled('type'), fn ($q) => $q->where('type', $r->type))
+            ->when($r->boolean('a_relancer'), fn ($q) => $q->whereHas('relances', fn ($w) => $w->where('fait', false)->whereDate('echeance', '<=', today())))
             ->when($r->filled('commercial'), fn ($q) => $q->where('commercial_id', $r->commercial))
             ->when($r->filled('secteur'), fn ($q) => $q->where('secteur', $r->secteur))
             ->when($r->filled('origine'), fn ($q) => $q->where('origine', $r->origine))
@@ -33,6 +34,9 @@ class ProspectController extends Controller
             'tiers' => $this->filtre($r)->paginate(30)->withQueryString(),
             'commerciaux' => User::whereIn('role', ['commercial', 'direction', 'admin'])->orderBy('name')->get(),
             'secteurs' => Tiers::whereNotNull('secteur')->where('secteur', '!=', '')->distinct()->orderBy('secteur')->pluck('secteur'),
+            'compteurs' => Tiers::selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type')->all() + [
+                'a_relancer' => Tiers::whereHas('relances', fn ($w) => $w->where('fait', false)->whereDate('echeance', '<=', today()))->count(),
+            ],
         ]);
     }
 

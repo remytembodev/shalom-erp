@@ -1,10 +1,12 @@
 @extends('layouts.app')
 @section('titre', 'Rapports financiers')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Rapports</span>@endsection
 @section('contenu')
 <div class="entete">
   <div><h1>Rapports financiers</h1><p>Montants en USD (taux du jour de chaque opération). Transferts internes et écritures annulées exclus.</p></div>
   <div class="actions no-print"><form class="ligne" method="get"><label class="etroit">Du<input type="date" name="du" value="{{ $du }}"></label><label class="etroit">Au<input type="date" name="au" value="{{ $au }}"></label><button class="btn clair">Afficher</button></form><button class="btn clair" data-imprimer>Imprimer / PDF</button></div>
 </div>
+@include('tresorerie._onglets')
 <div class="grille">
   <div class="carte"><div class="etiquette">Recettes</div><div class="chiffre">{{ fmt($recettes->sum()) }} <small>USD</small></div></div>
   <div class="carte"><div class="etiquette">Dépenses</div><div class="chiffre">{{ fmt($depenses->sum()) }} <small>USD</small></div></div>

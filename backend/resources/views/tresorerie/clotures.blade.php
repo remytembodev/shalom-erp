@@ -1,7 +1,9 @@
 @extends('layouts.app')
 @section('titre', 'Clôtures de caisse')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Clôtures de caisse</span>@endsection
 @section('contenu')
 <div class="entete"><div><h1>Clôtures de caisse</h1><p>Chaque jour, comparez le solde compté dans la caisse au solde calculé. Tout écart doit être justifié.</p></div></div>
+@include('tresorerie._onglets')
 @if (auth()->user()->peut('tresorerie', 'w'))
 <div class="carte">
   <form class="ligne" method="post" action="/tresorerie/clotures">@csrf

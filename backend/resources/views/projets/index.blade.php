@@ -9,15 +9,15 @@
     @if (auth()->user()->peut('projets', 'w'))<a class="btn or" href="/projets/nouveau"><x-icone nom="plus" taille="18" trait="2.25" />Nouveau projet</a>@endif
   </div>
 </div>
-<div class="carte defile"><table>
-  <tr><th>Projet</th><th>Client</th><th>Chef de projet</th><th>Fin prévue</th><th>Statut</th><th>Avancement</th><th>Alertes</th></tr>
+<div class="carte liste"><div class="defile"><table data-triable>
+  <thead><tr><th>Projet</th><th>Client</th><th>Chef de projet</th><th>Fin prévue</th><th>Statut</th><th>Avancement</th><th>Alertes</th></tr></thead><tbody>
   @forelse ($projets as $p)
   @php $retards = $p->taches->filter->enRetard()->count(); $ab = $p->alerteBudget(); @endphp
-  <tr><td><a href="/projets/{{ $p->id }}"><b>{{ $p->nom }}</b></a></td><td>{{ $p->tiers?->nom }}</td><td>{{ $p->chef?->name ?? '—' }}</td><td>{{ jour($p->fin) }}</td>
+  <tr data-href="/projets/{{ $p->id }}"><td><a href="/projets/{{ $p->id }}"><b>{{ $p->nom }}</b></a></td><td>{{ $p->tiers?->nom }}</td><td>{{ $p->chef?->name ?? '—' }}</td><td>{{ jour($p->fin) }}</td>
     <td><span class="badge {{ ['En cours' => 'marque', 'Terminé' => 'ok', 'Suspendu' => 'alerte', 'Annulé' => 'danger'][$p->statut] ?? '' }}">{{ $p->statut }}</span></td>
     <td><div class="barre-av"><span style="width:{{ $p->avancement() }}%"></span></div><span class="note">{{ $p->avancement() }} %</span></td>
     <td>@if ($retards)<span class="badge danger">{{ $retards }} tâche(s) en retard</span>@endif @if ($ab)<span class="badge {{ $ab === 'depasse' ? 'danger' : 'alerte' }}">{{ $ab === 'depasse' ? 'Budget dépassé' : 'Budget à 80 %' }}</span>@endif</td></tr>
-  @empty <tr><td colspan="7" class="note">Aucun projet.</td></tr>
+  @empty <tr data-fixe><td colspan="7"><x-vide icone="mallette" titre="Aucun projet" /></td></tr>
   @endforelse
-</table></div>
+</tbody></table></div></div>
 @endsection

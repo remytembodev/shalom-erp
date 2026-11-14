@@ -21,12 +21,22 @@
 @endforeach
 
 @if ($tresorerie)
-<section class="grille" aria-label="Indicateurs du mois">
-  <div class="carte sombre"><div class="etiquette">Trésorerie totale</div><div class="chiffre">{{ fmt($tresorerie['total_usd']) }} <small>USD</small></div><div class="note">Tous comptes, au taux du jour</div></div>
-  <div class="carte"><div class="etiquette">Encaissé · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre">{{ fmt($tresorerie['entrees_mois']) }} <small>USD</small></div><div class="note">Période précédente : {{ fmt($tresorerie['entrees_mois_prec']) }}</div></div>
-  <div class="carte"><div class="etiquette">Décaissé · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre">{{ fmt($tresorerie['sorties_mois']) }} <small>USD</small></div><div class="note">Période précédente : {{ fmt($tresorerie['sorties_mois_prec']) }}</div></div>
-  <div class="carte"><div class="etiquette">À recouvrer</div><div class="chiffre">{{ fmt($tresorerie['a_recouvrer_usd']) }} <small>USD</small></div>
-    <div class="note">@if ($tresorerie['nb_en_retard'])<span class="badge danger">{{ $tresorerie['nb_en_retard'] }} facture(s) en retard : {{ fmt($tresorerie['en_retard_usd']) }} USD</span>@else Aucune facture en retard @endif</div></div>
+<section class="kpis" aria-label="Indicateurs de la période">
+  @php
+    $tend = function ($a, $b, $hausseBonne) {
+      if ($b <= 0.005) return ['neutre', $a > 0 ? 'rien sur la période précédente' : 'aucun mouvement'];
+      $pct = (int) round(100 * ($a - $b) / $b);
+      if ($pct === 0) return ['neutre', '= stable vs période précédente'];
+      return [($pct > 0) === $hausseBonne ? 'bon' : 'mauvais', ($pct > 0 ? '▲ ' : '▼ ').abs($pct).' % vs période précédente'];
+    };
+    [$cE, $tE] = $tend($tresorerie['entrees_mois'], $tresorerie['entrees_mois_prec'], true);
+    [$cS, $tS] = $tend($tresorerie['sorties_mois'], $tresorerie['sorties_mois_prec'], false);
+  @endphp
+  <a class="kpi sombre" href="/tresorerie" style="text-decoration:none"><p class="etiquette">Trésorerie totale</p><div class="chiffre">{{ fmt($tresorerie['total_usd']) }} <small>USD</small></div><span class="tendance neutre">Tous comptes, au taux du jour</span></a>
+  <div class="kpi"><p class="etiquette">Encaissé · {{ mb_strtolower($periode_libelle) }}</p><div class="chiffre">{{ fmt($tresorerie['entrees_mois']) }} <small>USD</small></div><span class="tendance {{ $cE }}" title="Période précédente : {{ fmt($tresorerie['entrees_mois_prec']) }} USD">{{ $tE }}</span></div>
+  <div class="kpi"><p class="etiquette">Décaissé · {{ mb_strtolower($periode_libelle) }}</p><div class="chiffre">{{ fmt($tresorerie['sorties_mois']) }} <small>USD</small></div><span class="tendance {{ $cS }}" title="Période précédente : {{ fmt($tresorerie['sorties_mois_prec']) }} USD">{{ $tS }}</span></div>
+  <a class="kpi" href="/tresorerie/echeancier" style="text-decoration:none;color:inherit"><p class="etiquette">À recouvrer</p><div class="chiffre">{{ fmt($tresorerie['a_recouvrer_usd']) }} <small>USD</small></div>
+    <span class="tendance {{ $tresorerie['nb_en_retard'] ? 'mauvais' : 'neutre' }}">@if ($tresorerie['nb_en_retard']){{ $tresorerie['nb_en_retard'] }} facture(s) en retard : {{ fmt($tresorerie['en_retard_usd']) }} USD @else Aucune facture en retard @endif</span></a>
 </section>
 @endif
 

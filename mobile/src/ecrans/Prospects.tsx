@@ -16,7 +16,6 @@ export function ListeProspects({ aller, version }: { aller: Aller; version: numb
           accessibilityLabel="Rechercher un prospect" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
         <Bouton titre="Chercher" variante="clair" onPress={() => setRecherche(q)} />
       </View>
-      {peut('prospects', 'w') && <View style={{ marginBottom: 12 }}><Bouton titre="Nouveau prospect" variante="or" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} /></View>}
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees?.length === 0 && <Note>Aucune fiche ne correspond.</Note>}

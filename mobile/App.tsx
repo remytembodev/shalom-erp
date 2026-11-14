@@ -19,7 +19,7 @@ import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
 import FicheTache from './src/ecrans/Tache';
 import { Ecran, Onglet } from './src/nav';
-import { C, Chargement, Icone, Message, NomIcone, P, T, s } from './src/ui';
+import { BoutonFlottant, C, Chargement, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
 const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', depenses: 'credit-card', projets: 'briefcase', compte: 'user' };
 const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Compte' };
@@ -80,6 +80,12 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const aller = (e: Ecran) => { setMessage(null); setPile((p) => [...p, e]); };
   const retour = useCallback(() => { setPile((p) => p.slice(0, -1)); }, []);
   const notifier = (m: string) => { setMessage(m); fileAttente().then((f) => setEnAttente(f.length)); };
+  const effacerMessage = useCallback(() => setMessage(null), []);
+  const relanceFaite = async (id: number) => {
+    try { await api.post(`/relances/${id}/fait`); notifier('Relance marquée comme faite.'); }
+    catch (e) { setErreur(e instanceof Error ? e.message : 'Action impossible.'); }
+    charger();
+  };
   const terminer = (m: string) => { retour(); notifier(m); setVersion((v) => v + 1); charger(); };
 
   // Bouton retour d'Android : revient à l'écran précédent au lieu de quitter
@@ -106,7 +112,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
-  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
+  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} onRelanceFaite={relanceFaite} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
   else if (onglet === 'prospects') contenu = <ListeProspects aller={aller} version={version} />;
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;
@@ -135,12 +141,14 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
         )}
       </View>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"
+        <ScrollView contentContainerStyle={[s.page, !ecran && (onglet === 'prospects' || onglet === 'depenses') && { paddingBottom: 100 }]} keyboardShouldPersistTaps="handled"
           refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.bleu} colors={[C.or]} />}>
-          <Message texte={message} ton="ok" />
           {!ecran && onglet === 'accueil' && <Message texte={erreur} />}
           {contenu}
         </ScrollView>
+        {!ecran && onglet === 'prospects' && peut('prospects', 'w') && <BoutonFlottant libelle="Nouveau prospect" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} />}
+        {!ecran && onglet === 'depenses' && <BoutonFlottant libelle="Nouvelle demande de dépense" onPress={() => aller({ nom: 'nouvelleDemande' })} />}
+        <Toast texte={message} onFin={effacerMessage} />
       </KeyboardAvoidingView>
       {!ecran && (
         <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait }}>

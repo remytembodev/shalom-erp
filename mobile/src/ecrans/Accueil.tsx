@@ -2,11 +2,11 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { fmt, jour, peut } from '../api';
 import { Aller } from '../nav';
-import { Badge, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, Balayable, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
-export default function Accueil({ d, aller, charge, periode, choisirPeriode }: { d: any; aller: Aller; charge: boolean; periode: string; choisirPeriode: (p: string) => void }) {
+export default function Accueil({ d, aller, charge, periode, choisirPeriode, onRelanceFaite }: { d: any; aller: Aller; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
   const t = d.tresorerie;
   const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
   return (
@@ -61,13 +61,23 @@ export default function Accueil({ d, aller, charge, periode, choisirPeriode }: {
       <Carte>
         <Titre>Relances à faire</Titre>
         {d.relances.length === 0 && <Note>Aucune relance en attente.</Note>}
-        {d.relances.map((r: any) => (
-          <Carte key={r.id} onPress={() => aller({ nom: 'prospect', id: r.tiers_id })} style={{ marginBottom: 8, padding: 10 }}>
-            <T style={s.gras}>{r.tiers}</T>
-            <T>{r.libelle}</T>
-            <View style={{ marginTop: 4 }}><Badge ton={r.retard ? 'danger' : 'alerte'} texte={r.retard ? `En retard depuis le ${jour(r.echeance)}` : "Aujourd'hui"} /></View>
-          </Carte>
-        ))}
+        {d.relances.length > 0 && peut('prospects', 'w') && <Note>Balayez une relance vers la gauche pour la marquer comme faite.</Note>}
+        <View style={{ marginTop: 8 }}>
+        {d.relances.map((r: any) => {
+          const ouvrir = () => aller({ nom: 'prospect', id: r.tiers_id });
+          const libelle = `${r.tiers} : ${r.libelle}`;
+          const carte = (
+            <Carte style={{ marginBottom: 0, padding: 12 }}>
+              <T style={s.gras}>{r.tiers}</T>
+              <T>{r.libelle}</T>
+              <View style={{ marginTop: 4 }}><Badge ton={r.retard ? 'danger' : 'alerte'} texte={r.retard ? `En retard depuis le ${jour(r.echeance)}` : "Aujourd'hui"} /></View>
+            </Carte>
+          );
+          return peut('prospects', 'w')
+            ? <Balayable key={r.id} libelle="Fait" onAction={() => onRelanceFaite(r.id)} onPress={ouvrir} accessibilityLabel={libelle}>{carte}</Balayable>
+            : <Pressable key={r.id} onPress={ouvrir} accessibilityRole="button" accessibilityLabel={libelle} style={{ marginBottom: 8 }}>{carte}</Pressable>;
+        })}
+        </View>
       </Carte>
 
       {d.mes_taches.length > 0 && (

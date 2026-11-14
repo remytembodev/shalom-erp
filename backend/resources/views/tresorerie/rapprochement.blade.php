@@ -1,11 +1,13 @@
 @extends('layouts.app')
 @section('titre', 'Rapprochement bancaire')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Rapprochement</span>@endsection
 @section('contenu')
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <div class="entete">
   <div><h1>Rapprochement bancaire</h1><p>Comparez les écritures de l'ERP au relevé de la banque ou du compte mobile money</p></div>
   @if ($compte)<form class="ligne" method="get"><select name="compte" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected($c->id === $compte->id)>{{ $c->nom }}</option>@endforeach</select><button class="btn clair">Changer de compte</button></form>@endif
 </div>
+@include('tresorerie._onglets')
 @if (! $compte)<div class="carte"><p class="note">Aucun compte bancaire ou mobile money. Créez-en un dans « Comptes et soldes ».</p></div>@else
 <div class="grille">
   <div class="carte"><div class="etiquette">Solde dans l'ERP</div><div class="chiffre">{{ fmt($solde) }} <small>{{ $compte->devise }}</small></div></div>

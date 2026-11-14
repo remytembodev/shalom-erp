@@ -9,103 +9,170 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=5">
+<link rel="stylesheet" href="/css/app.css?v=6">
+<script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>
 @php
   $u = auth()->user();
-  $ici = fn (...$motifs) => request()->is(...$motifs) ? 'actif' : '';
   $initiales = collect(preg_split('/\s+/', trim($u->name)))->filter()->take(2)->map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)))->implode('');
   $aValider = $u->peut('valider') ? \App\Models\Demande::where('statut', 'En attente')->count() : 0;
+  $notifications = \App\Support\Notifications::pour($u);
+
+  // Menu regroupé : une entrée par module, les sous-écrans sont des onglets dans la page
+  $sections = [];
+  $sections[] = ['cle' => 'general', 'titre' => null, 'liens' => [
+    ['/', 'tableau', 'Tableau de bord', request()->is('/')],
+    ['/calendrier', 'calendrier', 'Calendrier', request()->is('calendrier')],
+  ]];
+  if ($u->peut('prospects')) {
+    $sections[] = ['cle' => 'commercial', 'titre' => 'Commercial', 'liens' => [
+      ['/prospects', 'personnes', 'Prospects et clients', request()->is('prospects', 'prospects/*') && ! request()->is('prospects/rapports')],
+      ['/pipeline', 'pipeline', 'Pipeline', request()->is('pipeline', 'opportunites/*', 'devis/*')],
+      ['/prospects/rapports', 'graphique', 'Rapports commerciaux', request()->is('prospects/rapports')],
+    ]];
+  }
+  if ($u->peut('tresorerie') || $u->peut('demandes')) {
+    $liens = [];
+    if ($u->peut('tresorerie')) {
+      $liens[] = ['/tresorerie', 'portefeuille', 'Trésorerie', request()->is('tresorerie', 'tresorerie/*')];
+      $liens[] = ['/factures', 'facture', 'Factures', request()->is('factures', 'factures/*', 'recus/*')];
+    }
+    if ($u->peut('demandes')) {
+      $liens[] = ['/demandes', 'billet', 'Dépenses', request()->is('demandes'), $aValider];
+    }
+    $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => $liens];
+  }
+  if ($u->peut('projets')) {
+    $liens = [['/projets', 'mallette', 'Projets', request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge')]];
+    if ($u->role !== 'commercial') $liens[] = ['/projets/charge', 'charge', 'Charge par personne', request()->is('projets/charge')];
+    $sections[] = ['cle' => 'operations', 'titre' => 'Opérations', 'liens' => $liens];
+  }
+  if ($u->peut('admin')) {
+    $sections[] = ['cle' => 'administration', 'titre' => 'Administration', 'liens' => [
+      ['/admin', 'reglages', 'Utilisateurs et paramètres', request()->is('admin')],
+      ['/admin/journal', 'journal', "Journal d'audit", request()->is('admin/journal')],
+    ]];
+  }
+  // Pour la palette de commandes (Ctrl K)
+  $destinations = collect($sections)->flatMap(fn ($s) => collect($s['liens'])->map(fn ($l) => ['url' => $l[0], 'libelle' => $l[2], 'groupe' => $s['titre'] ?? 'Général']))
+    ->merge($u->peut('tresorerie') ? [
+      ['url' => '/tresorerie/operations', 'libelle' => 'Journal des opérations', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/echeancier', 'libelle' => 'Échéancier', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/clotures', 'libelle' => 'Clôtures de caisse', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/rapprochement', 'libelle' => 'Rapprochement bancaire', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/previsionnel', 'libelle' => 'Prévisionnel', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/prevu-realise', 'libelle' => 'Prévu / réalisé', 'groupe' => 'Finances'],
+      ['url' => '/tresorerie/rapports', 'libelle' => 'Rapports financiers', 'groupe' => 'Finances'],
+    ] : [])
+    ->merge($u->peut('prospects', 'w') ? [['url' => '/prospects/nouveau', 'libelle' => 'Créer un prospect', 'groupe' => 'Actions']] : [])
+    ->merge($u->peut('demandes') ? [['url' => '/demandes#nouvelle-demande', 'libelle' => 'Faire une demande de dépense', 'groupe' => 'Actions']] : [])
+    ->push(['url' => '/securite', 'libelle' => 'Ma sécurité (double authentification)', 'groupe' => 'Compte'])
+    ->values();
 @endphp
+<a class="aller-contenu" href="#contenu">Aller au contenu</a>
 <div class="app">
-<nav class="menu" aria-label="Menu principal">
-  <a href="/" class="logo"><img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="168" height="77"></a>
-
-  <div class="groupe">
-    <a href="/" class="lien {{ $ici('/') }}" @if (request()->is('/')) aria-current="page" @endif><x-icone nom="tableau" />Tableau de bord</a>
-    <a href="/calendrier" class="lien {{ $ici('calendrier') }}"><x-icone nom="calendrier" />Calendrier</a>
+<nav class="menu" id="menu" aria-label="Menu principal">
+  <div class="menu-tete">
+    <a href="/" class="logo"><img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="150" height="69"><img class="logo-court" src="/img/bouclier.png" alt="" width="32" height="32"></a>
+    <button type="button" class="btn-replier" data-replier-menu aria-label="Réduire le menu" title="Réduire le menu" aria-controls="menu"><x-icone nom="replier" taille="18" /></button>
   </div>
 
-  @if ($u->peut('prospects'))
-  <div class="groupe">
-    <span class="titre">Commercial</span>
-    <a href="/prospects" class="lien {{ request()->is('prospects', 'prospects/*') && ! request()->is('prospects/rapports') ? 'actif' : '' }}"><x-icone nom="personnes" />Prospects et clients</a>
-    <a href="/pipeline" class="lien {{ $ici('pipeline', 'opportunites/*', 'devis/*') }}"><x-icone nom="pipeline" />Pipeline</a>
-    <a href="/prospects/rapports" class="lien {{ $ici('prospects/rapports') }}"><x-icone nom="graphique" />Rapports commerciaux</a>
-  </div>
-  @endif
-
-  @if ($u->peut('tresorerie') || $u->peut('demandes'))
-  <div class="groupe">
-    <span class="titre">Finances</span>
-    @if ($u->peut('tresorerie'))
-      <a href="/tresorerie" class="lien {{ $ici('tresorerie') }}"><x-icone nom="portefeuille" />Trésorerie</a>
-      <a href="/tresorerie/operations" class="lien {{ $ici('tresorerie/operations') }}"><x-icone nom="liste" />Journal des opérations</a>
-      <a href="/factures" class="lien {{ $ici('factures', 'factures/*', 'recus/*') }}"><x-icone nom="facture" />Factures</a>
-      <a href="/tresorerie/echeancier" class="lien {{ $ici('tresorerie/echeancier') }}"><x-icone nom="horloge" />Échéancier</a>
+  @foreach ($sections as $s)
+  @php $actif = collect($s['liens'])->contains(fn ($l) => $l[3]); @endphp
+  <div class="groupe" data-section="{{ $s['cle'] }}" @if ($actif) data-actif @endif>
+    @if ($s['titre'])
+      <button type="button" class="titre" aria-expanded="true" aria-controls="sec-{{ $s['cle'] }}">{{ $s['titre'] }}<x-icone nom="chevron" taille="14" trait="2" /></button>
     @endif
-    @if ($u->peut('demandes'))
-      <a href="/demandes" class="lien {{ $ici('demandes') }}"><x-icone nom="billet" />Dépenses @if ($aValider)<span class="pastille" aria-label="{{ $aValider }} à valider">{{ $aValider }}</span>@endif</a>
-    @endif
-    @if ($u->peut('tresorerie'))
-      <a href="/tresorerie/clotures" class="lien {{ $ici('tresorerie/clotures') }}"><x-icone nom="coche" />Clôtures de caisse</a>
-      <a href="/tresorerie/rapprochement" class="lien {{ $ici('tresorerie/rapprochement') }}"><x-icone nom="banque" />Rapprochement</a>
-      <a href="/tresorerie/previsionnel" class="lien {{ $ici('tresorerie/previsionnel') }}"><x-icone nom="prevision" />Prévisionnel</a>
-      <a href="/tresorerie/prevu-realise" class="lien {{ $ici('tresorerie/prevu-realise') }}"><x-icone nom="balance" />Prévu / réalisé</a>
-      <a href="/tresorerie/rapports" class="lien {{ $ici('tresorerie/rapports') }}"><x-icone nom="graphique" />Rapports financiers</a>
-    @endif
+    <div class="liens" id="sec-{{ $s['cle'] }}">
+      @foreach ($s['liens'] as $l)
+        <a href="{{ $l[0] }}" class="lien {{ $l[3] ? 'actif' : '' }}" @if ($l[3]) aria-current="page" @endif title="{{ $l[2] }}"><x-icone :nom="$l[1]" /><span class="texte">{{ $l[2] }}</span>@if (! empty($l[4]))<span class="pastille" aria-label="{{ $l[4] }} à valider">{{ $l[4] }}</span>@endif</a>
+      @endforeach
+    </div>
   </div>
-  @endif
-
-  @if ($u->peut('projets'))
-  <div class="groupe">
-    <span class="titre">Opérations</span>
-    <a href="/projets" class="lien {{ request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge') ? 'actif' : '' }}"><x-icone nom="mallette" />Projets</a>
-    @if ($u->role !== 'commercial')<a href="/projets/charge" class="lien {{ $ici('projets/charge') }}"><x-icone nom="charge" />Charge par personne</a>@endif
-  </div>
-  @endif
-
-  @if ($u->peut('admin'))
-  <div class="groupe">
-    <span class="titre">Administration</span>
-    <a href="/admin" class="lien {{ $ici('admin') }}"><x-icone nom="reglages" />Utilisateurs et paramètres</a>
-    <a href="/admin/journal" class="lien {{ $ici('admin/journal') }}"><x-icone nom="journal" />Journal d'audit</a>
-  </div>
-  @endif
-
-  <div class="moi">
-    <span class="avatar" aria-hidden="true">{{ $initiales }}</span>
-    <span class="qui"><b>{{ $u->name }}</b><span>{{ $u->libelleRole() }}</span></span>
-    <a href="/securite" title="Ma sécurité" aria-label="Ma sécurité"><x-icone nom="bouclier" taille="18" /></a>
-    <form method="post" action="/deconnexion">@csrf<button type="submit" title="Se déconnecter" aria-label="Se déconnecter"><x-icone nom="sortie" taille="18" /></button></form>
-  </div>
+  @endforeach
 </nav>
 
 <div class="contenu">
   <header class="haut-page">
-    <form class="rech" method="get" action="/recherche" role="search">
+    <form class="rech" method="get" action="/recherche" role="search" data-palette-ouvrir>
       <x-icone nom="recherche" taille="18" />
       <label for="recherche-globale" class="visuellement-cache">Rechercher dans l'ERP</label>
-      <input id="recherche-globale" name="q" type="search" placeholder="Rechercher un client, une facture, une tâche…" value="{{ request()->is('recherche') ? request('q') : '' }}">
+      <input id="recherche-globale" name="q" type="search" placeholder="Rechercher ou aller à…" value="{{ request()->is('recherche') ? request('q') : '' }}" autocomplete="off">
+      <kbd aria-hidden="true">Ctrl K</kbd>
     </form>
     <div class="droite">
-      @if ($aValider)
-        <a class="btn clair petit" href="/demandes"><x-icone nom="horloge" taille="16" />{{ $aValider }} à valider</a>
-      @endif
-      <a class="btn clair petit" href="/securite" title="Ma sécurité"><x-icone nom="bouclier" taille="16" />{{ $u->libelleRole() }}</a>
+      <details class="deroulant notifications">
+        <summary class="btn-icone" aria-label="Notifications{{ count($notifications) ? ', '.count($notifications).' en attente' : '' }}">
+          <x-icone nom="cloche" />@if (count($notifications))<span class="compteur">{{ min(count($notifications), 9) }}{{ count($notifications) > 9 ? '+' : '' }}</span>@endif
+        </summary>
+        <div class="deroulant-panneau" role="region" aria-label="Notifications">
+          <div class="deroulant-tete"><b>Notifications</b></div>
+          @forelse (collect($notifications)->groupBy('groupe') as $groupe => $items)
+            <div class="notif-groupe">{{ $groupe }}</div>
+            @foreach ($items as $n)
+              <a class="notif" href="{{ $n['url'] }}">
+                <span class="notif-icone {{ $n['ton'] }}"><x-icone :nom="$n['icone']" taille="17" /></span>
+                <span class="notif-texte"><span>{{ $n['titre'] }}</span><small>{{ $n['sous'] }}</small></span>
+              </a>
+            @endforeach
+          @empty
+            <x-vide icone="cloche" titre="Rien en attente" texte="Les validations, relances et retards apparaîtront ici." />
+          @endforelse
+        </div>
+      </details>
+      <span class="separateur" aria-hidden="true"></span>
+      <details class="deroulant compte">
+        <summary class="moi" aria-label="Menu du compte : {{ $u->name }}">
+          <span class="avatar" aria-hidden="true">{{ $initiales }}</span>
+          <span class="qui"><b>{{ $u->name }}</b><span>{{ $u->libelleRole() }}</span></span>
+          <x-icone nom="chevron" taille="16" trait="2" />
+        </summary>
+        <div class="deroulant-panneau etroit">
+          <a class="deroulant-lien" href="/securite"><x-icone nom="bouclier" taille="18" />Ma sécurité</a>
+          <form method="post" action="/deconnexion">@csrf<button type="submit" class="deroulant-lien"><x-icone nom="sortie" taille="18" />Se déconnecter</button></form>
+        </div>
+      </details>
     </div>
   </header>
-  <main>
-    @if (session('ok'))<div class="message ok" role="status"><x-icone nom="coche" taille="18" /><span>{{ session('ok') }}</span></div>@endif
+  <main id="contenu" tabindex="-1">
+    @hasSection('fil')
+      <nav class="fil" aria-label="Fil d'Ariane">@yield('fil')</nav>
+    @endif
     @if (session('alerte'))<div class="message alerte" role="status"><x-icone nom="alerte" taille="18" /><span>{{ session('alerte') }}</span></div>@endif
-    @if ($errors->any())
+    @if ($errors->any() && ! old('_panneau'))
       <div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><ul>@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
     @endif
     @yield('contenu')
   </main>
 </div>
 </div>
-<script src="/js/app.js?v=2"></script>
+
+{{-- Confirmation à l'écran (remplace la fenêtre du navigateur) --}}
+<dialog class="dialogue" id="confirmation" aria-labelledby="confirmation-titre">
+  <form method="dialog">
+    <h2 id="confirmation-titre">Confirmer</h2>
+    <p data-texte></p>
+    <div class="actions fin"><button class="btn clair" value="annuler">Annuler</button><button class="btn" value="ok" data-valider>Confirmer</button></div>
+  </form>
+</dialog>
+
+{{-- Palette de commandes --}}
+<dialog class="palette" id="palette" aria-label="Rechercher ou aller à">
+  <form method="get" action="/recherche" role="search">
+    <div class="palette-champ"><x-icone nom="recherche" taille="20" /><input name="q" type="search" placeholder="Tapez une page, un client, une facture…" autocomplete="off" aria-label="Rechercher ou aller à" aria-controls="palette-liste" aria-autocomplete="list"><kbd>Échap</kbd></div>
+    <ul id="palette-liste" role="listbox" aria-label="Résultats"></ul>
+    <p class="palette-pied"><kbd>↑</kbd><kbd>↓</kbd> pour choisir · <kbd>Entrée</kbd> pour ouvrir · sinon recherche dans toutes les données</p>
+  </form>
+  <script type="application/json" id="palette-destinations">@json($destinations)</script>
+</dialog>
+
+{{-- Messages de confirmation --}}
+<div class="toasts" aria-live="polite">
+  @if (session('ok'))
+    <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
+  @endif
+</div>
+<script src="/js/app.js?v=3"></script>
 </body>
 </html>

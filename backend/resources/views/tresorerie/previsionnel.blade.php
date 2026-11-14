@@ -1,7 +1,9 @@
 @extends('layouts.app')
 @section('titre', 'Prévisionnel de trésorerie')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Prévisionnel</span>@endsection
 @section('contenu')
 <div class="entete"><div><h1>Prévisionnel de trésorerie</h1><p>Trois mois glissants, en USD au taux du jour</p></div><button class="btn clair" data-imprimer>Imprimer / PDF</button></div>
+@include('tresorerie._onglets')
 <div class="carte defile"><table>
   <tr><th></th>@foreach ($mois as $m)<th class="n">{{ $m['libelle'] }}</th>@endforeach</tr>
   <tr><td><b>Solde en début de mois</b></td>@foreach ($mois as $m)<td class="n"><b>{{ fmt($m['ouverture']) }}</b></td>@endforeach</tr>

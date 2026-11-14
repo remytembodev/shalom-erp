@@ -30,7 +30,31 @@ class TresorerieController extends Controller
 
     public function index()
     {
-        return view('tresorerie.index', $this->listes() + [
+        $listes = $this->listes();
+        $total = round($listes['comptes']->sum(fn ($c) => Erp::versUsd($c->solde(), $c->devise)), 2);
+        $flux = fn ($debut, $fin, $sens) => round((float) Operation::reelles()->where('sens', $sens)->whereDate('date', '>=', $debut)->whereDate('date', '<=', $fin)->sum('montant_usd'), 2);
+
+        // Six derniers mois : entrées, sorties et solde de fin de mois (reconstitué à rebours depuis le solde actuel)
+        $mois = [];
+        $apres = 0.0;
+        $noms = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+        for ($i = 0; $i < 6; $i++) {
+            $debut = today()->startOfMonth()->subMonthsNoOverflow($i);
+            $fin = $debut->copy()->endOfMonth();
+            $e = $flux($debut, $fin, 'entree');
+            $so = $flux($debut, $fin, 'sortie');
+            $mois[] = ['libelle' => $noms[$debut->month - 1], 'annee' => $debut->year, 'entrees' => $e, 'sorties' => $so, 'solde' => round($total - $apres, 2)];
+            $apres += $e - $so;
+        }
+        $mois = array_reverse($mois);
+        $courant = $mois[5];
+        $precedent = $mois[4];
+        $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+
+        return view('tresorerie.index', $listes + [
+            'total' => $total, 'mois' => $mois, 'courant' => $courant, 'precedent' => $precedent,
+            'aRecouvrer' => round($impayees->sum(fn ($f) => Erp::versUsd($f->reste(), $f->devise)), 2),
+            'enRetard' => round($impayees->filter->enRetard()->sum(fn ($f) => Erp::versUsd($f->reste(), $f->devise)), 2),
             'taux' => Erp::taux(), 'tauxSaisi' => Taux::orderByDesc('date')->first(),
             'recentes' => Operation::with(['compte', 'categorie', 'projet'])->orderByDesc('id')->limit(15)->get(),
         ]);

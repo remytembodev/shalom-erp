@@ -1,20 +1,37 @@
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
-<table>
-  <tr><th>N°</th><th>Date</th><th>Compte</th><th>Libellé</th><th>Catégorie</th><th>Projet</th><th class="n">Entrée</th><th class="n">Sortie</th><th class="no-print"></th></tr>
+<table data-triable>
+  <thead><tr><th>N°</th><th>Date</th><th>Libellé</th><th>Compte</th><th>Catégorie</th><th>Projet</th><th class="n">Entrée</th><th class="n">Sortie</th><th data-sans-tri class="no-print"><span class="visuellement-cache">Actions</span></th></tr></thead>
+  <tbody>
   @forelse ($ops as $o)
-  <tr class="{{ $o->annulee || $o->annule_de ? 'barre' : '' }}">
-    <td>{{ $o->id }}</td><td>{{ jour($o->date) }}</td><td>{{ $o->compte->nom }}</td>
-    <td>{{ $o->libelle }} @if ($o->transfert_id)<span class="badge">Transfert</span>@endif @if ($o->justificatif)<a href="/justificatifs/{{ $o->id }}" target="_blank" class="no-print">Justificatif</a>@endif</td>
-    <td>{{ $o->categorie?->nom }}</td><td>{{ $o->projet?->nom }}</td>
-    <td class="n">{{ $o->sens === 'entree' ? fmt($o->montant, $o->compte->devise) : '' }}</td><td class="n">{{ $o->sens === 'sortie' ? fmt($o->montant, $o->compte->devise) : '' }}</td>
-    <td class="no-print">
-      @if ($o->facture_id && ! $o->annulee && ! $o->annule_de)<a href="/recus/{{ $o->id }}/pdf" target="_blank">Reçu</a>@endif
-      @if ($ecrire && ! $o->annulee && ! $o->annule_de)
-      <details><summary style="font-weight:400;font-size:.82rem;margin:0">Annuler</summary>
-        <form method="post" action="/tresorerie/operations/{{ $o->id }}/annuler" data-confirmer="Annuler cette écriture par une écriture inverse ?">@csrf
-          <input name="motif" placeholder="Motif de l'annulation" required><button class="btn danger petit">Confirmer</button></form></details>
+  @php $barre = $o->annulee || $o->annule_de; @endphp
+  <tr class="{{ $barre ? 'barre' : '' }}">
+    <td class="note">{{ $o->id }}</td><td data-valeur="{{ $o->date->format('Ymd') }}{{ str_pad($o->id, 8, '0', STR_PAD_LEFT) }}" style="white-space:nowrap">{{ jour($o->date) }}</td>
+    <td><b style="font-weight:600">{{ $o->libelle }}</b>
+      @if ($o->transfert_id)<span class="badge">Transfert</span>@endif
+      @if ($o->annulee)<span class="badge danger">Annulée</span>@elseif ($o->annule_de)<span class="badge">Écriture d'annulation</span>@endif
+      @if ($o->justificatif)<span class="badge ok no-print">Pièce jointe</span>@elseif ($o->sens === 'sortie' && ! $barre && ! $o->transfert_id)<span class="badge alerte no-print">Sans pièce</span>@endif</td>
+    <td>{{ $o->compte->nom }}</td><td>{{ $o->categorie?->nom }}</td><td>{{ $o->projet?->nom }}</td>
+    <td class="n {{ $barre ? '' : 'montant-entree' }}">{{ $o->sens === 'entree' ? '+ '.fmt($o->montant, $o->compte->devise) : '' }}</td>
+    <td class="n {{ $barre ? '' : 'montant-sortie' }}">{{ $o->sens === 'sortie' ? '− '.fmt($o->montant, $o->compte->devise) : '' }}</td>
+    <td class="actions-ligne no-print">
+      @php $recu = $o->facture_id && ! $barre; $annulable = $ecrire && ! $barre; @endphp
+      @if ($o->justificatif || $recu || $annulable)
+      <details class="deroulant">
+        <summary class="btn-icone" aria-label="Actions pour l'opération {{ $o->id }}"><x-icone nom="points" taille="18" trait="2" /></summary>
+        <div class="deroulant-panneau" style="width:260px">
+          @if ($o->justificatif)<a class="deroulant-lien" href="/justificatifs/{{ $o->id }}" target="_blank"><x-icone nom="oeil" taille="17" />Voir le justificatif</a>@endif
+          @if ($recu)<a class="deroulant-lien" href="/recus/{{ $o->id }}/pdf" target="_blank"><x-icone nom="facture" taille="17" />Reçu PDF</a>@endif
+          @if ($annulable)
+          <form method="post" action="/tresorerie/operations/{{ $o->id }}/annuler" data-confirmer="Une écriture inverse sera créée : l'opération reste visible dans le journal, barrée." data-confirmer-titre="Annuler l'opération n° {{ $o->id }} ?" data-confirmer-bouton="Annuler l'écriture" data-danger style="padding:6px 6px 4px;border-top:1px solid var(--trait-fin);margin-top:4px">@csrf
+            <label style="font-size:.76rem">Annuler l'écriture<input name="motif" placeholder="Motif de l'annulation" required style="min-height:36px"></label>
+            <button class="btn danger petit" style="width:100%;margin-top:6px">Annuler l'écriture</button>
+          </form>
+          @endif
+        </div>
+      </details>
       @endif
     </td></tr>
-  @empty <tr><td colspan="9" class="note">Aucune opération.</td></tr>
+  @empty <tr data-fixe><td colspan="9"><x-vide icone="liste" titre="Aucune opération" texte="Les encaissements et décaissements apparaîtront ici." /></td></tr>
   @endforelse
+  </tbody>
 </table>

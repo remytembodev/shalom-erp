@@ -1,90 +1,188 @@
 @extends('layouts.app')
 @section('titre', $t->nom)
+@section('fil')<a href="/prospects">Prospects et clients</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">{{ $t->nom }}</span>@endsection
 @section('contenu')
-<div class="entete">
-  <div><h1>{{ $t->nom }} <span class="badge {{ $t->type === 'client' ? 'ok' : 'marque' }}">{{ ucfirst($t->type) }}</span></h1>
-    <p>{{ $t->contact }} {{ $t->telephone ? '· '.$t->telephone : '' }} {{ $t->email ? '· '.$t->email : '' }} · Commercial : {{ $t->commercial?->name ?? 'non attribué' }}</p></div>
-  <a class="btn clair" href="/prospects">Retour à la liste</a>
-</div>
-<div class="deux">
-<div>
-  <div class="carte">
-    <h2>Opportunités</h2>
-    @forelse ($t->opportunites as $o)
-      <p style="margin:0 0 8px"><a href="/opportunites/{{ $o->id }}"><b>{{ $o->titre }}</b></a> — {{ fmt($o->montant, $o->devise) }}
-      <span class="badge {{ $o->etape === 'Gagné' ? 'ok' : ($o->etape === 'Perdu' ? 'danger' : 'marque') }}">{{ $o->etape }}</span></p>
-    @empty <p class="note">Aucune opportunité.</p>
-    @endforelse
+@php
+  $wa = preg_replace('/\D+/', '', (string) $t->telephone);
+  $aFaire = $t->relances->where('fait', false)->sortBy('echeance')->values();
+  $prochaine = $aFaire->first();
+  $faites = $t->relances->where('fait', true)->sortByDesc('echeance')->take(5);
+  $icones = ['Appel' => 'telephone', 'Visite' => 'lieu', 'E-mail' => 'courriel', 'Message' => 'message', 'Réunion' => 'personnes'];
+  $ouvertes = array_slice(\App\Models\Opportunite::ETAPES, 0, 5);
+  $badgeType = $t->type === 'client' ? 'ok' : ($t->type === 'prospect' ? 'marque' : '');
+@endphp
+
+<section class="identite">
+  <x-initiales :nom="$t->nom" taille="grand" />
+  <div class="qui">
+    <h1>{{ $t->nom }} <span class="badge {{ $badgeType }}">{{ ucfirst($t->type) }}</span></h1>
+    <p>{{ collect([$t->secteur, $t->contact, 'suivi par '.($t->commercial?->name ?? 'personne'), 'créé le '.jour($t->created_at)])->filter()->implode(' · ') }}</p>
+  </div>
+  <div class="actions">
+    @if ($t->telephone)<a class="btn clair icone-seule" href="tel:{{ $t->telephone }}" aria-label="Appeler {{ $t->contact ?: $t->nom }}" title="Appeler"><x-icone nom="telephone" taille="18" /></a>@endif
+    @if (strlen($wa) >= 9)<a class="btn clair icone-seule" href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" aria-label="Écrire sur WhatsApp" title="WhatsApp"><x-icone nom="message" taille="18" /></a>@endif
+    @if ($t->email)<a class="btn clair icone-seule" href="mailto:{{ $t->email }}" aria-label="Écrire un e-mail" title="E-mail"><x-icone nom="courriel" taille="18" /></a>@endif
     @if ($modifiable)
-    <details><summary>Nouvelle opportunité</summary>
-      <form method="post" action="/opportunites">@csrf<input type="hidden" name="tiers_id" value="{{ $t->id }}">
-        <div class="champs">
-          <label class="large">Intitulé<input name="titre" required></label>
-          <label class="large">Service demandé<input name="service"></label>
-          <label>Montant estimé<input name="montant" inputmode="decimal" required></label>
-          <label>Devise<select name="devise"><option>USD</option><option>CDF</option></select></label>
-          <label>Probabilité (%)<input type="number" name="probabilite" value="50" min="0" max="100" required></label>
-          <label>Conclusion prévue<input type="date" name="date_prevue"></label>
-        </div><p><button class="btn">Créer l'opportunité</button></p>
-      </form>
-    </details>
+      <button type="button" class="btn clair" data-ouvrir="modifier-fiche"><x-icone nom="crayon" taille="16" />Modifier</button>
+      <button type="button" class="btn or" data-ouvrir="nouvelle-opportunite"><x-icone nom="plus" taille="17" trait="2.25" />Nouvelle opportunité</button>
     @endif
   </div>
+</section>
 
-  <div class="carte">
-    <h2>Relances</h2>
-    @forelse ($t->relances as $x)
-      <form method="post" action="/relances/{{ $x->id }}/fait" style="margin:0 0 8px">@csrf
-        @if ($x->fait)<span class="badge ok">Fait</span>@elseif ($x->enRetard())<span class="badge danger">En retard</span>@else<span class="badge alerte">Prévu</span>@endif
-        {{ jour($x->echeance) }} — {{ $x->libelle }} <span class="note">({{ $x->user?->name }})</span>
-        @if (! $x->fait && $modifiable)<button class="btn clair petit">Marquer fait</button>@endif
+<div class="trois">
+  {{-- Colonne 1 : informations en lecture et documents --}}
+  <div>
+    <section class="carte">
+      <div class="carte-tete"><h2>Informations</h2>@if ($modifiable)<button type="button" class="btn clair petit" data-ouvrir="modifier-fiche">Modifier</button>@endif</div>
+      <dl class="lecture">
+        <dt>Contact</dt><dd @class(['absent' => ! $t->contact])>{{ $t->contact ?: 'Non renseigné' }}</dd>
+        <dt>Téléphone</dt><dd @class(['absent' => ! $t->telephone]) style="font-variant-numeric:tabular-nums">@if ($t->telephone)<a href="tel:{{ $t->telephone }}">{{ $t->telephone }}</a>@else Non renseigné @endif</dd>
+        <dt>E-mail</dt><dd @class(['absent' => ! $t->email])>@if ($t->email)<a href="mailto:{{ $t->email }}">{{ $t->email }}</a>@else Non renseigné @endif</dd>
+        <dt>Adresse</dt><dd @class(['absent' => ! $t->adresse])>{{ $t->adresse ?: 'Non renseignée' }}</dd>
+        <dt>Secteur</dt><dd @class(['absent' => ! $t->secteur])>{{ $t->secteur ?: 'Non renseigné' }}</dd>
+        <dt>Origine du contact</dt><dd @class(['absent' => ! $t->origine])>{{ $t->origine ?: 'Non renseignée' }}</dd>
+        <dt>Commercial attribué</dt><dd @class(['absent' => ! $t->commercial])>{{ $t->commercial?->name ?? 'Non attribué' }}</dd>
+      </dl>
+    </section>
+    <section class="carte">
+      <h2>Documents</h2>
+      @forelse ($t->documents as $d)
+        <p style="margin:0 0 8px;display:flex;gap:8px;align-items:center"><x-icone nom="facture" taille="16" /><a href="/documents/{{ $d->id }}">{{ $d->nom }}</a> <span class="note">{{ jour($d->created_at) }}</span></p>
+      @empty
+        <p class="note" style="margin-top:0">Aucun document joint.</p>
+      @endforelse
+      @if ($modifiable)
+      <form method="post" action="/prospects/{{ $t->id }}/documents" enctype="multipart/form-data" style="margin-top:12px">@csrf
+        <label><span class="visuellement-cache">Ajouter un fichier</span><input type="file" name="fichier" required data-aide="PDF, image, Word · 10 Mo max."></label>
+        <p style="margin:10px 0 0"><button class="btn clair petit">Joindre le fichier</button></p>
       </form>
-    @empty <p class="message alerte">Aucune prochaine action planifiée pour cette fiche.</p>
-    @endforelse
-    @if ($modifiable)
-    <form class="ligne" method="post" action="/prospects/{{ $t->id }}/relances">@csrf
-      <label>Prochaine action<input name="libelle" placeholder="Rappeler pour le devis" required></label>
-      <label class="etroit">Date<input type="date" name="echeance" value="{{ today()->addDays(3)->toDateString() }}" required></label>
-      <button class="btn">Planifier</button>
-    </form>
-    @endif
+      @endif
+    </section>
   </div>
 
-  <div class="carte">
-    <h2>Fiche</h2>
+  {{-- Colonne 2 : fil d'activité --}}
+  <section class="carte">
+    <h2>Activité</h2>
     @if ($modifiable)
-    <form method="post" action="/prospects/{{ $t->id }}">@csrf @include('prospects._champs')<p><button class="btn">Mettre à jour</button></p></form>
+      <button type="button" class="invite" data-ouvrir="noter-echange"><x-icone nom="message" taille="18" />Noter un appel, une visite, un message…</button>
+    @endif
+    @if ($t->interactions->isEmpty())
+      <x-vide icone="message" titre="Aucun échange enregistré" texte="Notez chaque appel ou visite : toute l'équipe saura où en est la relation." />
     @else
-    <dl><dt>Adresse</dt><dd>{{ $t->adresse ?: '—' }}</dd><dt>Secteur</dt><dd>{{ $t->secteur ?: '—' }}</dd><dt>Origine</dt><dd>{{ $t->origine ?: '—' }}</dd></dl>
+    <ol class="fil-activite">
+      @foreach ($t->interactions as $i)
+      <li>
+        <span class="puce"><x-icone :nom="$icones[$i->type] ?? 'message'" taille="16" /></span>
+        <span class="corps"><span><b>{{ $i->type }}</b></span><p>{{ $i->compte_rendu }}</p><small>{{ jour($i->date) }} · {{ $i->user?->name }}</small></span>
+      </li>
+      @endforeach
+    </ol>
     @endif
+  </section>
+
+  {{-- Colonne 3 : ce qu'il faut faire --}}
+  <div>
+    <section @class(['carte', 'urgente' => $prochaine?->enRetard()])>
+      @if ($prochaine)
+        @php $retard = $prochaine->enRetard(); @endphp
+        <span class="surtitre {{ $retard ? 'danger' : 'alerte' }}"><x-icone nom="horloge" taille="14" trait="2" />Prochaine action · {{ $retard ? 'en retard de '.(int) abs($prochaine->echeance->diffInDays(today())).' j' : ($prochaine->echeance->isToday() ? "aujourd'hui" : jour($prochaine->echeance)) }}</span>
+        <p style="margin:8px 0 12px;font-weight:600;font-size:1rem">{{ $prochaine->libelle }}</p>
+        @if ($modifiable)
+        <div class="actions">
+          <form method="post" action="/relances/{{ $prochaine->id }}/fait" style="flex:1;margin:0">@csrf<button class="btn" style="width:100%"><x-icone nom="coche" taille="16" trait="2.25" />Fait</button></form>
+          <button type="button" class="btn clair" style="flex:1" data-ouvrir="planifier">Planifier la suivante</button>
+        </div>
+        @endif
+        @if ($aFaire->count() > 1)
+          <h3>Ensuite</h3>
+          @foreach ($aFaire->slice(1) as $x)
+            <form method="post" action="/relances/{{ $x->id }}/fait" style="display:flex;gap:8px;align-items:center;margin:0 0 8px">@csrf
+              <span style="flex-grow:1">{{ $x->libelle }} <span class="note">· {{ jour($x->echeance) }}</span></span>
+              @if ($modifiable)<button class="btn clair petit">Fait</button>@endif
+            </form>
+          @endforeach
+        @endif
+      @else
+        <span class="surtitre alerte"><x-icone nom="alerte" taille="14" trait="2" />Aucune prochaine action</span>
+        <p class="note" style="margin:8px 0 12px">Une fiche sans relance planifiée finit souvent oubliée.</p>
+        @if ($modifiable)<button type="button" class="btn" data-ouvrir="planifier"><x-icone nom="plus" taille="16" />Planifier une relance</button>@endif
+      @endif
+      @if ($faites->isNotEmpty())
+        <details style="margin-top:14px"><summary>Relances faites ({{ $faites->count() }})</summary>
+          @foreach ($faites as $x)<p class="note" style="margin:0 0 6px"><span class="badge ok">Fait</span> {{ jour($x->echeance) }} — {{ $x->libelle }} ({{ $x->user?->name }})</p>@endforeach
+        </details>
+      @endif
+    </section>
+
+    <section class="carte">
+      <div class="carte-tete"><h2>Opportunités</h2>@if ($modifiable)<button type="button" class="btn clair petit" data-ouvrir="nouvelle-opportunite"><x-icone nom="plus" taille="15" />Ajouter</button>@endif</div>
+      @forelse ($t->opportunites as $o)
+        @php $pos = array_search($o->etape, $ouvertes, true); @endphp
+        <div class="opp">
+          <a href="/opportunites/{{ $o->id }}">{{ $o->titre }}</a>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px"><span class="montant">{{ fmt($o->montant, $o->devise) }}</span><span class="note">probabilité {{ $o->probabilite }} %</span></div>
+          @if ($pos !== false)
+            <ol class="jauge-etapes" aria-label="Étape : {{ $o->etape }}, {{ $pos + 1 }} sur 5">@foreach ($ouvertes as $k => $e)<li title="{{ $e }}" class="{{ $k < $pos ? 'fait' : ($k === $pos ? 'ici' : '') }}"></li>@endforeach</ol>
+            <span class="note">Étape : {{ $o->etape }}@if ($o->date_prevue) · conclusion prévue le {{ jour($o->date_prevue) }}@endif</span>
+          @else
+            <div style="margin-top:6px"><span class="badge {{ $o->etape === 'Gagné' ? 'ok' : 'danger' }}">{{ $o->etape }}</span></div>
+          @endif
+        </div>
+      @empty
+        <p class="note" style="margin:0">Aucune opportunité pour l'instant.</p>
+      @endforelse
+    </section>
   </div>
 </div>
-<div>
-  <div class="carte">
-    <h2>Historique des échanges</h2>
-    @if ($modifiable)
-    <form method="post" action="/prospects/{{ $t->id }}/interactions">@csrf
+
+@if ($modifiable)
+<x-panneau id="modifier-fiche" titre="Modifier la fiche">
+  <form method="post" action="/prospects/{{ $t->id }}">@csrf<input type="hidden" name="_panneau" value="modifier-fiche">
+    <div class="champs-panneau">@include('prospects._champs')</div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Mettre à jour</button></div>
+  </form>
+</x-panneau>
+
+<x-panneau id="nouvelle-opportunite" titre="Nouvelle opportunité">
+  <form method="post" action="/opportunites">@csrf<input type="hidden" name="_panneau" value="nouvelle-opportunite"><input type="hidden" name="tiers_id" value="{{ $t->id }}">
+    <div class="champs-panneau">
+      <label>Intitulé<input name="titre" value="{{ old('titre') }}" placeholder="Installation de 8 caméras" required></label>
+      <label>Service demandé<input name="service" value="{{ old('service') }}"></label>
       <div class="champs">
-        <label>Type<select name="type">@foreach (\App\Models\Interaction::TYPES as $ty)<option>{{ $ty }}</option>@endforeach</select></label>
-        <label>Date<input type="date" name="date" value="{{ today()->toDateString() }}" required></label>
-        <label class="large">Compte rendu<textarea name="compte_rendu" rows="2" required></textarea></label>
-      </div><p><button class="btn">Ajouter l'échange</button></p>
-    </form>
-    @endif
-    @forelse ($t->interactions as $i)
-      <p style="margin:0 0 10px"><span class="badge">{{ $i->type }}</span> <b>{{ jour($i->date) }}</b> <span class="note">par {{ $i->user?->name }}</span><br>{{ $i->compte_rendu }}</p>
-    @empty <p class="note">Aucun échange enregistré.</p>
-    @endforelse
-  </div>
-  <div class="carte">
-    <h2>Documents</h2>
-    @foreach ($t->documents as $d)<p style="margin:0 0 6px"><a href="/documents/{{ $d->id }}">{{ $d->nom }}</a> <span class="note">{{ jour($d->created_at) }}</span></p>@endforeach
-    @if ($modifiable)
-    <form class="ligne" method="post" action="/prospects/{{ $t->id }}/documents" enctype="multipart/form-data">@csrf
-      <label>Ajouter un fichier (10 Mo max.)<input type="file" name="fichier" required></label><button class="btn clair">Joindre</button>
-    </form>
-    @endif
-  </div>
-</div>
-</div>
+        <label>Montant estimé<input name="montant" value="{{ old('montant') }}" inputmode="decimal" required></label>
+        <label>Devise<select name="devise"><option>USD</option><option @selected(old('devise') === 'CDF')>CDF</option></select></label>
+        <label>Probabilité (%)<input type="number" name="probabilite" value="{{ old('probabilite', 50) }}" min="0" max="100" required></label>
+        <label>Conclusion prévue<input type="date" name="date_prevue" value="{{ old('date_prevue') }}"></label>
+      </div>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer l'opportunité</button></div>
+  </form>
+</x-panneau>
+
+<x-panneau id="noter-echange" titre="Noter un échange">
+  <form method="post" action="/prospects/{{ $t->id }}/interactions">@csrf<input type="hidden" name="_panneau" value="noter-echange">
+    <div class="champs-panneau">
+      <fieldset class="choix-segment"><legend>Type d'échange</legend>
+        @foreach (\App\Models\Interaction::TYPES as $k => $ty)
+          <label><input type="radio" name="type" value="{{ $ty }}" @checked(old('type', 'Appel') === $ty)><span>{{ $ty }}</span></label>
+        @endforeach
+      </fieldset>
+      <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-raccourcis required></label>
+      <label>Compte rendu<textarea name="compte_rendu" rows="6" placeholder="Ce qui a été dit, ce que le client attend, la suite prévue…" required>{{ old('compte_rendu') }}</textarea></label>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer l'échange</button></div>
+  </form>
+</x-panneau>
+
+<x-panneau id="planifier" titre="Planifier une relance">
+  <form method="post" action="/prospects/{{ $t->id }}/relances">@csrf<input type="hidden" name="_panneau" value="planifier">
+    <div class="champs-panneau">
+      <label>Prochaine action<input name="libelle" value="{{ old('libelle') }}" placeholder="Rappeler pour le devis" required></label>
+      <label>Date<input type="date" name="echeance" value="{{ old('echeance', today()->addDays(3)->toDateString()) }}" min="{{ today()->toDateString() }}" data-raccourcis="futur" required></label>
+      <p class="note">Le jour venu, la relance apparaîtra sous la cloche et dans le tableau de bord.</p>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Planifier</button></div>
+  </form>
+</x-panneau>
+@endif
 @endsection

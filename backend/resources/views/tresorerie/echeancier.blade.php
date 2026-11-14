@@ -1,8 +1,10 @@
 @extends('layouts.app')
 @section('titre', 'Échéancier')
+@section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Échéancier</span>@endsection
 @section('contenu')
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <div class="entete"><div><h1>Échéancier</h1><p>Créances clients et dettes fournisseurs à venir ou en retard</p></div></div>
+@include('tresorerie._onglets')
 <div class="grille">
   @foreach ($anciennete as $tranche => $montant)
   <div class="carte"><div class="etiquette">Créances — {{ $tranche }}</div><div class="chiffre">{{ fmt($montant) }} <small>USD</small></div></div>
