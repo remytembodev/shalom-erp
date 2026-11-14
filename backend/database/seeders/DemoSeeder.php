@@ -105,5 +105,11 @@ class DemoSeeder extends Seeder
         Dette::create(['tiers_id' => Tiers::where('type', 'fournisseur')->value('id'), 'libelle' => 'Solde câbles réseau', 'montant' => 480, 'devise' => 'USD', 'echeance' => today()->addDays(12), 'projet_id' => $projet->id]);
         auth()->setUser($u['chef_projet']);
         \App\Http\Controllers\DemandeController::creer(['montant' => 650, 'devise' => 'USD', 'motif' => 'Location nacelle pour la pose', 'projet_id' => $projet->id, 'poste' => 'Matériel', 'categorie_id' => $achats], $u['chef_projet']);
+
+        $this->command?->info('Démonstration prête. Mot de passe de tous les comptes : '.self::MOT_DE_PASSE);
+        $this->command?->table(['E-mail', 'Rôle'], collect($u)->map(fn ($x) => [$x->email, $x->libelleRole()])->values()->all());
+        if (app()->environment('local')) {
+            $this->command?->line('Sur ce poste (APP_ENV=local), les comptes @demo.local se connectent sans double authentification.');
+        }
     }
 }

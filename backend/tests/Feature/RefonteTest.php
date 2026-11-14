@@ -70,4 +70,19 @@ class RefonteTest extends TestCase
             ->assertSee('Trésorerie totale')->assertSee('6 derniers mois')->assertSee('role="img"', false)->assertSee('id="nouvelle-operation"', false)
             ->assertSee('>25<', false)->assertSee('>100<', false); // échelle lisible même sans mouvement
     }
+
+    public function test_comptes_demo_sans_double_authentification_seulement_en_local(): void
+    {
+        $admin = User::create(['name' => 'Admin Démo', 'email' => 'admin@demo.local', 'password' => 'Demo-2026!', 'role' => 'admin']);
+        $vrai = User::create(['name' => 'Vrai Admin', 'email' => 'admin@shalom.cd', 'password' => 'Demo-2026!', 'role' => 'admin']);
+        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($admin)); // environnement de test : comme en ligne
+
+        $this->app['env'] = 'local';
+        $this->assertFalse(\App\Support\DeuxFacteurs::obligatoire($admin));
+        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($vrai));
+        $this->actingAs($admin)->get('/admin')->assertOk();
+
+        $this->app['env'] = 'production';
+        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($admin));
+    }
 }

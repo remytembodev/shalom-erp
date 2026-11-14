@@ -22,6 +22,11 @@ class DeuxFacteurs
 
     public static function obligatoire(User $u): bool
     {
+        // Comptes de démonstration : dispensés seulement sur un poste de développement (APP_ENV=local), jamais en ligne
+        if (app()->environment('local') && str_ends_with(mb_strtolower((string) $u->email), '@demo.local')) {
+            return false;
+        }
+
         return in_array($u->role, self::OBLIGATOIRE, true);
     }
 
