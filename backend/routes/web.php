@@ -113,6 +113,7 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
     Route::middleware('droit:demandes')->group(function () {
         Route::get('/demandes', [DemandeController::class, 'index']);
         Route::post('/demandes', [DemandeController::class, 'store']);
+        Route::get('/demandes/{demande}/justificatif', [DemandeController::class, 'justificatif']);
         Route::post('/demandes/{demande}/decision', [DemandeController::class, 'decision'])->middleware('droit:valider');
     });
 

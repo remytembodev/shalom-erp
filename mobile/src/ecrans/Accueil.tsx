@@ -4,8 +4,11 @@ import { fmt, jour, peut } from '../api';
 import { Aller } from '../nav';
 import { Badge, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
-export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; charge: boolean }) {
+const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
+
+export default function Accueil({ d, aller, charge, periode, choisirPeriode }: { d: any; aller: Aller; charge: boolean; periode: string; choisirPeriode: (p: string) => void }) {
   const t = d.tresorerie;
+  const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
   return (
     <View>
       <View accessibilityRole="toolbar" style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 16 }}>
@@ -15,6 +18,19 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
       </View>
+      {(t || d.pipeline) && (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Période" style={{ flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: '#E3E8EF', marginBottom: 14 }}>
+          {PERIODES.map((p) => {
+            const actif = p.cle === periode;
+            return (
+              <Pressable key={p.cle} onPress={() => choisirPeriode(p.cle)} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={p.texte}
+                style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: actif ? '#fff' : 'transparent' }}>
+                <T style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.texte : C.texte2 }}>{p.texte}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       {d.alertes.map((a: string, i: number) => <Message key={i} texte={a} ton="alerte" />)}
 
       {t && (
@@ -23,8 +39,8 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
           <T style={[s.chiffre, { color: '#fff', fontSize: 28, marginVertical: 2 }]}>{fmt(t.total_usd)} <T style={{ color: C.orSurBleu, fontSize: 14, fontFamily: P.texteGras }}>USD</T></T>
           <T style={{ color: C.menuTexte, fontSize: 13 }}>Tous comptes, au taux du jour</T>
           <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginVertical: 12 }} />
-          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Encaissé ce mois</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.entrees_mois)}</T></View>
-          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Décaissé ce mois</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.sorties_mois)}</T></View>
+          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Encaissé · {libelle}</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.entrees_mois)}</T></View>
+          <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>Décaissé · {libelle}</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.sorties_mois)}</T></View>
           <View style={s.ligne}><T style={{ color: C.menuTexte, fontSize: 13 }}>À recouvrer</T><T style={{ color: '#fff', fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(t.a_recouvrer_usd)}</T></View>
         </Carte>
       )}
@@ -88,6 +104,7 @@ export default function Accueil({ d, aller, charge }: { d: any; aller: Aller; ch
           })()}
           <View style={{ flexDirection: 'row', gap: 24, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.traitFin }}>
             <View><Note>Conversion</Note><T style={{ fontFamily: P.titre, fontSize: 17 }}>{d.pipeline.taux_conversion === null ? '—' : d.pipeline.taux_conversion + ' %'}</T></View>
+            <View><Note>Gagné · {libelle}</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: C.ok, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.gagne_periode_usd ?? 0)} $</T></View>
             <View><Note>Prévisionnel pondéré</Note><T style={{ fontFamily: P.titre, fontSize: 17, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.previsionnel_usd)} $</T></View>
           </View>
         </Carte>

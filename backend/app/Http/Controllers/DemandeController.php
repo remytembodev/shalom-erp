@@ -13,8 +13,15 @@ use Illuminate\Support\Facades\DB;
 
 class DemandeController extends Controller
 {
-    public static function creer(array $d, $user): Demande
+    /** Pièce jointe à une demande : photo du devis, du reçu… (10 Mo au plus). */
+    public const REGLE_JUSTIFICATIF = ['justificatif' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,webp,heic,pdf'];
+
+    public static function creer(array $d, $user, ?\Illuminate\Http\UploadedFile $fichier = null): Demande
     {
+        unset($d['justificatif']);
+        if ($fichier) {
+            $d['justificatif'] = $fichier->store('justificatifs');
+        }
         $d['montant'] = Erp::nombre($d['montant']);
         abort_if($d['montant'] <= 0, 422, 'Montant invalide.');
         if (! empty($d['projet_id'])) {
@@ -48,7 +55,7 @@ class DemandeController extends Controller
 
     public function store(Request $r)
     {
-        $dem = self::creer($r->validate(self::REGLES), $r->user());
+        $dem = self::creer($r->validate(self::REGLES + self::REGLE_JUSTIFICATIF), $r->user(), $r->file('justificatif'));
 
         return back()->with('ok', $dem->statut === 'Approuvée' ? 'Demande approuvée automatiquement (sous le seuil de validation).' : 'Demande transmise à la direction pour validation.');
     }
@@ -56,8 +63,8 @@ class DemandeController extends Controller
     public function decision(Request $r, Demande $demande)
     {
         abort_unless($demande->statut === 'En attente', 422, 'Cette demande a déjà été traitée.');
-        $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée']);
-        $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id]);
+        $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
+        $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense', 'demande', $demande->id, $d['decision']);
         \App\Support\Notifier::demandeDecidee($demande);
 
@@ -72,10 +79,19 @@ class DemandeController extends Controller
         DB::transaction(function () use ($demande, $compte) {
             $op = Caisse::enregistrer(['compte_id' => $compte->id, 'sens' => 'sortie', 'montant' => Erp::convertir($demande->montant, $demande->devise, $compte->devise),
                 'categorie_id' => $demande->categorie_id, 'projet_id' => $demande->projet_id, 'poste' => $demande->poste,
-                'libelle' => "Demande n° {$demande->id} : {$demande->motif}"]);
+                'libelle' => "Demande n° {$demande->id} : {$demande->motif}", 'justificatif' => $demande->justificatif]);
             $demande->update(['statut' => 'Payée', 'operation_id' => $op->id]);
         });
 
         return back()->with('ok', 'Dépense décaissée.');
+    }
+
+    /** Visible par le demandeur, la direction et le service financier. */
+    public function justificatif(Request $r, Demande $demande)
+    {
+        $u = $r->user();
+        abort_unless($demande->justificatif && ($demande->demandeur_id === $u->id || $u->peut('valider') || $u->peut('tresorerie')), 404);
+
+        return \Illuminate\Support\Facades\Storage::response($demande->justificatif);
     }
 }

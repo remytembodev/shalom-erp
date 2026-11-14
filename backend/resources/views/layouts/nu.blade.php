@@ -7,7 +7,7 @@
 <title>@yield('titre') — {{ \App\Support\Erp::param('entreprise') }}</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=5">
 </head>
 <body>
 <div class="ecran-partage">

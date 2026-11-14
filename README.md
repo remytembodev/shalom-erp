@@ -145,15 +145,16 @@ Devis, factures, reçus et rapports d'avancement se téléchargent en PDF depuis
 
 | Module | Fonctions |
 | --- | --- |
+| Tableau de bord | Indicateurs par mois, trimestre ou année, comparés à la période précédente |
 | Socle | Cinq profils et leurs droits, double authentification (obligatoire pour direction, financier, administrateur) avec codes de secours, verrouillage après 5 échecs, journal d'audit, paramètres, sauvegarde |
 | WhatsApp | Mêmes notifications que par e-mail, au choix de chaque utilisateur, par l'API officielle de Meta |
 | E-mails | Alertes (dépenses à valider, décisions, jalons à facturer), récapitulatif quotidien, envoi des devis et factures au client avec PDF |
 | PDF | Devis, factures, reçus, rapports d'avancement |
-| Prospects | Fiches, détection de doublons, pipeline par étapes, échanges, relances, devis, conversion gagné → client + projet, motif de perte, import/export CSV, rapports |
+| Prospects | Fiches, détection de doublons, pipeline par étapes avec glisser-déposer, échanges, relances, devis, conversion gagné → client + projet, motif de perte, import/export CSV, rapports |
 | Trésorerie | Comptes USD/CDF, taux du jour, encaissements et décaissements avec justificatif, transferts et change, factures, paiements partiels, reçus, échéancier, dettes fournisseurs, validation des dépenses au-delà d'un seuil, clôture de caisse, rapprochement bancaire avec import du relevé, prévisionnel 3 mois, comparaison prévu / réalisé par catégorie, rapports, annulation par écriture inverse |
 | Projets | Fiche, phases, tâches (liste, tableau, Gantt, calendrier), dépendances entre tâches, commentaires, temps passé, charge par personne, modèles de projet, jalons de facturation, budget par poste, dépenses réelles issues de la trésorerie, alertes 80 % et 100 %, rentabilité, documents, rapport d'avancement |
 | Transverse | Recherche globale (limitée aux droits du profil), calendrier commun des échéances |
-| Mobile | Tableau de bord, prospects (création, échanges, relances, appel), demandes de dépense et validation, projets, fiche de tâche (état, dépendance, commentaires, temps passé), Gantt, calendrier, recherche globale, charge par personne, saisie hors connexion envoyée au retour du réseau |
+| Mobile | Tableau de bord avec choix de la période, photo du justificatif jointe aux demandes de dépense (aussi hors connexion), prospects (création, échanges, relances, appel), demandes de dépense et validation, projets, fiche de tâche (état, dépendance, commentaires, temps passé), Gantt, calendrier, recherche globale, charge par personne, saisie hors connexion envoyée au retour du réseau |
 
 ## Rapprochement bancaire
 

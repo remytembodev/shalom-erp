@@ -50,19 +50,32 @@ export async function chargerSession(): Promise<Session | null> {
 }
 export const dernierServeur = () => AsyncStorage.getItem(CLE_SERVEUR);
 
+/** Fichier joint à une saisie (photo prise sur le téléphone). */
+export type Fichier = { uri: string; nom: string; type: string };
+
+/** Corps multipart : champs texte + fichier. Sur le web, l'adresse locale de la photo est relue en Blob. */
+async function formulaire(champs: Record<string, any>, fichier: Fichier): Promise<FormData> {
+  const f = new FormData();
+  for (const [cle, v] of Object.entries(champs)) if (v !== undefined && v !== null) f.append(cle, String(v));
+  if (Platform.OS === 'web') f.append('justificatif', await (await fetch(fichier.uri)).blob(), fichier.nom);
+  else f.append('justificatif', { uri: fichier.uri, name: fichier.nom, type: fichier.type } as any);
+  return f;
+}
+
 async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string } = {}) {
   let reponse: Response;
+  const multipart = typeof FormData !== 'undefined' && options.corps instanceof FormData;
   const controle = new AbortController();
-  const minuterie = setTimeout(() => controle.abort(), 20000);
+  const minuterie = setTimeout(() => controle.abort(), multipart ? 60000 : 20000);
   try {
     reponse = await fetch(`${serveur}/api${chemin}`, {
       method: options.methode ?? 'GET',
       headers: {
         Accept: 'application/json',
-        ...(options.corps ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.corps && !multipart ? { 'Content-Type': 'application/json' } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
-      body: options.corps ? JSON.stringify(options.corps) : undefined,
+      body: options.corps ? (multipart ? options.corps : JSON.stringify(options.corps)) : undefined,
       signal: controle.signal,
     });
   } catch {
@@ -112,7 +125,7 @@ export const api = {
 };
 
 // --- File d'attente : une saisie faite sans réseau est conservée puis envoyée plus tard ---
-export type EnAttente = { id: string; chemin: string; corps: any; libelle: string; date: string; erreur?: string };
+export type EnAttente = { id: string; chemin: string; corps: any; libelle: string; date: string; erreur?: string; fichier?: Fichier };
 
 export async function fileAttente(): Promise<EnAttente[]> {
   try { return JSON.parse((await AsyncStorage.getItem(CLE_FILE)) ?? '[]'); } catch { return []; }
@@ -120,13 +133,13 @@ export async function fileAttente(): Promise<EnAttente[]> {
 const ecrireFile = (f: EnAttente[]) => AsyncStorage.setItem(CLE_FILE, JSON.stringify(f));
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
-export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string): Promise<{ differe: boolean; donnees?: any }> {
+export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
   try {
-    return { differe: false, donnees: await api.post(chemin, corps) };
+    return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps) };
   } catch (e) {
     if (!(e instanceof ErreurReseau)) throw e;
     const f = await fileAttente();
-    f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString() });
+    f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString(), ...(fichier ? { fichier } : {}) });
     await ecrireFile(f);
     return { differe: true };
   }
@@ -140,7 +153,7 @@ export async function synchroniser(): Promise<{ envoyees: number; restantes: num
   let coupure = false;
   for (const e of f) {
     if (coupure || e.erreur) { restantes.push(e); continue; }
-    try { await api.post(e.chemin, e.corps); envoyees++; }
+    try { await api.post(e.chemin, e.fichier ? await formulaire(e.corps, e.fichier) : e.corps); envoyees++; }
     catch (err) {
       if (err instanceof ErreurReseau) { coupure = true; restantes.push(e); }
       else restantes.push({ ...e, erreur: err instanceof Error ? err.message : 'Refusée par le serveur' });

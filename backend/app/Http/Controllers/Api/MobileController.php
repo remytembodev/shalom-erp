@@ -68,7 +68,7 @@ class MobileController extends Controller
 
     public function tableauDeBord(Request $r)
     {
-        return TableauDeBord::pour($r->user());
+        return TableauDeBord::pour($r->user(), (string) $r->query('periode', 'mois'));
     }
 
     public function reference(Request $r)
@@ -166,7 +166,7 @@ class MobileController extends Controller
     private static function demande(Demande $d): array
     {
         return ['id' => $d->id, 'date' => $d->date->toDateString(), 'montant' => $d->montant, 'devise' => $d->devise, 'motif' => $d->motif,
-            'statut' => $d->statut, 'projet' => $d->projet?->nom, 'demandeur' => $d->demandeur?->name];
+            'statut' => $d->statut, 'projet' => $d->projet?->nom, 'demandeur' => $d->demandeur?->name, 'justificatif' => (bool) $d->justificatif, 'motif_rejet' => $d->motif_rejet];
     }
 
     public function demandes(Request $r)
@@ -179,14 +179,14 @@ class MobileController extends Controller
 
     public function creerDemande(Request $r)
     {
-        return response()->json(self::demande(DemandeController::creer($r->validate(DemandeController::REGLES), $r->user())->load(['projet', 'demandeur'])), 201);
+        return response()->json(self::demande(DemandeController::creer($r->validate(DemandeController::REGLES + DemandeController::REGLE_JUSTIFICATIF), $r->user(), $r->file('justificatif'))->load(['projet', 'demandeur'])), 201);
     }
 
     public function deciderDemande(Request $r, Demande $demande)
     {
         abort_unless($demande->statut === 'En attente', 422, 'Cette demande a déjà été traitée.');
-        $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée']);
-        $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id]);
+        $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
+        $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense (mobile)', 'demande', $demande->id, $d['decision']);
         \App\Support\Notifier::demandeDecidee($demande);
 

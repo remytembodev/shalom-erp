@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B1F3A">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>@yield('titre', 'Tableau de bord') — {{ \App\Support\Erp::param('entreprise') }}</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=5">
 </head>
 <body>
 @php
@@ -105,6 +106,6 @@
   </main>
 </div>
 </div>
-<script src="/js/app.js?v=1"></script>
+<script src="/js/app.js?v=2"></script>
 </body>
 </html>

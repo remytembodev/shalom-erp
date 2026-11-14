@@ -5,12 +5,13 @@
   <div><h1>Pipeline commercial</h1><p>Opportunités en cours, et gagnées ou perdues depuis 60 jours. Une opportunité se crée depuis la fiche du prospect.</p></div>
   <form class="ligne" method="get"><label class="etroit" style="flex-basis:220px">Commercial<select name="commercial"><option value="">Tous</option>@foreach ($commerciaux as $c)<option value="{{ $c->id }}" @selected(request('commercial') == $c->id)>{{ $c->name }}</option>@endforeach</select></label><button class="btn clair">Filtrer</button></form>
 </div>
-<div class="kanban">
+<p class="note no-print" id="aide-glisser" style="margin:-8px 0 14px">Faites glisser une carte vers une autre colonne pour changer son étape. Au clavier, ouvrez la carte et changez l'étape depuis sa fiche.</p>
+<div class="kanban" data-pipeline>
   @foreach ($colonnes as $etape => $opps)
-  <div class="colonne">
+  <div class="colonne" data-etape="{{ $etape }}">
     <h3><span>{{ $etape }} <span class="note" style="font-weight:600">{{ $opps->count() }}</span></span><span class="note" style="font-variant-numeric:tabular-nums">{{ fmt($opps->sum(fn ($o) => \App\Support\Erp::versUsd($o->montant, $o->devise))) }} $</span></h3>
     @foreach ($opps as $o)
-    <a class="fiche" href="/opportunites/{{ $o->id }}" style="{{ $etape === 'Gagné' ? 'background:#F2FAF5;border-color:#CDEBD8' : ($etape === 'Perdu' ? 'background:#FAFBFC' : '') }}">
+    <a class="fiche" href="/opportunites/{{ $o->id }}" @if (auth()->user()->peut('prospects', 'w') && $o->tiers->modifiablePar(auth()->user()) && $etape !== 'Gagné') draggable="true" data-opportunite="{{ $o->id }}" data-titre="{{ $o->titre }}" @endif style="{{ $etape === 'Gagné' ? 'background:#F2FAF5;border-color:#CDEBD8' : ($etape === 'Perdu' ? 'background:#FAFBFC' : '') }}">
       <span class="note" style="display:block;font-size:.75rem">{{ $o->tiers->nom }}</span>
       <b>{{ $o->titre }}</b>
       <span style="display:flex;justify-content:space-between;align-items:baseline;margin:6px 0">
@@ -26,4 +27,17 @@
   </div>
   @endforeach
 </div>
+<dialog id="dialogue-etape" class="dialogue" aria-labelledby="dialogue-etape-titre">
+  <form method="dialog">
+    <h2 id="dialogue-etape-titre"></h2>
+    <p class="note" data-texte></p>
+    <label data-motif hidden>Motif de la perte
+      <select name="motif_perte">@foreach (\App\Models\Opportunite::MOTIFS as $m)<option>{{ $m }}</option>@endforeach</select>
+    </label>
+    <div class="actions" style="justify-content:flex-end;margin-top:18px">
+      <button class="btn clair" value="annuler">Annuler</button>
+      <button class="btn" value="confirmer" data-confirmer-etape>Confirmer</button>
+    </div>
+  </form>
+</dialog>
 @endsection

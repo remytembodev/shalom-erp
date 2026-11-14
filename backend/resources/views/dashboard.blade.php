@@ -9,6 +9,11 @@
 @endphp
 <div class="entete">
   <div><p>{{ ucfirst(now()->translatedFormat('l j F Y')) }}</p><h1>Tableau de bord — Bonjour {{ $prenom }}</h1></div>
+  <nav class="segments" aria-label="Période">
+    @foreach (\App\Support\TableauDeBord::PERIODES as $cle => $libelle)
+      <a href="/?periode={{ $cle }}" @if ($periode === $cle) aria-current="true" class="actif" @endif>{{ $libelle }}</a>
+    @endforeach
+  </nav>
 </div>
 
 @foreach ($alertes as $a)
@@ -18,8 +23,8 @@
 @if ($tresorerie)
 <section class="grille" aria-label="Indicateurs du mois">
   <div class="carte sombre"><div class="etiquette">Trésorerie totale</div><div class="chiffre">{{ fmt($tresorerie['total_usd']) }} <small>USD</small></div><div class="note">Tous comptes, au taux du jour</div></div>
-  <div class="carte"><div class="etiquette">Encaissements du mois</div><div class="chiffre">{{ fmt($tresorerie['entrees_mois']) }} <small>USD</small></div><div class="note">Mois précédent : {{ fmt($tresorerie['entrees_mois_prec']) }}</div></div>
-  <div class="carte"><div class="etiquette">Décaissements du mois</div><div class="chiffre">{{ fmt($tresorerie['sorties_mois']) }} <small>USD</small></div><div class="note">Mois précédent : {{ fmt($tresorerie['sorties_mois_prec']) }}</div></div>
+  <div class="carte"><div class="etiquette">Encaissé · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre">{{ fmt($tresorerie['entrees_mois']) }} <small>USD</small></div><div class="note">Période précédente : {{ fmt($tresorerie['entrees_mois_prec']) }}</div></div>
+  <div class="carte"><div class="etiquette">Décaissé · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre">{{ fmt($tresorerie['sorties_mois']) }} <small>USD</small></div><div class="note">Période précédente : {{ fmt($tresorerie['sorties_mois_prec']) }}</div></div>
   <div class="carte"><div class="etiquette">À recouvrer</div><div class="chiffre">{{ fmt($tresorerie['a_recouvrer_usd']) }} <small>USD</small></div>
     <div class="note">@if ($tresorerie['nb_en_retard'])<span class="badge danger">{{ $tresorerie['nb_en_retard'] }} facture(s) en retard : {{ fmt($tresorerie['en_retard_usd']) }} USD</span>@else Aucune facture en retard @endif</div></div>
 </section>
@@ -75,6 +80,7 @@
     <div style="display:flex;flex-wrap:wrap;gap:28px;margin-top:16px;padding-top:14px;border-top:1px solid var(--trait-fin)">
       <div><div class="etiquette">Taux de conversion</div><div class="chiffre" style="font-size:1.15rem">{{ $pipeline['taux_conversion'] === null ? '—' : $pipeline['taux_conversion'].' %' }}</div></div>
       <div><div class="etiquette">Prévisionnel pondéré</div><div class="chiffre" style="font-size:1.15rem">{{ fmt($pipeline['previsionnel_usd']) }} USD</div></div>
+      <div><div class="etiquette">Gagné · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre" style="font-size:1.15rem;color:var(--ok)">{{ fmt($pipeline['gagne_periode_usd']) }} USD</div></div>
     </div>
   </section>
   @endif

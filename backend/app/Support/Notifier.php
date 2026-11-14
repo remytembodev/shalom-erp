@@ -96,7 +96,8 @@ class Notifier
         self::utilisateurs([$d->demandeur], new MessageErp(
             "Votre demande de dépense : ".mb_strtolower($d->statut),
             'Votre demande de '.Erp::fmt($d->montant, $d->devise)." ({$d->motif}) a été ".mb_strtolower($d->statut).' par '.($d->valideur?->name ?? 'la direction').'.'
-                .($d->statut === 'Approuvée' ? ' Le service financier peut maintenant la décaisser.' : ''),
+                .($d->statut === 'Approuvée' ? ' Le service financier peut maintenant la décaisser.' : '')
+                .($d->motif_rejet ? ' Motif : '.$d->motif_rejet.'.' : ''),
             [], self::url('/demandes'), 'Voir mes demandes',
         ));
         if ($d->statut === 'Approuvée') {

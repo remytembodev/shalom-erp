@@ -24,6 +24,26 @@
       "favicon": "./assets/favicon.png"
     },
     "backgroundColor": "#0B1F3A",
-    "primaryColor": "#0B1F3A"
+    "primaryColor": "#0B1F3A",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1F3A"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Shalom ERP utilise l'appareil photo pour joindre un justificatif (devis, reçu) à une demande de dépense.",
+          "photosPermission": "Shalom ERP accède à vos photos pour joindre un justificatif à une demande de dépense.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-font"
+    ]
   }
 }

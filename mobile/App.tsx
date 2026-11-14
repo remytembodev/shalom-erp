@@ -58,6 +58,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [reference, setReference] = useState<any>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [rafraichit, setRafraichit] = useState(false);
+  const [periode, setPeriode] = useState('mois');
   const [enAttente, setEnAttente] = useState(0);
 
   const charger = useCallback(async () => {
@@ -66,13 +67,13 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
       const sync = await synchroniser();
       setEnAttente(sync.restantes);
       if (sync.envoyees) setMessage(`${sync.envoyees} saisie(s) en attente envoyée(s) au serveur.`);
-      const [b, r] = await Promise.all([api.get('/tableau-de-bord'), api.get('/reference')]);
+      const [b, r] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference')]);
       setBord(b); setReference(r); setErreur(null);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Chargement impossible.');
       setEnAttente((await fileAttente()).length);
     }
-  }, []);
+  }, [periode]);
   useEffect(() => { charger(); }, [charger]);
 
   const rafraichir = async () => { setRafraichit(true); await charger(); setVersion((v) => v + 1); setRafraichit(false); };
@@ -105,7 +106,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
-  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} charge={peut('projets') && session.utilisateur.role !== 'commercial'} /> : erreur ? null : <Chargement />;
+  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
   else if (onglet === 'prospects') contenu = <ListeProspects aller={aller} version={version} />;
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;

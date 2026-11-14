@@ -15,9 +15,34 @@ use App\Models\User;
 /** Indicateurs du tableau de bord, filtrés selon le profil (utilisés par le web et le mobile). */
 class TableauDeBord
 {
-    public static function pour(User $u): array
+    public const PERIODES = ['mois' => 'Ce mois', 'trimestre' => 'Trimestre', 'annee' => 'Année'];
+
+    /** Bornes de la période en cours et de la période précédente de même durée. */
+    public static function bornes(string $periode): array
     {
-        $d = ['tresorerie' => null, 'pipeline' => null, 'projets' => null, 'alertes' => []];
+        $debut = match ($periode) {
+            'trimestre' => today()->firstOfQuarter(),
+            'annee' => today()->startOfYear(),
+            default => today()->startOfMonth(),
+        };
+        $fin = match ($periode) {
+            'trimestre' => today()->lastOfQuarter(),
+            'annee' => today()->endOfYear(),
+            default => today()->endOfMonth(),
+        };
+        $prec = match ($periode) {
+            'trimestre' => [$debut->copy()->subMonthsNoOverflow(3), $debut->copy()->subDay()],
+            'annee' => [$debut->copy()->subYear(), $debut->copy()->subDay()],
+            default => [$debut->copy()->subMonthNoOverflow(), $debut->copy()->subDay()],
+        };
+
+        return [[$debut->toDateString(), $fin->toDateString()], [$prec[0]->toDateString(), $prec[1]->toDateString()]];
+    }
+
+    public static function pour(User $u, string $periode = 'mois'): array
+    {
+        $periode = array_key_exists($periode, self::PERIODES) ? $periode : 'mois';
+        $d = ['tresorerie' => null, 'pipeline' => null, 'projets' => null, 'alertes' => [], 'periode' => $periode, 'periode_libelle' => self::PERIODES[$periode]];
 
         if ($u->peut('tresorerie')) {
             $comptes = Compte::orderBy('type')->orderBy('nom')->get()->map(fn ($c) => [
@@ -25,8 +50,7 @@ class TableauDeBord
                 'solde' => $c->solde(), 'solde_usd' => Erp::versUsd($c->solde(), $c->devise), 'alerte' => $c->sousSeuil(),
             ]);
             $mois = fn ($debut, $fin, $sens) => round((float) Operation::reelles()->where('sens', $sens)->whereDate('date', '>=', $debut)->whereDate('date', '<=', $fin)->sum('montant_usd'), 2);
-            $m0 = [today()->startOfMonth()->toDateString(), today()->endOfMonth()->toDateString()];
-            $m1 = [today()->subMonthNoOverflow()->startOfMonth()->toDateString(), today()->subMonthNoOverflow()->endOfMonth()->toDateString()];
+            [$m0, $m1] = self::bornes($periode);
             $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
             $d['tresorerie'] = [
                 'comptes' => $comptes->all(), 'total_usd' => round($comptes->sum('solde_usd'), 2),
@@ -41,6 +65,7 @@ class TableauDeBord
             }
         }
 
+        $m0p = self::bornes($periode)[0];
         if ($u->peut('prospects')) {
             $q = Opportunite::query();
             if ($u->role === 'commercial') {
@@ -55,6 +80,7 @@ class TableauDeBord
                     'valeur_usd' => round($opps->where('etape', $e)->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise)), 2),
                 ])->all(),
                 'taux_conversion' => $gagnees + $perdues ? (int) round(100 * $gagnees / ($gagnees + $perdues)) : null,
+                'gagne_periode_usd' => round($opps->where('etape', 'Gagné')->filter(fn ($o) => $o->clos_le && $o->clos_le->toDateString() >= $m0p[0] && $o->clos_le->toDateString() <= $m0p[1])->sum(fn ($o) => \App\Support\Erp::versUsd($o->montant, $o->devise)), 2),
                 'previsionnel_usd' => round($opps->filter->ouverte()->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise) * $o->probabilite / 100), 2),
             ];
         }

@@ -75,11 +75,22 @@ class OpportuniteController extends Controller
             $projet = Vente::gagner($opportunite);
             Erp::journal('Opportunité gagnée', 'opportunite', $opportunite->id, $opportunite->titre);
 
-            return redirect("/opportunites/{$opportunite->id}")->with('ok', "Opportunité gagnée : le prospect est devenu client et le projet « {$projet->nom} » a été créé.");
+            $message = "Opportunité gagnée : le prospect est devenu client et le projet « {$projet->nom} » a été créé.";
+            if ($r->expectsJson()) {
+                session()->flash('ok', $message);
+
+                return ['ok' => true, 'message' => $message, 'projet_id' => $projet->id];
+            }
+
+            return redirect("/opportunites/{$opportunite->id}")->with('ok', $message);
         }
         $perdu = $d['etape'] === 'Perdu';
         $opportunite->update(['etape' => $d['etape'], 'motif_perte' => $perdu ? $d['motif_perte'] : null, 'clos_le' => $perdu ? today() : null]);
         Erp::journal('Changement d\'étape', 'opportunite', $opportunite->id, $d['etape'].($perdu ? " ({$d['motif_perte']})" : ''));
+
+        if ($r->expectsJson()) {
+            return ['ok' => true, 'message' => "« {$opportunite->titre} » passe à l'étape {$d['etape']}."];
+        }
 
         return back()->with('ok', 'Étape mise à jour.');
     }

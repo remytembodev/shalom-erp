@@ -9,6 +9,6 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $r)
     {
-        return view('dashboard', TableauDeBord::pour($r->user()));
+        return view('dashboard', TableauDeBord::pour($r->user(), (string) $r->query('periode', 'mois')));
     }
 }
