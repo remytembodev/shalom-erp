@@ -61,14 +61,40 @@ class Projet extends Model
         return $this->hasMany(Operation::class)->where('annulee', false)->whereNull('annule_de')->whereNull('transfert_id');
     }
 
-    public function modifiablePar(User $u): bool
-    {
-        return $u->peut('projets', 'w') && ($u->role !== 'chef_projet' || $this->chef_id === $u->id);
-    }
-
+    /**
+     * Portée « ses dossiers » : les projets qu'on dirige, ceux où l'on a une tâche, et ceux de ses propres clients.
+     * Portée « son service » : la même chose pour tous les membres du service.
+     */
     public function visiblePar(User $u): bool
     {
-        return $u->peut('projets') && ($u->role !== 'commercial' || ($this->tiers && $this->tiers->commercial_id === $u->id));
+        if (! $u->peut('projets')) {
+            return false;
+        }
+        $ids = $u->perimetre('projets');
+        if ($ids === null) {
+            return true;
+        }
+
+        return in_array($this->chef_id, $ids, true)
+            || ($this->tiers && in_array($this->tiers->commercial_id, $ids, true))
+            || $this->taches()->whereIn('responsable_id', $ids)->exists();
+    }
+
+    /** Modifier le projet (planning, budget, jalons) : droit d'écriture et, hors portée « tout », être chef du projet ou du service. */
+    public function modifiablePar(User $u): bool
+    {
+        if (! $u->peut('projets', 'w')) {
+            return false;
+        }
+        $ids = $u->perimetre('projets');
+
+        return $ids === null || in_array($this->chef_id, $ids, true);
+    }
+
+    /** Budget, coûts et marge : seulement si le profil y a droit et voit le projet. */
+    public function financesVisiblesPar(User $u): bool
+    {
+        return $u->peut('finances_projets') && $this->visiblePar($u);
     }
 
     /** Somme d'opérations convertie dans la devise du projet. */

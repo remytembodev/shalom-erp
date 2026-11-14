@@ -16,15 +16,9 @@ class User extends Authenticatable
         'chef_projet' => 'Chef de projet', 'secretariat' => 'Secrétariat', 'admin' => 'Administrateur',
     ];
 
-    /** Droits par profil : r = lecture, rw = lecture et écriture, true = autorisé. */
-    public const DROITS = [
-        'direction' => ['prospects' => 'rw', 'tresorerie' => 'r', 'projets' => 'rw', 'demandes' => true, 'valider' => true, 'courrier' => 'rw', 'stock' => 'rw'],
-        'commercial' => ['prospects' => 'rw', 'projets' => 'r', 'courrier' => 'r', 'stock' => 'r'],
-        'financier' => ['prospects' => 'r', 'tresorerie' => 'rw', 'projets' => 'r', 'demandes' => true, 'courrier' => 'r', 'stock' => 'rw'],
-        'chef_projet' => ['prospects' => 'r', 'projets' => 'rw', 'demandes' => true, 'courrier' => 'r', 'stock' => 'rw'],
-        'secretariat' => ['prospects' => 'r', 'demandes' => true, 'courrier' => 'rw'],
-        'admin' => ['prospects' => 'rw', 'tresorerie' => 'rw', 'projets' => 'rw', 'demandes' => true, 'valider' => true, 'admin' => true, 'courrier' => 'rw', 'stock' => 'rw'],
-    ];
+    /** Droits par défaut : voir App\Support\Permissions (modifiables par l'administrateur). */
+    public const DROITS = \App\Support\Permissions::DEFAUTS;
+
 
     protected $guarded = [];
 
@@ -39,9 +33,21 @@ class User extends Authenticatable
 
     public function peut(string $module, string $niveau = 'r'): bool
     {
-        $d = self::DROITS[$this->role][$module] ?? null;
+        $d = \App\Support\Permissions::droit($this->role, $module);
 
         return $d !== null && ($d === true || $niveau === 'r' || $d === 'rw');
+    }
+
+    /** Portée d'un module pour ce profil : miens, service ou tout. */
+    public function portee(string $module): string
+    {
+        return \App\Support\Permissions::portee($this->role, $module);
+    }
+
+    /** Personnes dont l'utilisateur voit les dossiers (null = tout le monde). */
+    public function perimetre(string $module): ?array
+    {
+        return \App\Support\Permissions::perimetre($this, $module);
     }
 
     public function departement()

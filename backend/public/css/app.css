@@ -567,3 +567,12 @@ dialog.palette form { margin: 0; }
 .fil-activite .puce.transfert { background: var(--or-clair); color: var(--or-texte); }
 .fil-activite .puce.statut { background: var(--ok-fond); color: var(--ok); }
 .fil-activite .puce.annotation { background: var(--bleu); color: #fff; }
+
+/* Matrice des droits */
+.matrice-droits th small { display: block; font-size: .66rem; font-weight: 600; color: var(--doux); text-transform: none; letter-spacing: 0; margin-top: 2px; }
+.matrice-droits td { vertical-align: top; min-width: 150px; }
+.matrice-droits td select { margin: 0 0 6px; min-height: 36px; padding: 4px 8px; font-size: .82rem; }
+.matrice-droits td.modifie { background: #FFFBF3; }
+.matrice-droits td .note { font-size: .7rem; }
+.matrice-droits select.niveau-aucun { color: var(--doux); background: #F7F8FA; }
+.matrice-droits select.niveau-ecriture, .matrice-droits select.niveau-oui { border-color: var(--bleu); font-weight: 600; }

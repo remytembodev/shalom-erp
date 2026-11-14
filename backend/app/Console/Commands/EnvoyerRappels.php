@@ -42,7 +42,7 @@ class EnvoyerRappels extends Command
 
             $projets = Projet::with('budgets')->where('statut', 'En cours')
                 ->when(! $u->peut('valider'), fn ($q) => $q->where('chef_id', $u->id))->get()
-                ->filter(fn ($p) => $u->role !== 'commercial' && $p->alerteBudget());
+                ->filter(fn ($p) => $u->peut('finances_projets') && $p->alerteBudget());
             if ($projets->isNotEmpty()) {
                 $blocs['Budgets de projets'] = $projets->map(fn ($p) => "{$p->nom} : ".($p->alerteBudget() === 'depasse' ? 'budget dépassé' : '80 % du budget consommé').' ('.Erp::fmt($p->depenses()).' / '.Erp::fmt($p->budgetTotal(), $p->devise).')')->values()->all();
             }

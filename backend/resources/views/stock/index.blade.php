@@ -4,13 +4,14 @@
 @section('contenu')
 @php
   $ecrire = auth()->user()->peut('stock', 'w');
+  $couts = auth()->user()->peut('couts_stock');
   $vue = request('vue');
   $base = request()->except(['page', 'vue']);
   $vues = [[null, 'Tous', $compteurs['tous']], ['alerte', 'Sous le seuil', $compteurs['alerte']], ['rupture', 'En rupture', $compteurs['rupture']], ['inactifs', 'Inactifs', $compteurs['inactifs']]];
   $sans = fn ($cle) => '/stock?'.http_build_query(request()->except(['page', $cle]));
 @endphp
 <div class="entete">
-  <div><h1>Stock</h1><p>Valorisation au coût moyen pondéré, en USD.</p></div>
+  <div><h1>Stock</h1><p>{{ $couts ? 'Valorisation au coût moyen pondéré, en USD.' : 'Quantités disponibles par article.' }}</p></div>
   @if ($ecrire)
   <div class="actions">
     <button type="button" class="btn clair" data-ouvrir="nouvel-article"><x-icone nom="plus" taille="17" />Nouvel article</button>
@@ -22,10 +23,11 @@
 @include('stock._onglets')
 
 <div class="kpis">
-  <div class="kpi sombre"><p class="etiquette">Valeur du stock</p><div class="chiffre">{{ fmt($kpi['valeur']) }} <small>USD</small></div><span class="tendance neutre">{{ $kpi['nombre'] }} article(s) actif(s)</span></div>
+  @if ($couts)<div class="kpi sombre"><p class="etiquette">Valeur du stock</p><div class="chiffre">{{ fmt($kpi['valeur']) }} <small>USD</small></div><span class="tendance neutre">{{ $kpi['nombre'] }} article(s) actif(s)</span></div>
+  @else<div class="kpi sombre"><p class="etiquette">Articles actifs</p><div class="chiffre">{{ $kpi['nombre'] }}</div><span class="tendance neutre">en stock ou à commander</span></div>@endif
   <a class="kpi" href="/stock?vue=alerte" style="text-decoration:none;color:inherit"><p class="etiquette">Sous le seuil d'alerte</p><div class="chiffre">{{ $kpi['alerte'] }}</div><span class="tendance {{ $kpi['alerte'] ? 'mauvais' : 'neutre' }}">{{ $kpi['alerte'] ? 'à réapprovisionner' : 'aucun article' }}</span></a>
   <a class="kpi" href="/stock?vue=rupture" style="text-decoration:none;color:inherit"><p class="etiquette">En rupture</p><div class="chiffre">{{ $kpi['rupture'] }}</div><span class="tendance {{ $kpi['rupture'] ? 'mauvais' : 'neutre' }}">{{ $kpi['rupture'] ? 'stock à zéro' : 'aucune rupture' }}</span></a>
-  <a class="kpi" href="/stock/mouvements?du={{ today()->startOfMonth()->toDateString() }}" style="text-decoration:none;color:inherit"><p class="etiquette">Ce mois</p><div class="chiffre" style="font-size:1.15rem">+ {{ fmt($kpi['entrees_mois']) }} <small>entrées</small></div><span class="tendance neutre">− {{ fmt($kpi['sorties_mois']) }} $ sortis vers les chantiers</span></a>
+  @if ($couts)<a class="kpi" href="/stock/mouvements?du={{ today()->startOfMonth()->toDateString() }}" style="text-decoration:none;color:inherit"><p class="etiquette">Ce mois</p><div class="chiffre" style="font-size:1.15rem">+ {{ fmt($kpi['entrees_mois']) }} <small>entrées</small></div><span class="tendance neutre">− {{ fmt($kpi['sorties_mois']) }} $ sortis vers les chantiers</span></a>@endif
 </div>
 
 <div class="carte liste">
@@ -48,7 +50,7 @@
   @endif
   <div class="defile">
   <table data-triable>
-    <thead><tr><th>Article</th><th>Catégorie</th><th class="n">En stock</th><th class="n">Seuil</th><th class="n">Coût moyen</th><th class="n">Valeur (USD)</th><th>Emplacement</th></tr></thead>
+    <thead><tr><th>Article</th><th>Catégorie</th><th class="n">En stock</th><th class="n">Seuil</th>@if ($couts)<th class="n">Coût moyen</th><th class="n">Valeur (USD)</th>@endif<th>Emplacement</th></tr></thead>
     <tbody>
     @forelse ($articles as $a)
     <tr data-href="/stock/{{ $a->id }}">
@@ -59,12 +61,12 @@
         @if ($a->enRupture())<div><span class="badge danger">Rupture</span></div>@elseif ($a->sousSeuil())<div><span class="badge alerte">Sous le seuil</span></div>@endif
       </td>
       <td class="n note" data-valeur="{{ $a->seuil }}">{{ $a->seuil > 0 ? \App\Support\Stock::qte($a->seuil) : '—' }}</td>
-      <td class="n" data-valeur="{{ $a->cmp }}">{{ fmt($a->cmp) }}</td>
-      <td class="n" data-valeur="{{ $a->valeur() }}">{{ fmt($a->valeur()) }}</td>
+      @if ($couts)<td class="n" data-valeur="{{ $a->cmp }}">{{ fmt($a->cmp) }}</td>
+      <td class="n" data-valeur="{{ $a->valeur() }}">{{ fmt($a->valeur()) }}</td>@endif
       <td>{{ $a->emplacement ?: '—' }}</td>
     </tr>
     @empty
-    <tr data-fixe><td colspan="7">
+    <tr data-fixe><td colspan="{{ $couts ? 7 : 5 }}">
       <x-vide icone="boite" titre="Aucun article" texte="Créez vos articles (caméras, câbles, consommables…) avec leur stock de départ.">
         @if ($ecrire && ! request()->hasAny(['q', 'categorie', 'vue']))<button type="button" class="btn or petit" data-ouvrir="nouvel-article">Créer un article</button>@endif
       </x-vide>

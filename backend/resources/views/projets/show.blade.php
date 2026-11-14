@@ -1,10 +1,10 @@
 @extends('layouts.app')
 @section('titre', $p->nom)
 @section('contenu')
-@php $u = auth()->user(); $voirFinances = $u->role !== 'commercial'; $retards = $p->taches->filter->enRetard(); @endphp
+@php $u = auth()->user(); $voirFinances = $u->peut('finances_projets'); $retards = $p->taches->filter->enRetard(); @endphp
 <div class="entete">
   <div><h1>{{ $p->nom }} <span class="badge {{ ['En cours' => 'marque', 'Terminé' => 'ok', 'Suspendu' => 'alerte', 'Annulé' => 'danger'][$p->statut] ?? '' }}">{{ $p->statut }}</span></h1>
-    <p>@if ($p->tiers)<a href="/prospects/{{ $p->tiers_id }}">{{ $p->tiers->nom }}</a> · @endif Chef de projet : {{ $p->chef?->name ?? 'non désigné' }} · {{ jour($p->debut) }} → {{ jour($p->fin) }}</p></div>
+    <p>@if ($p->tiers)@if ($p->tiers->visiblePar($u))<a href="/prospects/{{ $p->tiers_id }}">{{ $p->tiers->nom }}</a>@else{{ $p->tiers->nom }}@endif · @endif Chef de projet : {{ $p->chef?->name ?? 'non désigné' }} · {{ jour($p->debut) }} → {{ jour($p->fin) }}</p></div>
   <div class="actions"><a class="btn clair" href="/projets/{{ $p->id }}/gantt"><x-icone nom="calendrier" taille="18" />Gantt</a><a class="btn clair" href="/projets/{{ $p->id }}/kanban">Tableau des tâches</a><a class="btn clair" href="/projets/{{ $p->id }}/rapport">Rapport d'avancement</a></div>
 </div>
 @if ($fin['alerte'] === 'depasse')<div class="message danger">Le budget du projet est dépassé : {{ fmt($fin['depenses'], $p->devise) }} dépensés pour {{ fmt($fin['budget'], $p->devise) }} prévus.</div>

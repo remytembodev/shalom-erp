@@ -14,7 +14,7 @@ class FichierController extends Controller
     public function document(Request $r, Document $document)
     {
         $u = $r->user();
-        $ok = $document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : $u->peut('prospects');
+        $ok = $document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : \App\Models\Tiers::find($document->tiers_id)?->visiblePar($u);
         abort_unless($ok, 403);
 
         return Storage::download($document->fichier, $document->nom);

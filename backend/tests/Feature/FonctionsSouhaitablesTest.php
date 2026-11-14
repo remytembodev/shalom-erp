@@ -189,7 +189,8 @@ class FonctionsSouhaitablesTest extends TestCase
 
         $cal = $this->getJson('/api/calendrier', $h)->assertOk()->json('evenements');
         $this->assertSame(['nom' => 'tache', 'id' => $a->id], collect($cal)->firstWhere('texte', 'Relevés')['cible']);
-        $this->getJson('/api/recherche?q=Zénith', $h)->assertOk()->assertJsonPath('0.titre', 'Prospects, clients et fournisseurs')->assertJsonPath('0.resultats.0.cible.nom', 'prospect');
+        $this->getJson('/api/recherche?q=Zénith', $h)->assertOk()->assertJsonPath('0.titre', 'Projets'); // le chef de projet n'a pas accès à la base commerciale
+        $this->assertNotContains('Prospects, clients et fournisseurs', collect($this->getJson('/api/recherche?q=Zénith', $h)->json())->pluck('titre')->all());
         $this->getJson('/api/charge', $h)->assertOk()->assertJsonPath('personnes.0.ouvertes', 2)->assertJsonPath('personnes.0.heures_semaine', 3.5);
 
         // Le commercial voit le projet de son client et peut commenter, mais ne saisit pas de temps et n'a pas la charge

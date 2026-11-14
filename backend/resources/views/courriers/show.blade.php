@@ -42,7 +42,7 @@
     <h2>Le courrier</h2>
     <dl class="lecture">
       <dt>Objet</dt><dd><b>{{ $c->objet }}</b></dd>
-      <dt>{{ $entrant ? 'Expéditeur' : 'Destinataire' }}</dt><dd>@if ($c->tiers)<a href="/prospects/{{ $c->tiers_id }}">{{ $c->tiers->nom }}</a>@else{{ $c->correspondant ?: '—' }}@endif</dd>
+      <dt>{{ $entrant ? 'Expéditeur' : 'Destinataire' }}</dt><dd>@if ($c->tiers)@if ($c->tiers->visiblePar($u))<a href="/prospects/{{ $c->tiers_id }}">{{ $c->tiers->nom }}</a>@else{{ $c->tiers->nom }}@endif @else{{ $c->correspondant ?: '—' }}@endif</dd>
       <dt>{{ $entrant ? 'Référence du courrier' : 'Notre référence' }}</dt><dd @class(['absent' => ! $c->reference_externe])>{{ $c->reference_externe ?: 'Non renseignée' }}</dd>
       <dt>Date du document</dt><dd @class(['absent' => ! $c->date_document])>{{ $c->date_document ? jour($c->date_document) : 'Non renseignée' }}</dd>
       <dt>Mode</dt><dd @class(['absent' => ! $c->mode])>{{ $c->mode ?: 'Non renseigné' }}</dd>

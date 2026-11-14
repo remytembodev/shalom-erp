@@ -38,8 +38,32 @@ class Tiers extends Model
     }
 
     /** Un commercial ne modifie que ses propres prospects (ou ceux non attribués). */
+    /**
+     * Fiches visibles selon la portée du profil : toutes, celles des commerciaux de son service, ou les siennes.
+     * Les prospects pas encore attribués restent visibles pour qu'un commercial puisse les prendre en charge.
+     */
+    public static function visibles(User $u)
+    {
+        if (! $u->peut('prospects')) {
+            return static::query()->whereRaw('1 = 0');
+        }
+        $ids = $u->perimetre('prospects');
+
+        return static::query()->when($ids !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('commercial_id', $ids)->orWhereNull('commercial_id')));
+    }
+
+    public function visiblePar(User $u): bool
+    {
+        if (! $u->peut('prospects')) {
+            return false;
+        }
+        $ids = $u->perimetre('prospects');
+
+        return $ids === null || $this->commercial_id === null || in_array($this->commercial_id, $ids, true);
+    }
+
     public function modifiablePar(User $u): bool
     {
-        return $u->peut('prospects', 'w') && ($u->role !== 'commercial' || ! $this->commercial_id || $this->commercial_id === $u->id);
+        return $u->peut('prospects', 'w') && $this->visiblePar($u);
     }
 }

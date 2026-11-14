@@ -30,8 +30,9 @@ class PdfController extends Controller
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$nom.'"']);
     }
 
-    public function devis(Devis $devis)
+    public function devis(Request $r, Devis $devis)
     {
+        abort_unless($devis->tiers->visiblePar($r->user()), 403);
         return self::telecharger(self::devisPdf($devis), "Devis-{$devis->numero}.pdf");
     }
 
@@ -53,7 +54,7 @@ class PdfController extends Controller
     {
         $projet->load(['tiers', 'chef', 'taches.phase', 'jalons', 'budgets', 'factures']);
         abort_unless($projet->visiblePar($r->user()), 403);
-        $pdf = Pdf::loadView('pdf.rapport', ['p' => $projet, 'fin' => ProjetController::finances($projet), 'interne' => $r->user()->role !== 'commercial'])->setPaper('a4')->output();
+        $pdf = Pdf::loadView('pdf.rapport', ['p' => $projet, 'fin' => ProjetController::finances($projet), 'interne' => $r->user()->peut('finances_projets')])->setPaper('a4')->output();
 
         return self::telecharger($pdf, 'Rapport-'.\Illuminate\Support\Str::slug($projet->nom).'.pdf');
     }

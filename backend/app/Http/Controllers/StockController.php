@@ -161,15 +161,17 @@ class StockController extends Controller
 
         if ($r->query('format') === 'csv') {
             $lignes = $q->get();
+            $couts = $r->user()->peut('couts_stock');
 
-            return response()->streamDownload(function () use ($lignes) {
+            return response()->streamDownload(function () use ($lignes, $couts) {
                 $f = fopen('php://output', 'w');
                 fwrite($f, "\u{FEFF}");
-                fputcsv($f, ['Date', 'Type', 'Référence article', 'Article', 'Quantité', 'Unité', 'Prix unitaire USD', 'Valeur USD', 'Stock après', 'Projet', 'Fournisseur', 'Bon / référence', 'Motif', 'Saisi par'], ';');
+                $prix = fn (array $l) => $couts ? $l : array_values(array_diff_key($l, [6 => 1, 7 => 1]));
+                fputcsv($f, $prix(['Date', 'Type', 'Référence article', 'Article', 'Quantité', 'Unité', 'Prix unitaire USD', 'Valeur USD', 'Stock après', 'Projet', 'Fournisseur', 'Bon / référence', 'Motif', 'Saisi par']), ';');
                 foreach ($lignes as $m) {
-                    fputcsv($f, [$m->date->format('d/m/Y'), $m->libelleType(), $m->article->reference, $m->article->nom, str_replace('.', ',', (string) $m->quantite), $m->article->unite,
+                    fputcsv($f, $prix([$m->date->format('d/m/Y'), $m->libelleType(), $m->article->reference, $m->article->nom, str_replace('.', ',', (string) $m->quantite), $m->article->unite,
                         str_replace('.', ',', (string) $m->prix_unitaire), str_replace('.', ',', (string) $m->valeur), str_replace('.', ',', (string) $m->stock_apres),
-                        $m->projet?->nom, $m->tiers?->nom, $m->reference, $m->motif, $m->user?->name], ';');
+                        $m->projet?->nom, $m->tiers?->nom, $m->reference, $m->motif, $m->user?->name]), ';');
                 }
                 fclose($f);
             }, 'mouvements-stock.csv', ['Content-Type' => 'text/csv; charset=utf-8']);

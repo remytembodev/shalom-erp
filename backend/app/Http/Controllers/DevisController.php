@@ -54,6 +54,7 @@ class DevisController extends Controller
 
     public function show(Request $r, Devis $devis)
     {
+        abort_unless($devis->tiers->visiblePar($r->user()), 403);
         $devis->load(['lignes', 'tiers', 'opportunite']);
 
         return view('prospects.devis', ['d' => $devis, 'modifiable' => $devis->tiers->modifiablePar($r->user())]);

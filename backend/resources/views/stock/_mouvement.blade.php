@@ -11,7 +11,7 @@
     <input type="hidden" name="_panneau" value="{{ $id }}"><input type="hidden" name="type" value="{{ $type }}">
     <div class="champs-panneau">
       @if ($article)
-        <p class="encart-stock">En stock : <b>{{ \App\Support\Stock::qte($article->quantite) }} {{ $article->unite }}</b> · coût moyen {{ fmt($article->cmp) }} $</p>
+        <p class="encart-stock">En stock : <b>{{ \App\Support\Stock::qte($article->quantite) }} {{ $article->unite }}</b>@if (auth()->user()->peut('couts_stock')) · coût moyen {{ fmt($article->cmp) }} $@endif</p>
       @else
         <label>Article<select name="article_id" required><option value="">Choisir un article…</option>@foreach ($tousArticles as $x)<option value="{{ $x->id }}" @selected($val('article_id') == $x->id)>{{ $x->nom }} · {{ $x->reference }} · stock {{ \App\Support\Stock::qte($x->quantite) }} {{ $x->unite }}</option>@endforeach</select></label>
       @endif

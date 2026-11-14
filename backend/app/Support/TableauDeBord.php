@@ -67,10 +67,7 @@ class TableauDeBord
 
         $m0p = self::bornes($periode)[0];
         if ($u->peut('prospects')) {
-            $q = Opportunite::query();
-            if ($u->role === 'commercial') {
-                $q->where('commercial_id', $u->id);
-            }
+            $q = Opportunite::query()->whereIn('tiers_id', \App\Models\Tiers::visibles($u)->select('id'));
             $opps = $q->get();
             $gagnees = $opps->where('etape', 'Gagné')->count();
             $perdues = $opps->where('etape', 'Perdu')->count();
@@ -94,7 +91,7 @@ class TableauDeBord
 
         if ($u->peut('projets')) {
             $projets = Projet::with(['tiers', 'taches', 'budgets', 'chef'])->where('statut', 'En cours')->get()->filter->visiblePar($u);
-            $finances = $u->role !== 'commercial'; // les coûts internes ne sont pas montrés au profil commercial
+            $finances = $u->peut('finances_projets'); // coûts internes : seulement pour les profils qui y ont droit
             $d['projets'] = $projets->map(function ($p) use (&$d, $finances) {
                 $retards = $p->taches->filter->enRetard()->count();
                 $alerte = $finances ? $p->alerteBudget() : null;

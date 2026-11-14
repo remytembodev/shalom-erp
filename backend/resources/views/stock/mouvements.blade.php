@@ -3,6 +3,7 @@
 @section('fil')<span>Opérations</span><span class="sep" aria-hidden="true">›</span><a href="/stock">Stock</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Mouvements</span>@endsection
 @section('contenu')
 @php
+  $couts = auth()->user()->peut('couts_stock');
   $filtres = array_filter([
     'article' => request('article') ? 'Article : '.($articles->firstWhere('id', request('article'))?->nom ?? '?') : null,
     'type' => request('type') ? (\App\Models\MouvementStock::TYPES[request('type')] ?? request('type')) : null,
@@ -39,7 +40,7 @@
   @endif
   <div class="defile">
   <table data-triable>
-    <thead><tr><th>Date</th><th>Article</th><th>Mouvement</th><th class="n">Quantité</th><th class="n">Valeur (USD)</th><th class="n">Stock après</th><th>Détail</th></tr></thead>
+    <thead><tr><th>Date</th><th>Article</th><th>Mouvement</th><th class="n">Quantité</th>@if ($couts)<th class="n">Valeur (USD)</th>@endif<th class="n">Stock après</th><th>Détail</th></tr></thead>
     <tbody>
     @forelse ($mouvements as $m)
       <tr data-href="/stock/{{ $m->article_id }}">
@@ -47,7 +48,7 @@
         <td><a href="/stock/{{ $m->article_id }}"><b style="font-weight:600">{{ $m->article->nom }}</b></a><div class="note">{{ $m->article->reference }}</div></td>
         <td><span class="badge {{ ['entree' => 'ok', 'sortie' => 'marque', 'retour' => 'ok', 'inventaire' => 'alerte'][$m->type] ?? '' }}">{{ $m->libelleType() }}</span></td>
         <td class="n {{ $m->quantite >= 0 ? 'montant-entree' : 'montant-sortie' }}" data-valeur="{{ $m->quantite }}">{{ $m->quantite > 0 ? '+ ' : ($m->quantite < 0 ? '− ' : '') }}{{ \App\Support\Stock::qte(abs($m->quantite)) }} <span class="note">{{ $m->article->unite }}</span></td>
-        <td class="n" data-valeur="{{ $m->valeur }}">{{ fmt($m->valeur) }}</td>
+        @if ($couts)<td class="n" data-valeur="{{ $m->valeur }}">{{ fmt($m->valeur) }}</td>@endif
         <td class="n" data-valeur="{{ $m->stock_apres }}">{{ \App\Support\Stock::qte($m->stock_apres) }}</td>
         <td>{{ collect([$m->projet ? 'Projet : '.$m->projet->nom : null, $m->tiers?->nom, $m->reference ? 'Bon '.$m->reference : null, $m->motif])->filter()->implode(' · ') ?: '—' }}<div class="note">{{ $m->user?->name }}</div></td>
       </tr>

@@ -152,4 +152,39 @@ class AdminController extends Controller
 
         return back()->with('ok', 'Service mis à jour.');
     }
+
+    /** Matrice des droits : qui voit quoi, et sur quel périmètre. */
+    public function droits()
+    {
+        return view('admin.droits', ['matrice' => \App\Support\Permissions::matrice(), 'modifie' => DB::table('permissions')->exists()]);
+    }
+
+    public function enregistrerDroits(Request $r)
+    {
+        $r->validate(['droits' => 'required|array']);
+        $avant = \App\Support\Permissions::matrice();
+        \App\Support\Permissions::enregistrer($r->input('droits'));
+        $apres = \App\Support\Permissions::matrice();
+        $changes = [];
+        foreach ($apres as $role => $modules) {
+            foreach ($modules as $module => $v) {
+                $a = $avant[$role][$module] ?? [];
+                if (($a['niveau'] ?? null) !== ($v['niveau'] ?? null) || ($a['portee'] ?? null) !== ($v['portee'] ?? null)) {
+                    $changes[] = User::ROLES[$role].' / '.\App\Support\Permissions::MODULES[$module][0].' : '.(\App\Support\Permissions::NIVEAUX[$v['niveau']] ?? $v['niveau'])
+                        .(! empty($v['portee']) && $v['niveau'] !== 'aucun' ? ' ('.\App\Support\Permissions::PORTEES[$v['portee']].')' : '');
+                }
+            }
+        }
+        Erp::journal('Modification des droits', 'permissions', null, $changes ? implode(' ; ', $changes) : 'aucun changement');
+
+        return back()->with('ok', $changes ? count($changes).' droit(s) modifié(s).' : 'Aucun changement.');
+    }
+
+    public function reinitialiserDroits()
+    {
+        \App\Support\Permissions::reinitialiser();
+        Erp::journal('Réinitialisation des droits', 'permissions', null, 'Retour aux valeurs par défaut');
+
+        return back()->with('ok', 'Droits remis aux valeurs par défaut.');
+    }
 }

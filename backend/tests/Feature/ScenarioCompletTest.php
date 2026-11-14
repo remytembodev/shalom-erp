@@ -191,9 +191,10 @@ class ScenarioCompletTest extends TestCase
         $this->get('/tresorerie/operations?au='.today()->toDateString())->assertSee('Paiement facture');
         $this->get('/tresorerie/rapports?du='.today()->toDateString().'&au='.today()->toDateString())->assertSee('Prestations de services');
         foreach (['/tresorerie', '/tresorerie/operations', '/tresorerie/operations?format=csv', '/factures', "/factures/{$facture->id}", '/tresorerie/echeancier',
-            '/tresorerie/previsionnel', '/tresorerie/rapports', '/tresorerie/clotures', '/demandes', '/projets', "/projets/{$projet->id}", '/prospects', '/'] as $url) {
+            '/tresorerie/previsionnel', '/tresorerie/rapports', '/tresorerie/clotures', '/demandes', '/projets', "/projets/{$projet->id}", '/'] as $url) {
             $this->get($url)->assertOk();
         }
+        $this->get('/prospects')->assertForbidden(); // le financier n'a pas besoin de la base commerciale
         $this->get('/admin')->assertForbidden();
 
         // 10. Tableau de bord de la direction et pages restantes
@@ -216,7 +217,10 @@ class ScenarioCompletTest extends TestCase
         $projet = Projet::create(['nom' => 'Projet de A', 'tiers_id' => $tiers->id, 'chef_id' => null]);
 
         $this->actingAs($b);
-        $this->get("/prospects/{$tiers->id}")->assertOk(); // lecture des prospects de l'équipe
+        $this->get("/prospects/{$tiers->id}")->assertForbidden(); // un commercial ne voit que ses propres clients
+        $this->get('/prospects')->assertOk()->assertDontSee('Client de A');
+        $this->get('/pipeline')->assertOk()->assertDontSee('Client de A');
+        $this->get('/recherche?q=Client')->assertOk()->assertDontSee('Client de A');
         $this->post("/prospects/{$tiers->id}", ['type' => 'client', 'nom' => 'Piraté'])->assertForbidden();
         $this->post("/prospects/{$tiers->id}/interactions", ['type' => 'Appel', 'date' => today()->toDateString(), 'compte_rendu' => 'x'])->assertForbidden();
         $this->get("/projets/{$projet->id}")->assertForbidden();
@@ -224,7 +228,10 @@ class ScenarioCompletTest extends TestCase
 
         $chef = $this->utilisateur('chef_projet');
         $this->actingAs($chef);
-        $this->get("/projets/{$projet->id}")->assertOk();
+        $this->get("/projets/{$projet->id}")->assertForbidden(); // ni chef du projet, ni tâche dessus
+        $this->get('/prospects')->assertForbidden();
+        $projet->taches()->create(['titre' => 'Pose', 'statut' => 'À faire', 'responsable_id' => $chef->id, 'priorite' => 'Normale']);
+        $this->get("/projets/{$projet->id}")->assertOk(); // une tâche sur le projet : il le voit, sans pouvoir le modifier
         $this->post("/projets/{$projet->id}/taches", ['titre' => 'x', 'priorite' => 'Normale'])->assertForbidden();
         $this->post('/demandes', ['montant' => 10, 'devise' => 'USD', 'motif' => 'x', 'projet_id' => $projet->id])->assertForbidden();
     }

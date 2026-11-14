@@ -15,7 +15,7 @@ class ProspectController extends Controller
 {
     private function filtre(Request $r)
     {
-        return Tiers::with(['commercial', 'relances' => fn ($q) => $q->where('fait', false)->orderBy('echeance')])
+        return Tiers::visibles($r->user())->with(['commercial', 'relances' => fn ($q) => $q->where('fait', false)->orderBy('echeance')])
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('nom', 'like', '%'.$r->q.'%')->orWhere('contact', 'like', '%'.$r->q.'%')
                 ->orWhere('telephone', 'like', '%'.$r->q.'%')->orWhere('email', 'like', '%'.$r->q.'%')))
             ->when($r->filled('type'), fn ($q) => $q->where('type', $r->type))
@@ -32,10 +32,10 @@ class ProspectController extends Controller
     {
         return view('prospects.index', [
             'tiers' => $this->filtre($r)->paginate(30)->withQueryString(),
-            'commerciaux' => User::whereIn('role', ['commercial', 'direction', 'admin'])->orderBy('name')->get(),
-            'secteurs' => Tiers::whereNotNull('secteur')->where('secteur', '!=', '')->distinct()->orderBy('secteur')->pluck('secteur'),
-            'compteurs' => Tiers::selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type')->all() + [
-                'a_relancer' => Tiers::whereHas('relances', fn ($w) => $w->where('fait', false)->whereDate('echeance', '<=', today()))->count(),
+            'commerciaux' => User::whereIn('role', ['commercial', 'direction', 'admin'])->when($r->user()->perimetre('prospects') !== null, fn ($q) => $q->whereIn('id', $r->user()->perimetre('prospects')))->orderBy('name')->get(),
+            'secteurs' => Tiers::visibles($r->user())->whereNotNull('secteur')->where('secteur', '!=', '')->distinct()->orderBy('secteur')->pluck('secteur'),
+            'compteurs' => Tiers::visibles($r->user())->selectRaw('type, count(*) as n')->groupBy('type')->pluck('n', 'type')->all() + [
+                'a_relancer' => Tiers::visibles($r->user())->whereHas('relances', fn ($w) => $w->where('fait', false)->whereDate('echeance', '<=', today()))->count(),
             ],
         ]);
     }
@@ -81,7 +81,8 @@ class ProspectController extends Controller
 
                 continue;
             }
-            Tiers::create($d + ['type' => 'prospect', 'commercial_id' => $r->user()->role === 'commercial' ? $r->user()->id : null]);
+            // Hors portée « tout », la fiche importée est attribuée à son auteur, sinon il ne la verrait plus
+            Tiers::create($d + ['type' => 'prospect', 'commercial_id' => $r->user()->perimetre('prospects') !== null ? $r->user()->id : null]);
             $ajoutes++;
         }
         Erp::journal('Import de prospects', 'tiers', null, "{$ajoutes} ajoutés, {$ignores} doublons ignorés");
@@ -136,7 +137,7 @@ class ProspectController extends Controller
         if ($doublons->isNotEmpty() && ! $r->boolean('forcer')) {
             return response()->view('prospects.form', ['t' => new Tiers($d), 'doublons' => $doublons, 'commerciaux' => User::where('actif', true)->orderBy('name')->get()], 422);
         }
-        if ($r->user()->role === 'commercial') {
+        if ($r->user()->perimetre('prospects') !== null && empty($d['commercial_id'])) {
             $d['commercial_id'] = $r->user()->id;
         }
         $t = Tiers::create($d);
@@ -147,6 +148,7 @@ class ProspectController extends Controller
 
     public function show(Request $r, Tiers $tiers)
     {
+        abort_unless($tiers->visiblePar($r->user()), 403);
         $tiers->load(['opportunites.commercial', 'interactions.user', 'relances.user', 'documents', 'commercial']);
 
         return view('prospects.show', ['t' => $tiers, 'modifiable' => $tiers->modifiablePar($r->user()), 'commerciaux' => User::where('actif', true)->orderBy('name')->get()]);
@@ -201,7 +203,8 @@ class ProspectController extends Controller
     {
         $du = $r->input('du', today()->startOfYear()->toDateString());
         $au = $r->input('au', today()->toDateString());
-        $opps = Opportunite::with(['commercial', 'tiers'])->whereDate('created_at', '>=', $du)->whereDate('created_at', '<=', $au)->get();
+        $perimetre = $r->user()->perimetre('rapports_commerciaux');
+        $opps = Opportunite::with(['commercial', 'tiers'])->when($perimetre !== null, fn ($q) => $q->whereIn('commercial_id', $perimetre))->whereDate('created_at', '>=', $du)->whereDate('created_at', '<=', $au)->get();
         $usd = fn ($c) => round($c->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise)), 2);
         $stat = fn ($groupes) => $groupes->map(function ($c, $cle) use ($usd) {
             $g = $c->where('etape', 'Gagné')->count();

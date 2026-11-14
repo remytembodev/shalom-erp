@@ -25,7 +25,7 @@ class MobileController extends Controller
     private static function profil(User $u): array
     {
         return ['id' => $u->id, 'nom' => $u->name, 'email' => $u->email, 'role' => $u->role, 'role_libelle' => $u->libelleRole(),
-            'droits' => User::DROITS[$u->role] ?? []];
+            'droits' => \App\Support\Permissions::droits($u->role)];
     }
 
     public function connexion(Request $r)
@@ -93,7 +93,7 @@ class MobileController extends Controller
 
     public function prospects(Request $r)
     {
-        return Tiers::with('commercial')->whereIn('type', ['prospect', 'client'])
+        return Tiers::visibles($r->user())->with('commercial')->whereIn('type', ['prospect', 'client'])
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('nom', 'like', '%'.$r->q.'%')->orWhere('telephone', 'like', '%'.$r->q.'%')->orWhere('contact', 'like', '%'.$r->q.'%')))
             ->when($r->boolean('miens'), fn ($q) => $q->where('commercial_id', $r->user()->id))
             ->orderByDesc('id')->limit(100)->get()->map(fn ($t) => self::tiers($t));
@@ -125,6 +125,7 @@ class MobileController extends Controller
 
     public function prospect(Request $r, Tiers $tiers)
     {
+        abort_unless($tiers->visiblePar($r->user()), 403);
         $tiers->load(['commercial', 'opportunites', 'interactions.user', 'relances']);
 
         return self::tiers($tiers) + [
@@ -216,7 +217,7 @@ class MobileController extends Controller
             'jalons' => $projet->jalons->map(fn ($j) => ['id' => $j->id, 'nom' => $j->nom, 'echeance' => $j->echeance?->toDateString(), 'atteint' => $j->atteint])->values(),
         ];
         // Les chiffres financiers ne sont pas communiqués au profil commercial
-        if ($u->role !== 'commercial') {
+        if ($u->peut('finances_projets')) {
             $f = ProjetController::finances($projet);
             $d['finances'] = ['devise' => $projet->devise, 'contrat' => $projet->montant, 'budget' => $f['budget'], 'depenses' => $f['depenses'],
                 'facture' => $f['facture'], 'encaisse' => $f['encaisse'], 'marge' => $f['marge'], 'alerte' => $f['alerte']];
@@ -295,7 +296,7 @@ class MobileController extends Controller
 
     public function charge(Request $r)
     {
-        abort_if($r->user()->role === 'commercial', 403);
+        abort_unless($r->user()->peut('charge'), 403);
         $d = \App\Http\Controllers\PlanningController::chargeDonnees();
         $tache = fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'projet' => $t->projet->nom];
 

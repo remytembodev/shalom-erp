@@ -68,7 +68,7 @@ class PlanningController extends Controller
                 ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
         }
         if ($u->peut('prospects')) {
-            Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])
+            Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])->whereIn('tiers_id', \App\Models\Tiers::visibles($u)->select('id'))
                 ->when($miennes || ! $u->peut('valider'), fn ($q) => $q->where('user_id', $u->id))->get()
                 ->each(fn ($x) => $ajouter($x->echeance, 'Relance', $x->tiers->nom.' : '.$x->libelle, "/prospects/{$x->tiers_id}", $x->enRetard() ? 'danger' : ''));
         }
@@ -83,7 +83,7 @@ class PlanningController extends Controller
     /** Charge par personne : tâches ouvertes par semaine sur 4 semaines, retards et heures saisies. */
     public function charge(Request $r)
     {
-        abort_if($r->user()->role === 'commercial', 403);
+        abort_unless($r->user()->peut('charge'), 403);
 
         return view('projets.charge', self::chargeDonnees());
     }

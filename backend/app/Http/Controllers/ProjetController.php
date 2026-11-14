@@ -39,7 +39,7 @@ class ProjetController extends Controller
         ]);
         $d['montant'] = Erp::nombre($d['montant'] ?? 0);
         // Un chef de projet ne peut pas s'attribuer ou transférer un projet lui-même
-        if ($r->user()->role === 'chef_projet') {
+        if ($r->user()->perimetre('projets') !== null) {
             $d['chef_id'] = $r->user()->id;
         }
 
@@ -165,7 +165,7 @@ class ProjetController extends Controller
     {
         $p = $this->charger($r, $projet);
 
-        return view('projets.rapport', ['p' => $p, 'fin' => self::finances($p), 'interne' => $r->user()->role !== 'commercial']);
+        return view('projets.rapport', ['p' => $p, 'fin' => self::finances($p), 'interne' => $r->user()->peut('finances_projets')]);
     }
 
     public function update(Request $r, Projet $projet)

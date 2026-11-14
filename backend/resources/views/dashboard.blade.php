@@ -3,7 +3,7 @@
 @php
   $u = auth()->user();
   $prenom = explode(' ', trim($u->name))[0];
-  $finances = $u->role !== 'commercial';
+  $finances = $u->peut('finances_projets');
   $maxEtape = $pipeline ? max(1, collect($pipeline['etapes'])->whereNotIn('etape', ['Gagné', 'Perdu'])->max('valeur_usd')) : 1;
   $teintes = ['Nouveau' => '#B9C4D4', 'Contacté' => '#8D9DB4', 'Besoin qualifié' => '#5F7393', 'Devis envoyé' => '#2E4669', 'Négociation' => '#0B1F3A'];
 @endphp

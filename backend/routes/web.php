@@ -42,10 +42,11 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
     Route::get('/calendrier', [PlanningController::class, 'calendrier']);
 
     // --- Prospects ---
+    // Rapports commerciaux : droit distinct (déclaré avant /prospects/{tiers})
+    Route::get('/prospects/rapports', [ProspectController::class, 'rapports'])->middleware('droit:rapports_commerciaux');
     Route::middleware('droit:prospects')->group(function () {
         Route::get('/prospects', [ProspectController::class, 'index']);
         Route::get('/prospects/export', [ProspectController::class, 'export']);
-        Route::get('/prospects/rapports', [ProspectController::class, 'rapports']);
         Route::get('/pipeline', [OpportuniteController::class, 'pipeline']);
         Route::middleware('droit:prospects,w')->group(function () {
             Route::get('/prospects/nouveau', [ProspectController::class, 'create']);
@@ -122,7 +123,7 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
     // --- Projets ---
     Route::middleware('droit:projets')->group(function () {
         Route::get('/projets', [ProjetController::class, 'index']);
-        Route::get('/projets/charge', [PlanningController::class, 'charge']);
+        Route::get('/projets/charge', [PlanningController::class, 'charge'])->middleware('droit:charge');
         Route::get('/projets/nouveau', [ProjetController::class, 'create'])->middleware('droit:projets,w');
         Route::post('/projets', [ProjetController::class, 'store'])->middleware('droit:projets,w');
         Route::get('/projets/{projet}', [ProjetController::class, 'show']);
@@ -184,6 +185,9 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
         Route::post('/departements', [AdminController::class, 'departement']);
         Route::post('/departements/{departement}', [AdminController::class, 'majDepartement']);
         Route::get('/journal', [AdminController::class, 'journal']);
+        Route::get('/droits', [AdminController::class, 'droits']);
+        Route::post('/droits', [AdminController::class, 'enregistrerDroits']);
+        Route::post('/droits/reinitialiser', [AdminController::class, 'reinitialiserDroits']);
         Route::get('/sauvegarde', [AdminController::class, 'sauvegarde']);
     });
 });

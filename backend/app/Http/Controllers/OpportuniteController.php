@@ -13,7 +13,7 @@ class OpportuniteController extends Controller
 {
     public function pipeline(Request $r)
     {
-        $opps = Opportunite::with(['tiers', 'commercial'])
+        $opps = Opportunite::with(['tiers', 'commercial'])->whereIn('tiers_id', Tiers::visibles($r->user())->select('id'))
             ->when($r->filled('commercial'), fn ($q) => $q->where('commercial_id', $r->commercial))
             ->where(fn ($q) => $q->whereNotIn('etape', ['Gagné', 'Perdu'])->orWhere('clos_le', '>=', today()->subDays(60)))
             ->orderBy('date_prevue')->get();
@@ -47,6 +47,7 @@ class OpportuniteController extends Controller
 
     public function show(Request $r, Opportunite $opportunite)
     {
+        abort_unless($opportunite->tiers->visiblePar($r->user()), 403);
         $opportunite->load(['tiers', 'devis', 'commercial']);
 
         return view('prospects.opportunite', [

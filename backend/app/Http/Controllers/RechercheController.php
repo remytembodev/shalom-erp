@@ -30,11 +30,12 @@ class RechercheController extends Controller
             $l = fn ($titre, $detail, $lien) => ['titre' => $titre, 'detail' => $detail, 'lien' => $lien];
 
             if ($u->peut('prospects')) {
-                $groupes['Prospects, clients et fournisseurs'] = Tiers::where(fn ($w) => $w->where('nom', 'like', $comme)->orWhere('contact', 'like', $comme)->orWhere('telephone', 'like', $comme)->orWhere('email', 'like', $comme))
+                $visibles = Tiers::visibles($u)->select('id');
+                $groupes['Prospects, clients et fournisseurs'] = Tiers::visibles($u)->where(fn ($w) => $w->where('nom', 'like', $comme)->orWhere('contact', 'like', $comme)->orWhere('telephone', 'like', $comme)->orWhere('email', 'like', $comme))
                     ->limit(15)->get()->map(fn ($t) => $l($t->nom, ucfirst($t->type).($t->contact ? ' · '.$t->contact : '').($t->telephone ? ' · '.$t->telephone : ''), "/prospects/{$t->id}"));
-                $groupes['Opportunités'] = Opportunite::with('tiers')->where(fn ($w) => $w->where('titre', 'like', $comme)->orWhere('service', 'like', $comme))
+                $groupes['Opportunités'] = Opportunite::with('tiers')->whereIn('tiers_id', $visibles)->where(fn ($w) => $w->where('titre', 'like', $comme)->orWhere('service', 'like', $comme))
                     ->limit(15)->get()->map(fn ($o) => $l($o->titre, $o->tiers->nom.' · '.$o->etape, "/opportunites/{$o->id}"));
-                $groupes['Devis'] = Devis::with('tiers')->where('numero', 'like', $comme)->limit(10)->get()->map(fn ($d) => $l($d->numero, $d->tiers->nom.' · '.fmt($d->total, $d->devise), "/devis/{$d->id}"));
+                $groupes['Devis'] = Devis::with('tiers')->whereIn('tiers_id', $visibles)->where('numero', 'like', $comme)->limit(10)->get()->map(fn ($d) => $l($d->numero, $d->tiers->nom.' · '.fmt($d->total, $d->devise), "/devis/{$d->id}"));
             }
             if ($u->peut('projets')) {
                 $projets = Projet::with('tiers')->get()->filter->visiblePar($u);

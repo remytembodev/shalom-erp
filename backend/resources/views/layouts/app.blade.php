@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=10">
 <script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>
@@ -29,8 +29,11 @@
     $sections[] = ['cle' => 'commercial', 'titre' => 'Commercial', 'liens' => [
       ['/prospects', 'personnes', 'Prospects et clients', request()->is('prospects', 'prospects/*') && ! request()->is('prospects/rapports')],
       ['/pipeline', 'pipeline', 'Pipeline', request()->is('pipeline', 'opportunites/*', 'devis/*')],
-      ['/prospects/rapports', 'graphique', 'Rapports commerciaux', request()->is('prospects/rapports')],
     ]];
+  }
+  if ($u->peut('rapports_commerciaux')) {
+    if (! $u->peut('prospects')) $sections[] = ['cle' => 'commercial', 'titre' => 'Commercial', 'liens' => []];
+    $sections[count($sections) - 1]['liens'][] = ['/prospects/rapports', 'graphique', 'Rapports commerciaux', request()->is('prospects/rapports')];
   }
   if ($u->peut('tresorerie') || $u->peut('demandes')) {
     $liens = [];
@@ -46,7 +49,7 @@
   $liens = [];
   if ($u->peut('projets')) {
     $liens[] = ['/projets', 'mallette', 'Projets', request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge')];
-    if ($u->role !== 'commercial') $liens[] = ['/projets/charge', 'charge', 'Charge par personne', request()->is('projets/charge')];
+    if ($u->peut('charge')) $liens[] = ['/projets/charge', 'charge', 'Charge par personne', request()->is('projets/charge')];
   }
   if ($u->peut('stock')) {
     $alerteStock = $u->peut('stock', 'w') ? \App\Models\Article::where('actif', true)->where('seuil', '>', 0)->whereColumn('quantite', '<=', 'seuil')->count() : 0;
@@ -62,6 +65,7 @@
   if ($u->peut('admin')) {
     $sections[] = ['cle' => 'administration', 'titre' => 'Administration', 'liens' => [
       ['/admin', 'reglages', 'Utilisateurs et paramètres', request()->is('admin')],
+      ['/admin/droits', 'cadenas', "Droits d'accès", request()->is('admin/droits')],
       ['/admin/journal', 'journal', "Journal d'audit", request()->is('admin/journal')],
     ]];
   }
