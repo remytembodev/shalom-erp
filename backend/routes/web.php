@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CourrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandeController;
 use App\Http\Controllers\DevisController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\TacheController;
 use App\Http\Controllers\ProjetController;
 use App\Http\Controllers\ProspectController;
 use App\Http\Controllers\SecuriteController;
+use App\Http\Controllers\StockController;
 use App\Http\Controllers\TresorerieController;
 use Illuminate\Support\Facades\Route;
 
@@ -144,6 +146,29 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
         Route::post('/jalons/{jalon}/atteint', [ProjetController::class, 'jalonAtteint']);
     });
     Route::get('/documents/{document}', [FichierController::class, 'document']);
+
+    // --- Courrier (les droits fins par courrier sont vérifiés dans le contrôleur) ---
+    Route::middleware('droit:courrier')->group(function () {
+        Route::get('/courriers', [CourrierController::class, 'index']);
+        Route::post('/courriers', [CourrierController::class, 'store'])->middleware('droit:courrier,w');
+        Route::get('/courriers/{courrier}', [CourrierController::class, 'show']);
+        Route::post('/courriers/{courrier}', [CourrierController::class, 'update']);
+        Route::get('/courriers/{courrier}/fichier', [CourrierController::class, 'fichier']);
+        Route::post('/courriers/{courrier}/fichier', [CourrierController::class, 'joindre']);
+    });
+
+    // --- Stock ---
+    Route::middleware('droit:stock')->group(function () {
+        Route::get('/stock', [StockController::class, 'index']);
+        Route::get('/stock/mouvements', [StockController::class, 'mouvements']);
+        Route::get('/stock/{article}', [StockController::class, 'show']);
+        Route::middleware('droit:stock,w')->group(function () {
+            Route::post('/stock', [StockController::class, 'store']);
+            Route::post('/stock/mouvements', [StockController::class, 'mouvement']);
+            Route::post('/stock/{article}', [StockController::class, 'update']);
+            Route::post('/stock/{article}/mouvements', [StockController::class, 'mouvement']);
+        });
+    });
 
     // --- Administration ---
     Route::middleware('droit:admin')->prefix('admin')->group(function () {

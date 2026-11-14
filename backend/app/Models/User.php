@@ -13,16 +13,17 @@ class User extends Authenticatable
 
     public const ROLES = [
         'direction' => 'Direction', 'commercial' => 'Commercial', 'financier' => 'Caissier / Financier',
-        'chef_projet' => 'Chef de projet', 'admin' => 'Administrateur',
+        'chef_projet' => 'Chef de projet', 'secretariat' => 'Secrétariat', 'admin' => 'Administrateur',
     ];
 
     /** Droits par profil : r = lecture, rw = lecture et écriture, true = autorisé. */
     public const DROITS = [
-        'direction' => ['prospects' => 'rw', 'tresorerie' => 'r', 'projets' => 'rw', 'demandes' => true, 'valider' => true],
-        'commercial' => ['prospects' => 'rw', 'projets' => 'r'],
-        'financier' => ['prospects' => 'r', 'tresorerie' => 'rw', 'projets' => 'r', 'demandes' => true],
-        'chef_projet' => ['prospects' => 'r', 'projets' => 'rw', 'demandes' => true],
-        'admin' => ['prospects' => 'rw', 'tresorerie' => 'rw', 'projets' => 'rw', 'demandes' => true, 'valider' => true, 'admin' => true],
+        'direction' => ['prospects' => 'rw', 'tresorerie' => 'r', 'projets' => 'rw', 'demandes' => true, 'valider' => true, 'courrier' => 'rw', 'stock' => 'rw'],
+        'commercial' => ['prospects' => 'rw', 'projets' => 'r', 'courrier' => 'r', 'stock' => 'r'],
+        'financier' => ['prospects' => 'r', 'tresorerie' => 'rw', 'projets' => 'r', 'demandes' => true, 'courrier' => 'r', 'stock' => 'rw'],
+        'chef_projet' => ['prospects' => 'r', 'projets' => 'rw', 'demandes' => true, 'courrier' => 'r', 'stock' => 'rw'],
+        'secretariat' => ['prospects' => 'r', 'demandes' => true, 'courrier' => 'rw'],
+        'admin' => ['prospects' => 'rw', 'tresorerie' => 'rw', 'projets' => 'rw', 'demandes' => true, 'valider' => true, 'admin' => true, 'courrier' => 'rw', 'stock' => 'rw'],
     ];
 
     protected $guarded = [];

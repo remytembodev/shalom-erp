@@ -49,6 +49,18 @@ class RechercheController extends Controller
                 $groupes['Opérations de trésorerie'] = Operation::with('compte')->where('libelle', 'like', $comme)->orderByDesc('id')->limit(15)->get()
                     ->map(fn ($o) => $l($o->libelle, jour($o->date).' · '.$o->compte->nom.' · '.($o->sens === 'entree' ? '+' : '−').fmt($o->montant, $o->compte->devise), '/tresorerie/operations?compte='.$o->compte_id.'&du='.$o->date->toDateString().'&au='.$o->date->toDateString()));
             }
+            if ($u->peut('courrier')) {
+                $groupes['Courrier'] = \App\Models\Courrier::visibles($u)->with('tiers')
+                    ->where(fn ($w) => $w->where('numero', 'like', $comme)->orWhere('objet', 'like', $comme)->orWhere('reference_externe', 'like', $comme)
+                        ->orWhere('correspondant', 'like', $comme)->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', $comme)))
+                    ->orderByDesc('date')->limit(15)->get()
+                    ->map(fn ($c) => $l($c->numero.' · '.$c->objet, ($c->sens === 'entrant' ? 'Reçu de ' : 'Envoyé à ').$c->nomCorrespondant().' · '.jour($c->date).' · '.$c->statut, "/courriers/{$c->id}"));
+            }
+            if ($u->peut('stock')) {
+                $groupes['Articles en stock'] = \App\Models\Article::where(fn ($w) => $w->where('nom', 'like', $comme)->orWhere('reference', 'like', $comme))
+                    ->orderBy('nom')->limit(15)->get()
+                    ->map(fn ($a) => $l($a->nom, $a->reference.' · '.\App\Support\Stock::qte($a->quantite).' '.$a->unite.' en stock', "/stock/{$a->id}"));
+            }
             $groupes = array_filter(array_map(fn ($g) => collect($g), $groupes), fn ($g) => $g->isNotEmpty());
         }
 

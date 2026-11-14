@@ -109,6 +109,29 @@
   </div>
   @endif
 
+  @if ($u->peut('stock'))
+  @php
+    $materiel = \App\Models\MouvementStock::with('article')->where('projet_id', $p->id)->whereIn('type', ['sortie', 'retour'])->get()
+      ->groupBy('article_id')->map(fn ($m) => ['article' => $m->first()->article, 'quantite' => -$m->sum('quantite'), 'valeur' => -$m->sum('valeur')])
+      ->filter(fn ($x) => abs($x['quantite']) > 0.0005)->sortByDesc('valeur');
+  @endphp
+  <div class="carte">
+    <div class="carte-tete"><h2>Matériel prélevé sur le stock</h2>@if ($materiel->isNotEmpty())<a class="btn clair petit" href="/stock/mouvements?projet={{ $p->id }}">Détail</a>@endif</div>
+    @if ($materiel->isEmpty())
+      <p class="note" style="margin:0">Aucune sortie de stock pour ce projet. @if ($u->peut('stock', 'w'))<a href="/stock#sortie-globale">Enregistrer une sortie</a>@endif</p>
+    @else
+      <table>
+        <tr><th>Article</th><th class="n">Quantité</th><th class="n">Valeur (USD)</th></tr>
+        @foreach ($materiel as $x)
+          <tr><td><a href="/stock/{{ $x['article']->id }}">{{ $x['article']->nom }}</a></td><td class="n">{{ \App\Support\Stock::qte($x['quantite']) }} {{ $x['article']->unite }}</td><td class="n">{{ fmt($x['valeur']) }}</td></tr>
+        @endforeach
+        <tfoot><tr><td>Total</td><td></td><td class="n">{{ fmt($materiel->sum('valeur')) }}</td></tr></tfoot>
+      </table>
+      <p class="note">Valeur au coût moyen du stock au moment de la sortie, retours déduits. Ce matériel, acheté auparavant pour le stock, ne figure pas dans les dépenses de trésorerie du projet.</p>
+    @endif
+  </div>
+  @endif
+
   @if ($modifiable)
   <div class="carte"><details><summary>Modifier le projet</summary>
     <form method="post" action="/projets/{{ $p->id }}">@csrf @include('projets._champs')<p><button class="btn">Mettre à jour</button></p></form></details>

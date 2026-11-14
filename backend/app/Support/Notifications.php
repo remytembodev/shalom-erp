@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Article;
+use App\Models\Courrier;
 use App\Models\Demande;
 use App\Models\Facture;
 use App\Models\Relance;
@@ -61,6 +63,29 @@ class Notifications
                     'groupe' => 'Retards', 'ton' => 'danger', 'icone' => 'mallette', 'url' => '/taches/'.$t->id,
                     'titre' => 'Tâche « '.$t->titre.' » en retard',
                     'sous' => ($t->projet?->nom ? $t->projet->nom.' · ' : '').'prévue le '.jour($t->echeance),
+                ];
+            }
+        }
+
+        if ($u->peut('courrier')) {
+            $courriers = Courrier::with('tiers')->where('affecte_a', $u->id)->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours'])
+                ->orderByRaw("case when priorite = 'Urgente' then 0 else 1 end")->orderByRaw('echeance is null')->orderBy('echeance')->limit(4)->get();
+            foreach ($courriers as $c) {
+                $liste[] = [
+                    'groupe' => 'Courrier', 'ton' => $c->enRetard() || $c->priorite === 'Urgente' ? 'danger' : 'alerte', 'icone' => 'courriel', 'url' => '/courriers/'.$c->id,
+                    'titre' => $c->numero.' · '.($c->confidentiel ? 'Courrier confidentiel' : $c->objet),
+                    'sous' => $c->nomCorrespondant().($c->echeance ? ' · réponse avant le '.jour($c->echeance) : '').($c->priorite === 'Urgente' ? ' · urgent' : ''),
+                ];
+            }
+        }
+
+        if ($u->peut('stock', 'w')) {
+            $articles = Article::where('actif', true)->where('seuil', '>', 0)->whereColumn('quantite', '<=', 'seuil')->orderBy('quantite')->limit(4)->get();
+            foreach ($articles as $a) {
+                $liste[] = [
+                    'groupe' => 'Stock', 'ton' => $a->enRupture() ? 'danger' : 'alerte', 'icone' => 'boite', 'url' => '/stock/'.$a->id,
+                    'titre' => ($a->enRupture() ? 'Rupture : ' : 'Stock bas : ').$a->nom,
+                    'sous' => 'Reste '.\App\Support\Stock::qte($a->quantite).' '.$a->unite.' · seuil '.\App\Support\Stock::qte($a->seuil),
                 ];
             }
         }

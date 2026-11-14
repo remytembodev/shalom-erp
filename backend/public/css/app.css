@@ -546,3 +546,11 @@ dialog.palette form { margin: 0; }
   .kpi { padding: 12px 14px; } .kpi .chiffre { font-size: 1.15rem; } .kpi .chiffre small { font-size: .7rem; }
   .kpi .etiquette, .kpi .tendance { font-size: .72rem; }
 }
+
+/* Courrier et stock */
+.sens-courrier { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; margin-right: 8px; vertical-align: middle; }
+.sens-courrier.entrant { background: var(--bleu-clair); color: var(--bleu); }
+.sens-courrier.sortant { background: var(--or-clair); color: var(--or-texte); }
+.initiales.grand.sens-courrier { margin: 0; width: 56px; height: 56px; border-radius: 14px; }
+.encart-stock { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--bleu-clair); font-size: .9rem; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }

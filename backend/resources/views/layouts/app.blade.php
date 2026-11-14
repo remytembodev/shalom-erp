@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=7">
+<link rel="stylesheet" href="/css/app.css?v=8">
 <script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>
@@ -43,10 +43,21 @@
     }
     $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => $liens];
   }
+  $liens = [];
   if ($u->peut('projets')) {
-    $liens = [['/projets', 'mallette', 'Projets', request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge')]];
+    $liens[] = ['/projets', 'mallette', 'Projets', request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge')];
     if ($u->role !== 'commercial') $liens[] = ['/projets/charge', 'charge', 'Charge par personne', request()->is('projets/charge')];
-    $sections[] = ['cle' => 'operations', 'titre' => 'Opérations', 'liens' => $liens];
+  }
+  if ($u->peut('stock')) {
+    $alerteStock = $u->peut('stock', 'w') ? \App\Models\Article::where('actif', true)->where('seuil', '>', 0)->whereColumn('quantite', '<=', 'seuil')->count() : 0;
+    $liens[] = ['/stock', 'boite', 'Stock', request()->is('stock', 'stock/*'), $alerteStock, 'sous le seuil'];
+  }
+  if ($liens) $sections[] = ['cle' => 'operations', 'titre' => 'Opérations', 'liens' => $liens];
+  if ($u->peut('courrier')) {
+    $courriersAMoi = \App\Models\Courrier::where('affecte_a', $u->id)->whereIn('statut', ['À traiter', 'En cours'])->count();
+    $sections[] = ['cle' => 'secretariat', 'titre' => 'Secrétariat', 'liens' => [
+      ['/courriers', 'courriel', 'Courrier', request()->is('courriers', 'courriers/*'), $courriersAMoi, 'à traiter'],
+    ]];
   }
   if ($u->peut('admin')) {
     $sections[] = ['cle' => 'administration', 'titre' => 'Administration', 'liens' => [
@@ -67,6 +78,8 @@
     ] : [])
     ->merge($u->peut('prospects', 'w') ? [['url' => '/prospects/nouveau', 'libelle' => 'Créer un prospect', 'groupe' => 'Actions']] : [])
     ->merge($u->peut('demandes') ? [['url' => '/demandes#nouvelle-demande', 'libelle' => 'Faire une demande de dépense', 'groupe' => 'Actions']] : [])
+    ->merge($u->peut('courrier', 'w') ? [['url' => '/courriers#courrier-entrant', 'libelle' => 'Enregistrer un courrier reçu', 'groupe' => 'Actions'], ['url' => '/courriers#courrier-sortant', 'libelle' => 'Enregistrer un courrier envoyé', 'groupe' => 'Actions']] : [])
+    ->merge($u->peut('stock', 'w') ? [['url' => '/stock#entree-globale', 'libelle' => 'Entrée en stock', 'groupe' => 'Actions'], ['url' => '/stock#sortie-globale', 'libelle' => 'Sortie de stock', 'groupe' => 'Actions'], ['url' => '/stock/mouvements', 'libelle' => 'Mouvements de stock', 'groupe' => 'Opérations']] : [])
     ->push(['url' => '/securite', 'libelle' => 'Ma sécurité (double authentification)', 'groupe' => 'Compte'])
     ->values();
 @endphp
@@ -86,7 +99,7 @@
     @endif
     <div class="liens" id="sec-{{ $s['cle'] }}">
       @foreach ($s['liens'] as $l)
-        <a href="{{ $l[0] }}" class="lien {{ $l[3] ? 'actif' : '' }}" @if ($l[3]) aria-current="page" @endif title="{{ $l[2] }}"><x-icone :nom="$l[1]" /><span class="texte">{{ $l[2] }}</span>@if (! empty($l[4]))<span class="pastille" aria-label="{{ $l[4] }} à valider">{{ $l[4] }}</span>@endif</a>
+        <a href="{{ $l[0] }}" class="lien {{ $l[3] ? 'actif' : '' }}" @if ($l[3]) aria-current="page" @endif title="{{ $l[2] }}"><x-icone :nom="$l[1]" /><span class="texte">{{ $l[2] }}</span>@if (! empty($l[4]))<span class="pastille" aria-label="{{ $l[4] }} {{ $l[5] ?? 'à valider' }}">{{ $l[4] }}</span>@endif</a>
       @endforeach
     </div>
   </div>
