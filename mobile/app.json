@@ -38,8 +38,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Ekenge Pilote utilise l'appareil photo pour joindre un justificatif ou la copie d'un courrier.",
-          "photosPermission": "Ekenge Pilote accède à vos photos pour joindre un justificatif ou la copie d'un courrier.",
+          "cameraPermission": "Ekenge Pilote utilise l'appareil photo pour joindre un justificatif, la copie d'un courrier ou une photo d'intervention.",
+          "photosPermission": "Ekenge Pilote accède à vos photos pour joindre un justificatif, la copie d'un courrier ou une photo d'intervention.",
           "microphonePermission": false
         }
       ],
