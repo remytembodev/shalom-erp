@@ -88,6 +88,7 @@ class AdminController extends Controller
         // Assouplissements de la séparation des tâches : cases à cocher (absentes = règle stricte)
         $d['caissier_decaisse_sa_demande'] = $r->boolean('caissier_decaisse_sa_demande') ? '1' : '0';
         $d['valideur_peut_decaisser'] = $r->boolean('valideur_peut_decaisser') ? '1' : '0';
+        $d['justificatif_sorties_directes'] = $r->boolean('justificatif_sorties_directes') ? '1' : '0';
         foreach ($d as $cle => $valeur) {
             Erp::definir($cle, (string) $valeur);
         }

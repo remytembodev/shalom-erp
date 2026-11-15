@@ -167,4 +167,46 @@ class DroitsTest extends TestCase
         $this->postJson("/api/demandes/{$d4->id}/decision", ['decision' => 'Approuvée'])->assertStatus(422);
         $this->assertFalse(collect($this->getJson('/api/demandes')->json())->firstWhere('id', $d4->id)['validable']);
     }
+
+    public function test_controle_des_decaissements_directs(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake();
+        $financier = $this->user('financier');
+        $financier2 = $this->user('financier', '2');
+        $direction = $this->user('direction');
+        $caisse = \App\Models\Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 1000]);
+        $cat = \App\Models\Categorie::where('sens', 'depense')->value('id');
+        $base = ['date' => today()->toDateString(), 'compte_id' => $caisse->id, 'sens' => 'sortie', 'categorie_id' => $cat];
+
+        // Sans pièce : refusé ; avec pièce : accepté ; un encaissement n'exige rien
+        $this->actingAs($financier)->post('/tresorerie/operations', $base + ['montant' => 40, 'libelle' => 'Carburant'])->assertSessionHasErrors('justificatif');
+        $this->post('/tresorerie/operations', $base + ['montant' => 40, 'libelle' => 'Carburant', 'justificatif' => \Illuminate\Http\UploadedFile::fake()->image('recu.jpg')])->assertSessionHasNoErrors();
+        $this->post('/tresorerie/operations', ['sens' => 'entree', 'montant' => 100, 'libelle' => 'Vente comptoir'] + $base)->assertSessionHasNoErrors();
+
+        // Paramètre désactivé : la sortie sans pièce passe, mais sera signalée à la direction
+        \App\Support\Erp::definir('justificatif_sorties_directes', '0');
+        $this->post('/tresorerie/operations', ['montant' => 25, 'libelle' => 'Taxi', 'date' => today()->subDays(5)->toDateString()] + $base)->assertSessionHasNoErrors();
+
+        // Une demande décaissée n'est pas un décaissement direct
+        $this->actingAs($this->user('chef_projet'))->post('/demandes', ['montant' => 60, 'devise' => 'USD', 'motif' => 'Vis']);
+        $this->actingAs($financier2)->post('/demandes/'.\App\Models\Demande::firstOrFail()->id.'/payer', ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
+
+        $lignes = \App\Console\Commands\EnvoyerRappels::sortiesDirectes();
+        $this->assertSame('2 décaissement(s) pour 65,00 USD, dont 1 sans pièce justificative', $lignes[0]);
+        $this->assertStringContainsString('Carburant', $lignes[1]);
+        $this->assertStringContainsString('saisi par '.$financier->name, $lignes[1]);
+        $this->assertStringContainsString('(daté du '.today()->subDays(5)->format('d/m/Y').') · SANS PIÈCE', $lignes[2]);
+        $this->assertStringNotContainsString('Vis', implode(' ', $lignes));
+
+        // Le récapitulatif du matin le montre à la direction, pas au financier
+        $this->artisan('erp:rappels', ['--apercu' => true])
+            ->expectsOutputToContain('Décaissements directs depuis hier')
+            ->assertSuccessful();
+        $sortie = \Illuminate\Support\Facades\Artisan::call('erp:rappels', ['--apercu' => true]);
+        $texte = \Illuminate\Support\Facades\Artisan::output();
+        $blocDirection = substr($texte, strpos($texte, '== '.$direction->email));
+        $this->assertStringContainsString('Décaissements directs depuis hier', explode("\n== ", $blocDirection)[0]);
+        $blocFinancier = strpos($texte, '== '.$financier->email) !== false ? explode("\n== ", substr($texte, strpos($texte, '== '.$financier->email)))[0] : '';
+        $this->assertStringNotContainsString('Décaissements directs', $blocFinancier);
+    }
 }

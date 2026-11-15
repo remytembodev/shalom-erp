@@ -16,6 +16,8 @@ class Erp
         'seuil_validation_usd' => '200', 'taux_defaut' => '2800', 'delai_paiement_jours' => '30',
         // Séparation des tâches sur les dépenses : par défaut, on ne décaisse ni sa propre demande ni une demande qu'on a approuvée
         'caissier_decaisse_sa_demande' => '0', 'valideur_peut_decaisser' => '0',
+        // Contrôle des décaissements directs (hors demandes) : pièce justificative exigée
+        'justificatif_sorties_directes' => '1',
     ];
 
     private static ?array $cache = null;

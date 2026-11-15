@@ -84,7 +84,7 @@
         <label>Catégorie<select name="categorie_id" required>@foreach ($categories->groupBy('sens') as $sens => $liste)<optgroup label="{{ $sens === 'recette' ? 'Recettes' : 'Dépenses' }}">@foreach ($liste as $c)<option value="{{ $c->id }}" @selected(old('categorie_id') == $c->id)>{{ $c->nom }}</option>@endforeach</optgroup>@endforeach</select></label>
       </div>
       <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-raccourcis required></label>
-      <label>Justificatif (PDF ou photo)<input type="file" name="justificatif" accept=".pdf,image/*"></label>
+      <label>Justificatif (PDF ou photo){{ \App\Support\Erp::param('justificatif_sorties_directes') === '1' ? ' · obligatoire pour un décaissement' : '' }}<input type="file" name="justificatif" accept=".pdf,image/*" data-aide="Facture, reçu ou photo · 10 Mo max."></label>
       <details @if (old('tiers_id') || old('projet_id') || old('mode')) open @endif><summary>Mode de paiement, tiers et projet</summary>
         <div class="champs">
           <label>Mode de paiement<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option @selected(old('mode') === $m)>{{ $m }}</option>@endforeach</select></label>

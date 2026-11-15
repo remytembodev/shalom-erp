@@ -107,6 +107,9 @@ class TresorerieController extends Controller
         if ($d['sens'] === 'sortie' && ! $r->user()->peut('valider') && Caisse::depasseSeuil($d['montant'], $compte->devise)) {
             return back()->withInput()->withErrors(['montant' => 'Cette dépense dépasse le seuil de '.Erp::fmt(Erp::param('seuil_validation_usd'), 'USD').' : elle doit passer par une demande de dépense approuvée par la direction.']);
         }
+        if ($d['sens'] === 'sortie' && Erp::param('justificatif_sorties_directes') === '1' && ! $r->hasFile('justificatif')) {
+            return back()->withInput()->withErrors(['justificatif' => 'Joignez la pièce justificative (facture, reçu ou photo) : elle est obligatoire pour tout décaissement.']);
+        }
         unset($d['justificatif']);
         if ($r->hasFile('justificatif')) {
             $d['justificatif'] = $r->file('justificatif')->store('justificatifs');

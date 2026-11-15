@@ -7,6 +7,7 @@ use App\Models\Compte;
 use App\Models\Demande;
 use App\Models\Dette;
 use App\Models\Facture;
+use App\Models\Operation;
 use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tache;
@@ -26,6 +27,7 @@ class EnvoyerRappels extends Command
     {
         $jour = today();
         $finance = $this->blocsFinance();
+        $controle = self::sortiesDirectes();
         $envoyes = 0;
         foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true))->get() as $u) {
             $blocs = [];
@@ -49,6 +51,9 @@ class EnvoyerRappels extends Command
 
             if ($u->peut('tresorerie')) {
                 $blocs += $finance;
+            }
+            if ($u->peut('valider') && $controle) {
+                $blocs['Décaissements directs depuis hier'] = $controle;
             }
             if ($u->peut('valider') && ($n = Demande::where('statut', 'En attente')->count())) {
                 $blocs['Validation'] = ["{$n} demande(s) de dépense en attente de votre décision"];
@@ -99,5 +104,30 @@ class EnvoyerRappels extends Command
         }
 
         return $b;
+    }
+
+    /**
+     * Décaissements saisis directement en trésorerie (hors demandes de dépense) au cours des dernières 24 heures,
+     * y compris ceux antidatés : la direction voit qui a sorti quoi, et sans quelle pièce.
+     *
+     * @return list<string>
+     */
+    public static function sortiesDirectes(): array
+    {
+        $ops = Operation::with(['compte', 'user'])->where('sens', 'sortie')->where('annulee', false)->whereNull('annule_de')->whereNull('transfert_id')
+            ->where('created_at', '>=', now()->subDay())
+            ->whereNotIn('id', Demande::whereNotNull('operation_id')->select('operation_id'))
+            ->orderBy('id')->get();
+        if ($ops->isEmpty()) {
+            return [];
+        }
+        $lignes = $ops->map(fn ($o) => Erp::fmt($o->montant, $o->compte->devise).' · '.$o->libelle.' · '.$o->compte->nom.' · saisi par '.($o->user?->name ?? '?')
+            .($o->date->isToday() || $o->date->isYesterday() ? '' : ' (daté du '.$o->date->format('d/m/Y').')')
+            .($o->justificatif ? '' : ' · SANS PIÈCE'))->all();
+        $sans = $ops->whereNull('justificatif')->count();
+        $total = round($ops->sum('montant_usd'), 2);
+        array_unshift($lignes, $ops->count().' décaissement(s) pour '.Erp::fmt($total, 'USD').($sans ? ", dont {$sans} sans pièce justificative" : ', tous justifiés'));
+
+        return $lignes;
     }
 }

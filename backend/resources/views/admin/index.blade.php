@@ -73,6 +73,9 @@
       <p class="note" style="margin-top:0">Règle appliquée : celui qui demande une dépense ne la valide pas et ne la décaisse pas ; celui qui l'approuve ne la décaisse pas. Ne cochez ces assouplissements que si l'équipe est trop petite pour l'appliquer.</p>
       <label style="display:flex;align-items:flex-start;font-weight:400;margin-bottom:8px"><input type="checkbox" name="caissier_decaisse_sa_demande" value="1" @checked($params['caissier_decaisse_sa_demande'] === '1') style="margin-top:4px">Un caissier peut décaisser sa propre demande, une fois qu'elle a été approuvée par quelqu'un d'autre (entreprise à un seul caissier)</label>
       <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="valideur_peut_decaisser" value="1" @checked($params['valideur_peut_decaisser'] === '1') style="margin-top:4px">La personne qui a approuvé une demande peut aussi la décaisser</label>
+      <h3>Contrôle des décaissements directs</h3>
+      <p class="note" style="margin-top:0">Les décaissements saisis directement en trésorerie (hors demande de dépense) sont listés chaque matin dans le récapitulatif de la direction.</p>
+      <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="justificatif_sorties_directes" value="1" @checked($params['justificatif_sorties_directes'] === '1') style="margin-top:4px">Exiger une pièce justificative (facture, reçu, photo) pour tout décaissement direct</label>
       <p><button class="btn">Enregistrer les paramètres</button></p>
     </form>
   </div>
