@@ -61,6 +61,7 @@ class CourrierApiController extends Controller
         $image = $courrier->fichier && preg_match('/\.(jpe?g|png|webp)$/i', $courrier->fichier);
 
         return self::resume($courrier) + [
+            'tiers_id' => $courrier->tiers_id, 'repondable' => $courrier->sens === 'entrant' && $u->peut('courrier', 'w'),
             'reference_externe' => $courrier->reference_externe, 'mode' => $courrier->mode, 'instruction' => $courrier->instruction, 'notes' => $courrier->notes,
             'departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a, 'chef_service' => $courrier->departement?->responsable?->name,
             'enregistre_par' => $courrier->auteur?->name, 'enregistre_le' => $courrier->created_at->toDateString(),

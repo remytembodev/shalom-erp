@@ -78,6 +78,31 @@ class ApiCourrierStockTest extends TestCase
         $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'correspondant' => 'X', 'objet' => 'Y', 'type' => 'Lettre'])->assertForbidden();
     }
 
+    public function test_courrier_sortant_et_reponse_depuis_le_telephone(): void
+    {
+        $secretaire = $this->user('secretariat');
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Port de Matadi']);
+        Sanctum::actingAs($secretaire);
+        $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'tiers_id' => $client->id, 'objet' => "Appel d'offres", 'type' => "Appel d'offres"])->assertCreated();
+        $recu = Courrier::firstOrFail();
+        $fiche = $this->getJson("/api/courriers/{$recu->id}")->assertOk()->assertJsonPath('repondable', true)->assertJsonPath('tiers_id', $client->id)->json();
+
+        // Courrier envoyé simple, puis réponse reliée au courrier reçu
+        $this->postJson('/api/courriers', ['sens' => 'sortant', 'date' => today()->toDateString(), 'correspondant' => 'Mairie', 'objet' => 'Demande d\'autorisation', 'type' => 'Lettre', 'statut' => 'À envoyer'])
+            ->assertCreated()->assertJsonPath('statut', 'À envoyer')->assertJsonPath('numero', 'CS-'.today()->year.'-0001');
+        $this->postJson('/api/courriers', ['sens' => 'sortant', 'date' => today()->toDateString(), 'tiers_id' => $fiche['tiers_id'], 'correspondant' => $fiche['correspondant'],
+            'objet' => 'Réponse : offre', 'type' => 'Lettre', 'statut' => 'Envoyé', 'reponse_a' => $recu->id, 'reference_externe' => 'SES/2026/014'])
+            ->assertCreated()->assertJsonPath('statut', 'Envoyé');
+        $reponse = Courrier::where('numero', 'CS-'.today()->year.'-0002')->firstOrFail();
+        $this->assertSame($recu->id, $reponse->reponse_a);
+        $this->assertSame($client->id, $reponse->tiers_id);
+        $this->assertSame('Traité', $recu->fresh()->statut);
+        $this->getJson("/api/courriers/{$recu->id}")->assertJsonPath('reponses.0.numero', $reponse->numero);
+        $this->getJson("/api/courriers/{$reponse->id}")->assertJsonPath('repondable', false)->assertJsonPath('origine.id', $recu->id);
+        // Un statut d'entrant n'est pas accepté pour un sortant
+        $this->postJson('/api/courriers', ['sens' => 'sortant', 'date' => today()->toDateString(), 'correspondant' => 'X', 'objet' => 'Y', 'type' => 'Lettre', 'statut' => 'À traiter'])->assertStatus(422);
+    }
+
     public function test_stock_depuis_le_chantier(): void
     {
         $chef = $this->user('chef_projet');

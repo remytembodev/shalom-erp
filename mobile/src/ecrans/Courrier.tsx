@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { api, aujourdhui, envoyerOuDifferer, Fichier, imageProtegee, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
-import { Aller } from '../nav';
+import { Aller, OrigineCourrier } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
 
@@ -141,10 +141,12 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
       </Carte>
 
       {!ouvert && <Message texte={erreurAction} />}
-      {(c.traitable && c.suivant) || c.reaffectable ? (
+      {(c.traitable && c.suivant) || c.reaffectable || c.repondable ? (
         <View style={{ gap: 8, marginBottom: 12 }}>
           {c.reaffectable && !ouvert && <Bouton titre={c.annotable ? 'Annoter / réaffecter' : 'Réaffecter'} variante="or" icone="edit-3" onPress={ouvrirAnnotation} />}
           {c.traitable && c.suivant && <Bouton titre={`Marquer « ${c.suivant} »`} variante="clair" icone="check" charge={occupe === 'statut'} onPress={avancer} />}
+          {c.repondable && !ouvert && <Bouton titre="Enregistrer la réponse envoyée" variante="clair" icone="send"
+            onPress={() => aller({ nom: 'nouveauCourrier', sens: 'sortant', origine: { id: c.id, numero: c.numero, objet: c.objet, correspondant: c.correspondant, tiers_id: c.tiers_id } })} />}
         </View>
       ) : null}
 
@@ -228,10 +230,13 @@ function Etape({ icone, titre, mentions, texte, bas }: { icone: NomIcone; titre:
   );
 }
 
-export function NouveauCourrier({ reference, onTermine }: { reference: any; onTermine: (m: string) => void }) {
+export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origine }: { reference: any; onTermine: (m: string) => void; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }) {
   const ref = reference?.courrier ?? { types: ['Lettre'], modes: [], services: [] };
-  const [objet, setObjet] = useState('');
-  const [correspondant, setCorrespondant] = useState('');
+  const sortant = sens === 'sortant';
+  const [objet, setObjet] = useState(origine ? `Réponse : ${origine.objet}` : '');
+  const [correspondant, setCorrespondant] = useState(origine?.correspondant ?? '');
+  const [reference_, setReference] = useState('');
+  const [statut, setStatut] = useState('Envoyé');
   const [type, setType] = useState<string>(ref.types[0] ?? 'Lettre');
   const [mode, setMode] = useState<string | null>(null);
   const [urgent, setUrgent] = useState(false);
@@ -250,24 +255,34 @@ export function NouveauCourrier({ reference, onTermine }: { reference: any; onTe
   }
 
   async function enregistrer() {
-    if (!objet.trim() || !correspondant.trim()) { setErreur("Indiquez l'objet et l'expéditeur du courrier."); return; }
+    if (!objet.trim() || !correspondant.trim()) { setErreur(sortant ? "Indiquez l'objet et le destinataire du courrier." : "Indiquez l'objet et l'expéditeur du courrier."); return; }
     setCharge(true); setErreur(null);
     try {
-      const corps: any = { sens: 'entrant', date: aujourdhui(), objet: objet.trim(), correspondant: correspondant.trim(), type, priorite: urgent ? 'Urgente' : 'Normale', confidentiel: confidentiel ? 1 : 0 };
+      const corps: any = { sens, date: aujourdhui(), objet: objet.trim(), correspondant: correspondant.trim(), type, confidentiel: confidentiel ? 1 : 0 };
       if (mode) corps.mode = mode;
-      if (service) corps.departement_id = service;
-      if (personne) corps.affecte_a = personne;
-      if (consigne.trim()) corps.instruction = consigne.trim();
-      const r = await envoyerOuDifferer('/courriers', corps, `Courrier reçu : ${objet.trim()}`, photo ?? undefined);
-      onTermine(r.differe ? 'Pas de réseau : le courrier sera enregistré à la prochaine connexion.' : `Courrier ${r.donnees.numero} enregistré.`);
+      if (sortant) {
+        corps.statut = statut;
+        if (reference_.trim()) corps.reference_externe = reference_.trim();
+        if (origine) { corps.reponse_a = origine.id; if (origine.tiers_id) corps.tiers_id = origine.tiers_id; }
+      } else {
+        corps.priorite = urgent ? 'Urgente' : 'Normale';
+        if (service) corps.departement_id = service;
+        if (personne) corps.affecte_a = personne;
+        if (consigne.trim()) corps.instruction = consigne.trim();
+      }
+      const libelle = origine ? `Réponse au courrier ${origine.numero}` : `${sortant ? 'Courrier envoyé' : 'Courrier reçu'} : ${objet.trim()}`;
+      const r = await envoyerOuDifferer('/courriers', corps, libelle, photo ?? undefined);
+      onTermine(r.differe ? 'Pas de réseau : le courrier sera enregistré à la prochaine connexion.'
+        : origine ? `Réponse ${r.donnees.numero} enregistrée : le courrier ${origine.numero} passe en « Traité ».` : `Courrier ${r.donnees.numero} enregistré.`);
     } catch (e) { setErreur(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
     finally { setCharge(false); }
   }
 
   return (
     <Carte>
+      {origine && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.bleuClair, marginBottom: 14 }}><Note>En réponse à</Note><T style={s.gras}>{origine.numero} · {origine.objet}</T></View>}
       <Message texte={erreur} />
-      <T style={s.libelle}>Copie du courrier</T>
+      <T style={s.libelle}>{sortant ? 'Copie du courrier envoyé (facultatif)' : 'Copie du courrier'}</T>
       {photo ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 14 }}>
           <Image source={{ uri: photo.uri }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: C.traitFin }} accessibilityLabel="Aperçu du courrier" />
@@ -288,16 +303,25 @@ export function NouveauCourrier({ reference, onTermine }: { reference: any; onTe
           </Pressable>
         </View>
       )}
-      <Champ libelle="Objet" value={objet} onChangeText={setObjet} placeholder="Demande de devis pour des caméras" />
-      <Champ libelle="Expéditeur" value={correspondant} onChangeText={setCorrespondant} placeholder="Mairie de Matadi" />
+      <Champ libelle="Objet" value={objet} onChangeText={setObjet} placeholder={sortant ? 'Envoi de notre offre technique et financière' : 'Demande de devis pour des caméras'} />
+      <Champ libelle={sortant ? 'Destinataire' : 'Expéditeur'} value={correspondant} onChangeText={setCorrespondant} placeholder={sortant ? 'Port autonome de Matadi' : 'Mairie de Matadi'} />
       <Choix libelle="Type" valeur={type} onChange={setType} options={ref.types.map((t: string) => ({ valeur: t, texte: t }))} />
-      {ref.modes.length > 0 && <Choix libelle="Arrivé par" valeur={mode} onChange={setMode} options={[{ valeur: null, texte: 'Non précisé' }, ...ref.modes.map((m: string) => ({ valeur: m, texte: m }))]} />}
-      <Choix libelle="Priorité" valeur={urgent ? 'u' : 'n'} onChange={(v) => setUrgent(v === 'u')} options={[{ valeur: 'n', texte: 'Normale' }, { valeur: 'u', texte: 'Urgente' }]} />
-      <Orientation services={ref.services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
-      <Champ libelle="Consigne (facultatif)" value={consigne} onChangeText={setConsigne} multiline />
+      {ref.modes.length > 0 && <Choix libelle={sortant ? 'Envoyé par' : 'Arrivé par'} valeur={mode} onChange={setMode} options={[{ valeur: null, texte: 'Non précisé' }, ...ref.modes.map((m: string) => ({ valeur: m, texte: m }))]} />}
+      {sortant ? (
+        <>
+          <Choix libelle="État" valeur={statut} onChange={setStatut} options={[{ valeur: 'Envoyé', texte: 'Déjà envoyé' }, { valeur: 'À envoyer', texte: 'À envoyer' }]} />
+          <Champ libelle="Notre référence (facultatif)" value={reference_} onChangeText={setReference} placeholder="N° porté sur la lettre" />
+        </>
+      ) : (
+        <>
+          <Choix libelle="Priorité" valeur={urgent ? 'u' : 'n'} onChange={(v) => setUrgent(v === 'u')} options={[{ valeur: 'n', texte: 'Normale' }, { valeur: 'u', texte: 'Urgente' }]} />
+          <Orientation services={ref.services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
+          <Champ libelle="Consigne (facultatif)" value={consigne} onChangeText={setConsigne} multiline />
+        </>
+      )}
       <Choix libelle="Confidentialité" valeur={confidentiel ? 'c' : 'n'} onChange={(v) => setConfidentiel(v === 'c')}
         options={[{ valeur: 'n', texte: 'Normal' }, { valeur: 'c', texte: 'Confidentiel' }]} />
-      <Bouton titre="Enregistrer le courrier" variante="or" icone="check" charge={charge} onPress={enregistrer} />
+      <Bouton titre={origine ? 'Enregistrer la réponse' : 'Enregistrer le courrier'} variante="or" icone="check" charge={charge} onPress={enregistrer} />
     </Carte>
   );
 }

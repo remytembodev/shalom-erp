@@ -21,7 +21,7 @@ import FicheTache from './src/ecrans/Tache';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { Ecran, Onglet } from './src/nav';
-import { BoutonFlottant, C, Chargement, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
+import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
 const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
 const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
@@ -63,6 +63,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [rafraichit, setRafraichit] = useState(false);
   const [periode, setPeriode] = useState('mois');
   const [enAttente, setEnAttente] = useState(0);
+  const [choixCourrier, setChoixCourrier] = useState(false);
 
   const charger = useCallback(async () => {
     try {
@@ -121,7 +122,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
   else if (ecran?.nom === 'courriers') contenu = <ListeCourriers aller={aller} version={version} />;
   else if (ecran?.nom === 'courrier') contenu = <FicheCourrier key={ecran.id} id={ecran.id} reference={reference} onMessage={notifier} aller={aller} />;
-  else if (ecran?.nom === 'nouveauCourrier') contenu = reference ? <NouveauCourrier reference={reference} onTermine={terminer} /> : <Chargement />;
+  else if (ecran?.nom === 'nouveauCourrier') contenu = reference ? <NouveauCourrier key={`${ecran.sens}-${ecran.origine?.id ?? 0}`} reference={reference} sens={ecran.sens} origine={ecran.origine} onTermine={terminer} /> : <Chargement />;
   else if (ecran?.nom === 'stock') contenu = <ListeStock aller={aller} version={version} />;
   else if (ecran?.nom === 'article') contenu = <FicheArticle key={ecran.id} id={ecran.id} onMessage={notifier} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
@@ -141,7 +142,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
             <Icone nom="chevron-left" taille={26} couleur="#fff" />
           </Pressable>
         ) : <View style={{ width: 12 }} />}
-        <T accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontFamily: P.titre, flex: 1 }} numberOfLines={1}>{ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</T>
+        <T accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontFamily: P.titre, flex: 1 }} numberOfLines={1}>{ecran?.nom === 'nouveauCourrier' ? (ecran.origine ? 'Réponse envoyée' : ecran.sens === 'sortant' ? 'Courrier envoyé' : 'Courrier reçu') : ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</T>
         {enAttente > 0 && (
           <Pressable onPress={() => { setPile([]); setOnglet('compte'); }} accessibilityRole="button" accessibilityLabel={`${enAttente} saisie(s) en attente d'envoi`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: 'rgba(242,135,5,.18)', marginRight: 4 }}>
@@ -162,7 +163,10 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
           {contenu}
         </ScrollView>
         {!ecran && onglet === 'prospects' && peut('prospects', 'w') && <BoutonFlottant libelle="Nouveau prospect" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} />}
-        {((!ecran && onglet === 'courrier') || ecran?.nom === 'courriers') && peut('courrier', 'w') && <BoutonFlottant libelle="Enregistrer un courrier reçu" icone="mail" onPress={() => aller({ nom: 'nouveauCourrier' })} />}
+        {((!ecran && onglet === 'courrier') || ecran?.nom === 'courriers') && peut('courrier', 'w') && <BoutonFlottant libelle="Enregistrer un courrier" icone="mail" onPress={() => setChoixCourrier(true)} />}
+        <FeuilleChoix visible={choixCourrier} titre="Enregistrer un courrier" valeur={null as string | null} onFermer={() => setChoixCourrier(false)}
+          options={[{ valeur: 'entrant', texte: 'Courrier reçu', detail: 'Le photographier et le confier à un service' }, { valeur: 'sortant', texte: 'Courrier envoyé', detail: 'Une lettre, une offre, une réponse partie de chez nous' }]}
+          onChoisir={(v) => { setChoixCourrier(false); if (v) aller({ nom: 'nouveauCourrier', sens: v as 'entrant' | 'sortant' }); }} />
         {!ecran && onglet === 'depenses' && <BoutonFlottant libelle="Nouvelle demande de dépense" onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Toast texte={message} onFin={effacerMessage} />
       </KeyboardAvoidingView>
