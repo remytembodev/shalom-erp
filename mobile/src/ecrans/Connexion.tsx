@@ -32,7 +32,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         setCode('');
       } else if (e instanceof ErreurApi && (e.statut === 404 || e.statut === 405)) {
         // Le serveur répond, mais ce n'est pas l'ERP (site web, ancien CRM, adresse incomplète)
-        setErreur(`Aucun ERP Shalom ne répond à l'adresse « ${serveur.trim()} ». Vérifiez l'adresse du serveur : en essai sur un ordinateur, c'est par exemple http://192.168.1.20:8000.`);
+        setErreur(`Ekenge Pilote ne répond pas à l'adresse « ${serveur.trim()} ». Vérifiez l'adresse du serveur : en essai sur un ordinateur, c'est par exemple http://192.168.1.20:8000.`);
         setModifierServeur(true);
         setCodeRequis(false);
       } else {
@@ -49,15 +49,19 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 28, paddingHorizontal: 24, gap: 18 }}>
             <Image source={require('../../assets/logo-cercle.png')} style={{ width: 128, height: 128 }} accessibilityLabel="Shalom Ekenge Services" />
-            <T style={{ fontFamily: P.titre, fontSize: 18, lineHeight: 25, color: '#fff', textAlign: 'center' }}>
-              Protéger aujourd'hui,{'\n'}<T style={{ fontFamily: P.titre, fontSize: 18, color: C.or }}>sécuriser demain.</T>
+            <View style={{ alignItems: 'center', gap: 2 }}>
+              <T accessibilityRole="header" style={{ fontFamily: P.titreFort, fontSize: 26, color: '#fff', letterSpacing: 0.5 }}>Ekenge <T style={{ fontFamily: P.titreFort, fontSize: 26, color: C.or }}>Pilote</T></T>
+              <T style={{ fontSize: 13, color: C.menuTexte }}>L'application de Shalom Ekenge Services</T>
+            </View>
+            <T style={{ fontFamily: P.titre, fontSize: 16, lineHeight: 23, color: '#fff', textAlign: 'center' }}>
+              Protéger aujourd'hui,{'\n'}<T style={{ fontFamily: P.titre, fontSize: 16, color: C.or }}>sécuriser demain.</T>
             </T>
           </View>
 
           <View style={{ flexGrow: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 32 }}>
-            <T accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 24, marginBottom: 4 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
+            <T style={{ fontFamily: P.titre, fontSize: 24, marginBottom: 4 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
             <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>
-              {codeRequis ? "Saisissez le code à 6 chiffres affiché dans votre application d'authentification, ou un code de secours." : 'Prospects, dépenses et projets sur le terrain.'}
+              {codeRequis ? "Saisissez le code à 6 chiffres affiché dans votre application d'authentification, ou un code de secours." : 'Prospects, courrier, stock, dépenses et projets, au bureau comme sur le terrain.'}
             </T>
             <Message texte={erreur} />
 

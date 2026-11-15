@@ -11,8 +11,8 @@
       <h2 style="font-size:14px;margin:16px 0 6px;color:#0B1F3A">{{ $titre }}</h2>
       <ul style="margin:0;padding-left:18px;line-height:1.5">@foreach ($lignes as $l)<li>{{ $l }}</li>@endforeach</ul>
     @endforeach
-    @if ($lien)<p style="margin:22px 0 4px"><a href="{{ $lien }}" style="background:#F28705;color:#0B1F3A;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">{{ $texteLien ?? "Ouvrir l'ERP" }}</a></p>@endif
+    @if ($lien)<p style="margin:22px 0 4px"><a href="{{ $lien }}" style="background:#F28705;color:#0B1F3A;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">{{ $texteLien ?? 'Ouvrir Ekenge Pilote' }}</a></p>@endif
   </td></tr>
-  <tr><td style="padding:12px 20px;color:#475467;font-size:12px;border-top:1px solid #E5E5E5">Message automatique. Pour ne plus recevoir ces e-mails : « Ma sécurité » dans l'ERP.</td></tr>
+  <tr><td style="padding:12px 20px;color:#475467;font-size:12px;border-top:1px solid #E5E5E5">Message automatique. Pour ne plus recevoir ces e-mails : « Ma sécurité » dans Ekenge Pilote.</td></tr>
 </table></td></tr></table>
 </body></html>

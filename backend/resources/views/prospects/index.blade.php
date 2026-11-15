@@ -109,7 +109,7 @@
 <x-panneau id="nouveau-prospect" titre="Nouveau prospect">
   <form method="post" action="/prospects">@csrf<input type="hidden" name="_panneau" value="nouveau-prospect">
     <div class="champs-panneau">@include('prospects._champs', ['t' => new \App\Models\Tiers(['type' => 'prospect'])])
-      <p class="note">Si une fiche existe déjà avec le même nom, téléphone ou e-mail, l'ERP vous le signalera avant de créer un doublon.</p></div>
+      <p class="note">Si une fiche existe déjà avec le même nom, téléphone ou e-mail, Ekenge Pilote vous le signalera avant de créer un doublon.</p></div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer la fiche</button></div>
   </form>
 </x-panneau>

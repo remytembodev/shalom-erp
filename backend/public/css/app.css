@@ -583,3 +583,9 @@ dialog.palette form { margin: 0; }
   .papier .haut > div[style*="text-align:right"] { text-align: left !important; }
   .papier table { display: block; overflow-x: auto; max-width: 100%; }
 }
+
+/* Nom de l'application sous le logo du menu */
+.menu .logo { display: flex; flex-direction: column; gap: 6px; text-decoration: none; }
+.menu .logo .nom-appli { font-family: var(--titres); font-weight: 700; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--or-sur-bleu); padding-left: 2px; }
+.menu-reduit .menu .logo .nom-appli { display: none; }
+@media (max-width: 900px) { .menu .logo .nom-appli { display: none; } }

@@ -10,7 +10,7 @@
 @endforeach
 @if ($lien)
 
-{{ $texteLien ?? "Ouvrir l'ERP" }} : {{ $lien }}
+{{ $texteLien ?? 'Ouvrir Ekenge Pilote' }} : {{ $lien }}
 @endif
 
 -- 

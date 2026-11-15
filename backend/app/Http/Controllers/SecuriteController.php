@@ -100,7 +100,7 @@ class SecuriteController extends Controller
         if (! $u->telephone) {
             return back()->withErrors(['telephone' => "Enregistrez d'abord votre numéro WhatsApp."]);
         }
-        if (! \App\Support\WhatsApp::envoyer($u->telephone, 'Message de test', "Si vous lisez ce message, les notifications WhatsApp de l'ERP fonctionnent.")) {
+        if (! \App\Support\WhatsApp::envoyer($u->telephone, 'Message de test', "Si vous lisez ce message, les notifications WhatsApp d'Ekenge Pilote fonctionnent.")) {
             return back()->withErrors(['telephone' => "L'envoi a échoué. Vérifiez les réglages WHATSAPP_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
         }
 

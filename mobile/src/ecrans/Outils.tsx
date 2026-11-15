@@ -57,7 +57,7 @@ export function Recherche({ aller }: { aller: Aller }) {
     <View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setLance(q.trim())} placeholder="Nom, téléphone, facture, tâche…" returnKeyType="search" autoFocus
-          accessibilityLabel="Rechercher dans l'ERP" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
+          accessibilityLabel="Rechercher dans Ekenge Pilote" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
         <Bouton titre="Chercher" onPress={() => setLance(q.trim())} />
       </View>
       <Message texte={erreur} />

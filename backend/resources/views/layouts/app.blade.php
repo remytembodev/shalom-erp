@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B1F3A">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@yield('titre', 'Tableau de bord') — {{ \App\Support\Erp::param('entreprise') }}</title>
+<title>@yield('titre', 'Tableau de bord') — {{ \App\Support\Erp::APPLICATION }}</title>
+<meta name="application-name" content="{{ \App\Support\Erp::APPLICATION }}">
+<meta name="apple-mobile-web-app-title" content="{{ \App\Support\Erp::APPLICATION }}">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=11">
+<link rel="stylesheet" href="/css/app.css?v=12">
 <script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>
@@ -91,7 +93,7 @@
 <div class="app">
 <nav class="menu" id="menu" aria-label="Menu principal">
   <div class="menu-tete">
-    <a href="/" class="logo"><img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="150" height="69"><img class="logo-court" src="/img/bouclier.png" alt="" width="32" height="32"></a>
+    <a href="/" class="logo" title="{{ \App\Support\Erp::APPLICATION }}"><img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="150" height="69"><span class="nom-appli">{{ \App\Support\Erp::APPLICATION }}</span><img class="logo-court" src="/img/bouclier.png" alt="" width="32" height="32"></a>
     <button type="button" class="btn-replier" data-replier-menu aria-label="Réduire le menu" title="Réduire le menu" aria-controls="menu"><x-icone nom="replier" taille="18" /></button>
   </div>
 
@@ -114,7 +116,7 @@
   <header class="haut-page">
     <form class="rech" method="get" action="/recherche" role="search" data-palette-ouvrir>
       <x-icone nom="recherche" taille="18" />
-      <label for="recherche-globale" class="visuellement-cache">Rechercher dans l'ERP</label>
+      <label for="recherche-globale" class="visuellement-cache">Rechercher dans {{ \App\Support\Erp::APPLICATION }}</label>
       <input id="recherche-globale" name="q" type="search" placeholder="Rechercher ou aller à…" value="{{ request()->is('recherche') ? request('q') : '' }}" autocomplete="off">
       <kbd aria-hidden="true">Ctrl K</kbd>
     </form>

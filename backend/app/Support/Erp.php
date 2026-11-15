@@ -11,6 +11,9 @@ class Erp
 {
     public const DEVISES = ['USD', 'CDF'];
 
+    /** Nom de l'application métier (le nom de l'entreprise, lui, est un paramètre et figure sur les devis, factures et reçus). */
+    public const APPLICATION = 'Ekenge Pilote';
+
     public const DEFAUTS = [
         'entreprise' => 'Shalom Ekenge Services', 'adresse' => '', 'telephone' => '', 'email' => '', 'mentions' => '',
         'seuil_validation_usd' => '200', 'taux_defaut' => '2800', 'delai_paiement_jours' => '30',

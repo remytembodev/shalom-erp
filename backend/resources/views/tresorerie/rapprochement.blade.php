@@ -4,13 +4,13 @@
 @section('contenu')
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <div class="entete">
-  <div><h1>Rapprochement bancaire</h1><p>Comparez les écritures de l'ERP au relevé de la banque ou du compte mobile money</p></div>
+  <div><h1>Rapprochement bancaire</h1><p>Comparez les écritures d'Ekenge Pilote au relevé de la banque ou du compte mobile money</p></div>
   @if ($compte)<form class="ligne" method="get"><select name="compte" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected($c->id === $compte->id)>{{ $c->nom }}</option>@endforeach</select><button class="btn clair">Changer de compte</button></form>@endif
 </div>
 @include('tresorerie._onglets')
 @if (! $compte)<div class="carte"><p class="note">Aucun compte bancaire ou mobile money. Créez-en un dans « Comptes et soldes ».</p></div>@else
 <div class="grille">
-  <div class="carte"><div class="etiquette">Solde dans l'ERP</div><div class="chiffre">{{ fmt($solde) }} <small>{{ $compte->devise }}</small></div></div>
+  <div class="carte"><div class="etiquette">Solde dans Ekenge Pilote</div><div class="chiffre">{{ fmt($solde) }} <small>{{ $compte->devise }}</small></div></div>
   <div class="carte"><div class="etiquette">Solde pointé</div><div class="chiffre">{{ fmt($pointe) }} <small>{{ $compte->devise }}</small></div><div class="note">Doit être égal au solde du relevé</div></div>
   <div class="carte"><div class="etiquette">Écritures non pointées</div><div class="chiffre">{{ $ops->count() }}</div><div class="note">{{ fmt($solde - $pointe, $compte->devise) }}</div></div>
   <div class="carte"><div class="etiquette">Lignes du relevé sans écriture</div><div class="chiffre">{{ $lignes->count() }}</div></div>
@@ -25,7 +25,7 @@
 @endif
 <div class="deux">
   <div class="carte defile">
-    <h2>Écritures de l'ERP non pointées</h2>
+    <h2>Écritures d'Ekenge Pilote non pointées</h2>
     <table><tr><th>Date</th><th>Libellé</th><th class="n">Montant</th><th></th></tr>
     @forelse ($ops as $o)
     @php $m = $o->sens === 'entree' ? $o->montant : -$o->montant; $possibles = $lignes->filter(fn ($l) => abs($l->montant - $m) < 0.005); @endphp
@@ -37,14 +37,14 @@
     @endforelse</table>
   </div>
   <div class="carte defile">
-    <h2>Lignes du relevé sans écriture dans l'ERP</h2>
+    <h2>Lignes du relevé sans écriture dans Ekenge Pilote</h2>
     <table><tr><th>Date</th><th>Libellé</th><th class="n">Montant</th><th></th></tr>
     @forelse ($lignes as $l)
     <tr><td>{{ jour($l->date) }}</td><td>{{ $l->libelle }}</td><td class="n">{{ fmt($l->montant) }}</td>
       <td>@if ($ecrire)<form method="post" action="/tresorerie/rapprochement/lignes/{{ $l->id }}/retirer">@csrf<button class="btn danger petit">Retirer</button></form>@endif</td></tr>
     @empty <tr><td colspan="4" class="note">Aucune ligne en attente.</td></tr>
     @endforelse</table>
-    <p class="note">Une ligne qui reste ici est une opération que la banque a passée mais qui n'est pas saisie dans l'ERP (frais bancaires, virement reçu…) : saisissez-la dans « Comptes et soldes », puis pointez-la.</p>
+    <p class="note">Une ligne qui reste ici est une opération que la banque a passée mais qui n'est pas saisie dans Ekenge Pilote (frais bancaires, virement reçu…) : saisissez-la dans « Comptes et soldes », puis pointez-la.</p>
   </div>
 </div>
 <div class="carte defile">

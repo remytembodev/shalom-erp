@@ -6,7 +6,7 @@
   <li class="trait" aria-hidden="true"></li>
   <li><span class="num">2</span>Code de vérification</li>
 </ol>
-<h1>Connexion</h1>
+<h1>Connexion à {{ \App\Support\Erp::APPLICATION }}</h1>
 <p class="intro">Utilisez l'adresse e-mail que l'administrateur vous a attribuée.</p>
 @if ($errors->any())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $errors->first() }}</span></div>@endif
 <form method="post" action="/connexion">

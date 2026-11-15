@@ -70,13 +70,13 @@ class AdminController extends Controller
     public function emailTest(Request $r)
     {
         $ok = \App\Support\Notifier::envoyer($r->user()->email, new \App\Mail\MessageErp(
-            'E-mail de test', "Si vous lisez ce message, l'envoi d'e-mails de l'ERP fonctionne.", [], \App\Support\Notifier::url('/')));
+            'E-mail de test', "Si vous lisez ce message, l'envoi d'e-mails d'Ekenge Pilote fonctionne.", [], \App\Support\Notifier::url('/')));
         if (! $ok) {
             return back()->withErrors(['email' => "L'envoi a échoué. Vérifiez les réglages MAIL_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
         }
 
         return back()->with('ok', config('mail.default') === 'log'
-            ? "E-mail généré, mais l'ERP est en mode « log » : il est écrit dans storage/logs/laravel.log au lieu d'être envoyé. Configurez MAIL_MAILER=smtp (voir le README)."
+            ? "E-mail généré, mais Ekenge Pilote est en mode « log » : il est écrit dans storage/logs/laravel.log au lieu d'être envoyé. Configurez MAIL_MAILER=smtp (voir le README)."
             : "E-mail de test envoyé à {$r->user()->email}.");
     }
 

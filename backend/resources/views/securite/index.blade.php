@@ -27,7 +27,7 @@
     </details>
     @endunless
   @else
-    <p>Elle protège votre compte même si votre mot de passe est découvert. @if ($obligatoire)<b>Votre profil ne peut pas utiliser l'ERP sans elle.</b>@endif</p>
+    <p>Elle protège votre compte même si votre mot de passe est découvert. @if ($obligatoire)<b>Votre profil ne peut pas utiliser Ekenge Pilote sans elle.</b>@endif</p>
     <ol>
       <li>Installez sur votre téléphone une application d'authentification : <b>Google Authenticator</b> ou <b>Microsoft Authenticator</b> (gratuites).</li>
       <li>Dans l'application, ajoutez un compte et scannez ce QR code :<br>

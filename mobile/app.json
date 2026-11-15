@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Shalom ERP",
+    "name": "Ekenge Pilote",
     "slug": "shalom-erp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -38,8 +38,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Shalom ERP utilise l'appareil photo pour joindre un justificatif (devis, reçu) à une demande de dépense.",
-          "photosPermission": "Shalom ERP accède à vos photos pour joindre un justificatif à une demande de dépense.",
+          "cameraPermission": "Ekenge Pilote utilise l'appareil photo pour joindre un justificatif ou la copie d'un courrier.",
+          "photosPermission": "Ekenge Pilote accède à vos photos pour joindre un justificatif ou la copie d'un courrier.",
           "microphonePermission": false
         }
       ],

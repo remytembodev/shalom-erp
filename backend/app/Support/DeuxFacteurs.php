@@ -130,7 +130,7 @@ class DeuxFacteurs
 
     public static function lienApplication(User $u, string $secret): string
     {
-        $emetteur = rawurlencode(Erp::param('entreprise') ?: 'Shalom ERP');
+        $emetteur = rawurlencode(Erp::APPLICATION);
 
         return "otpauth://totp/{$emetteur}:".rawurlencode($u->email)."?secret={$secret}&issuer={$emetteur}&algorithm=SHA1&digits=6&period=30";
     }

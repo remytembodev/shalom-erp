@@ -344,7 +344,7 @@ class CourrierController extends Controller
         if (! $resp) {
             return;
         }
-        $lignes = $c->confidentiel ? ['Courrier confidentiel : son contenu est visible uniquement dans l\'ERP.'] : array_filter([
+        $lignes = $c->confidentiel ? ['Courrier confidentiel : son contenu est visible uniquement dans Ekenge Pilote.'] : array_filter([
             'De : '.$c->nomCorrespondant(), 'Objet : '.$c->objet, 'Priorité : '.$c->priorite,
             $c->echeance ? 'Réponse attendue avant le '.jour($c->echeance) : null,
             $c->instruction ? 'Annotation : '.$c->instruction : null,

@@ -1,4 +1,6 @@
-# ERP Shalom Ekenge Services
+# Ekenge Pilote
+
+L'application métier de Shalom Ekenge Services (Matadi, RDC) : prospects et clients, trésorerie, projets, courrier et stock, sur le web et sur mobile.
 
 Gestion des prospects, de la trésorerie et des projets.
 

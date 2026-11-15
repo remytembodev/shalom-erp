@@ -99,8 +99,8 @@ export async function connecter(serveurSaisi: string, email: string, password: s
   if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
     const port = serveur.match(/:(\d+)$/)?.[1];
     throw new ErreurApi(port && ['8081', '19000', '19006'].includes(port)
-      ? `Le port ${port} est celui d'Expo, pas celui de l'ERP. Utilisez le port du serveur Laravel, en général 8000 : ${serveur.replace(/:\d+$/, ':8000')}`
-      : `L'adresse « ${serveur} » répond, mais ce n'est pas l'ERP Shalom. Vérifiez l'adresse du serveur.`, 0);
+      ? `Le port ${port} est celui d'Expo, pas celui d'Ekenge Pilote. Utilisez le port du serveur Laravel, en général 8000 : ${serveur.replace(/:\d+$/, ':8000')}`
+      : `L'adresse « ${serveur} » répond, mais ce n'est pas Ekenge Pilote. Vérifiez l'adresse du serveur.`, 0);
   }
   session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
