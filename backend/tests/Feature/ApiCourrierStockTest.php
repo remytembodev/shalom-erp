@@ -98,7 +98,18 @@ class ApiCourrierStockTest extends TestCase
         $this->assertSame($client->id, $reponse->tiers_id);
         $this->assertSame('Traité', $recu->fresh()->statut);
         $this->getJson("/api/courriers/{$recu->id}")->assertJsonPath('reponses.0.numero', $reponse->numero);
-        $this->getJson("/api/courriers/{$reponse->id}")->assertJsonPath('repondable', false)->assertJsonPath('origine.id', $recu->id);
+        $this->getJson("/api/courriers/{$reponse->id}")->assertJsonPath('origine.id', $recu->id);
+        // Réponse reçue à un courrier envoyé « à envoyer » : reliée, et le courrier envoyé passe en « Envoyé »
+        $lettre = Courrier::where('numero', 'CS-'.today()->year.'-0001')->firstOrFail();
+        $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'correspondant' => 'Mairie', 'objet' => 'Réponse : autorisation accordée', 'type' => 'Courrier officiel', 'reponse_a' => $lettre->id])
+            ->assertCreated();
+        $this->assertSame('Envoyé', $lettre->fresh()->statut);
+        $this->getJson("/api/courriers/{$lettre->id}")->assertJsonPath('repondable', true)->assertJsonPath('reponses.0.objet', 'Réponse : autorisation accordée');
+        $this->assertSame(1, collect($this->getJson('/api/courriers?vue=tous')->json('courriers'))->firstWhere('id', $lettre->id)['nb_reponses']);
+        // Une réponse dans le même sens que l'origine est refusée
+        $this->postJson('/api/courriers', ['sens' => 'sortant', 'date' => today()->toDateString(), 'correspondant' => 'X', 'objet' => 'Y', 'type' => 'Lettre', 'reponse_a' => $lettre->id])->assertStatus(422)->assertJsonValidationErrors('reponse_a');
+        $this->get("/courriers/{$lettre->id}")->assertOk()->assertSee('Enregistrer la réponse reçue')->assertSee('Réponses reçues');
+        $this->get('/courriers')->assertSee('réponse reçue');
         // Un statut d'entrant n'est pas accepté pour un sortant
         $this->postJson('/api/courriers', ['sens' => 'sortant', 'date' => today()->toDateString(), 'correspondant' => 'X', 'objet' => 'Y', 'type' => 'Lettre', 'statut' => 'À traiter'])->assertStatus(422);
     }

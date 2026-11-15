@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
@@ -18,15 +19,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reference', [M::class, 'reference']);
     Route::get('/calendrier', [M::class, 'calendrier']);
     Route::get('/recherche', [M::class, 'recherche']);
+    Route::get('/notifications', [Bu::class, 'notifications']);
 
     Route::middleware('droit:prospects')->group(function () {
         Route::get('/prospects', [M::class, 'prospects']);
         Route::get('/prospects/{tiers}', [M::class, 'prospect']);
+        Route::get('/pipeline', [Bu::class, 'pipeline']);
+        Route::get('/opportunites/{opportunite}', [Bu::class, 'opportunite_']);
         Route::middleware('droit:prospects,w')->group(function () {
             Route::post('/prospects', [M::class, 'creerProspect']);
             Route::post('/prospects/{tiers}/interactions', [M::class, 'interaction']);
             Route::post('/prospects/{tiers}/relances', [M::class, 'relance']);
             Route::post('/relances/{relance}/fait', [M::class, 'relanceFaite']);
+            Route::post('/prospects/{tiers}', [Bu::class, 'modifierProspect']);
+            Route::post('/opportunites/{opportunite}/etape', [Bu::class, 'etape']);
         });
     });
 
@@ -59,5 +65,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/stock', [St::class, 'index']);
         Route::get('/stock/{article}', [St::class, 'show']);
         Route::post('/stock/{article}/mouvements', [St::class, 'mouvement'])->middleware('droit:stock,w');
+    });
+
+    Route::middleware('droit:tresorerie')->group(function () {
+        Route::get('/factures', [Bu::class, 'factures']);
+        Route::get('/factures/{facture}', [Bu::class, 'facture_']);
+        Route::middleware('droit:tresorerie,w')->group(function () {
+            Route::get('/comptes', [Bu::class, 'comptes']);
+            Route::post('/factures/{facture}/paiements', [Bu::class, 'paiement']);
+            Route::post('/demandes/{demande}/payer', [Bu::class, 'decaisser']);
+        });
     });
 });

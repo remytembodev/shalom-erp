@@ -21,6 +21,7 @@ class CourrierApiController extends Controller
             'correspondant' => $c->nomCorrespondant(), 'type' => $c->type, 'priorite' => $c->priorite, 'statut' => $c->statut,
             'confidentiel' => $c->confidentiel, 'echeance' => $c->echeance?->toDateString(), 'retard' => $c->enRetard(), 'en_attente' => $c->enAttente(),
             'responsable' => $c->responsable?->name, 'service' => $c->departement?->nom, 'copie' => (bool) $c->fichier,
+            'nb_reponses' => $c->reponses_count ?? $c->reponses()->count(),
         ];
     }
 
@@ -29,7 +30,7 @@ class CourrierApiController extends Controller
         $u = $r->user();
         $vue = $r->query('vue', 'mes');
         $services = Departement::where('responsable_id', $u->id)->pluck('id')->push($u->departement_id)->filter()->unique()->values()->all();
-        $q = Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])
+        $q = Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])->withCount('reponses')
             ->when($vue === 'mes', fn ($q) => $q->where('affecte_a', $u->id)->whereIn('statut', ['À traiter', 'En cours', 'À envoyer']))
             ->when($vue === 'service', fn ($q) => $q->whereIn('departement_id', $services ?: [0]))
             ->when($vue === 'attente', fn ($q) => $q->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
@@ -61,7 +62,7 @@ class CourrierApiController extends Controller
         $image = $courrier->fichier && preg_match('/\.(jpe?g|png|webp)$/i', $courrier->fichier);
 
         return self::resume($courrier) + [
-            'tiers_id' => $courrier->tiers_id, 'repondable' => $courrier->sens === 'entrant' && $u->peut('courrier', 'w'),
+            'tiers_id' => $courrier->tiers_id, 'repondable' => $u->peut('courrier', 'w'),
             'reference_externe' => $courrier->reference_externe, 'mode' => $courrier->mode, 'instruction' => $courrier->instruction, 'notes' => $courrier->notes,
             'departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a, 'chef_service' => $courrier->departement?->responsable?->name,
             'enregistre_par' => $courrier->auteur?->name, 'enregistre_le' => $courrier->created_at->toDateString(),

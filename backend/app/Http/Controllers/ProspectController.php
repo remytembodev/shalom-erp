@@ -108,7 +108,7 @@ class ProspectController extends Controller
         })->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->limit(5)->get();
     }
 
-    private function donnees(Request $r): array
+    public static function donnees(Request $r): array
     {
         $d = $r->validate([
             'type' => 'required|in:prospect,client,fournisseur', 'nom' => 'required|string|max:190', 'contact' => 'nullable|string|max:190',
@@ -132,7 +132,7 @@ class ProspectController extends Controller
 
     public function store(Request $r)
     {
-        $d = $this->donnees($r);
+        $d = self::donnees($r);
         $doublons = $this->doublons($d);
         if ($doublons->isNotEmpty() && ! $r->boolean('forcer')) {
             return response()->view('prospects.form', ['t' => new Tiers($d), 'doublons' => $doublons, 'commerciaux' => User::where('actif', true)->orderBy('name')->get()], 422);
@@ -157,7 +157,7 @@ class ProspectController extends Controller
     public function update(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
-        $tiers->update($this->donnees($r));
+        $tiers->update(self::donnees($r));
         Erp::journal('Modification de tiers', 'tiers', $tiers->id, $tiers->nom);
 
         return back()->with('ok', 'Fiche mise à jour.');

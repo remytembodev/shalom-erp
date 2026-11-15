@@ -15,6 +15,17 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 
   const [rejet, setRejet] = useState<number | null>(null);
   const [motifRejet, setMotifRejet] = useState('');
+  const [aPayer, setAPayer] = useState<number | null>(null);
+  const [compte, setCompte] = useState<number | null>(null);
+  const { donnees: comptes } = useDonnees<any[]>(() => (peut('tresorerie', 'w') ? api.get('/comptes') : Promise.resolve([])), [version]);
+
+  async function decaisser(id: number) {
+    if (!compte) { setErreurAction('Choisissez le compte à débiter.'); return; }
+    setOccupe(id); setErreurAction(null);
+    try { const r = await api.post(`/demandes/${id}/payer`, { compte_id: compte }); onMessage(r.message); setAPayer(null); setCompte(null); await recharger(); }
+    catch (e) { setErreurAction(e instanceof Error ? e.message : 'Décaissement impossible.'); }
+    finally { setOccupe(null); }
+  }
 
   async function decider(id: number, decision: string) {
     setOccupe(id); setErreurAction(null);
@@ -40,6 +51,17 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
           {!!d.motif_rejet && <T style={{ fontSize: 13, color: C.danger, marginTop: 4 }}>Rejet : {d.motif_rejet}</T>}
           <Note>{[jour(d.date), d.demandeur, d.projet].filter(Boolean).join(' · ')}</Note>
           {d.statut === 'En attente' && peut('valider') && d.validable === false && <Note>Votre demande : un autre valideur doit l'approuver.</Note>}
+          {d.statut === 'Approuvée' && !!d.refus_decaissement && <View style={{ marginTop: 6 }}><Note>{d.refus_decaissement}</Note></View>}
+          {d.statut === 'Approuvée' && d.decaissable && (aPayer === d.id ? (
+            <View style={{ marginTop: 10 }}>
+              <Choix libelle="Compte à débiter" mode="feuille" valeur={compte} onChange={setCompte}
+                options={(comptes ?? []).map((c: any) => ({ valeur: c.id, texte: `${c.nom} (${c.devise})`, detail: `Solde ${fmt(c.solde, c.devise)}` }))} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => { setAPayer(null); setCompte(null); }} /></View>
+                <View style={{ flex: 1 }}><Bouton titre="Décaisser" charge={occupe === d.id} onPress={() => decaisser(d.id)} /></View>
+              </View>
+            </View>
+          ) : <View style={{ marginTop: 10 }}><Bouton titre={`Décaisser ${fmt(d.montant, d.devise)}`} variante="clair" icone="log-out" onPress={() => { setAPayer(d.id); setCompte(null); }} /></View>)}
           {d.statut === 'En attente' && peut('valider') && d.validable !== false && (rejet === d.id ? (
             <View style={{ marginTop: 10 }}>
               <Champ libelle="Motif du rejet (transmis au demandeur)" value={motifRejet} onChangeText={setMotifRejet} autoFocus />

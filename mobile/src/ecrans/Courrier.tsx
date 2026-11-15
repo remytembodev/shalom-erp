@@ -77,7 +77,7 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
             <Badge ton={TON_STATUT[c.statut] ?? 'neutre'} texte={c.statut} />
           </View>
           <T style={{ fontSize: 15, marginBottom: 4 }} numberOfLines={2}>{c.confidentiel ? '🔒 ' : ''}{c.objet}</T>
-          <Note>{[c.correspondant, jour(c.date), c.service, c.responsable].filter(Boolean).join(' · ')}</Note>
+          <Note>{[c.correspondant, jour(c.date), c.service, c.responsable, c.nb_reponses ? (c.sens === 'sortant' ? 'réponse reçue' : 'répondu') : null].filter(Boolean).join(' · ')}</Note>
           {(c.priorite === 'Urgente' || c.retard) && (
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
               {c.priorite === 'Urgente' && <Badge ton="danger" texte="Urgent" />}
@@ -145,8 +145,8 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
         <View style={{ gap: 8, marginBottom: 12 }}>
           {c.reaffectable && !ouvert && <Bouton titre={c.annotable ? 'Annoter / réaffecter' : 'Réaffecter'} variante="or" icone="edit-3" onPress={ouvrirAnnotation} />}
           {c.traitable && c.suivant && <Bouton titre={`Marquer « ${c.suivant} »`} variante="clair" icone="check" charge={occupe === 'statut'} onPress={avancer} />}
-          {c.repondable && !ouvert && <Bouton titre="Enregistrer la réponse envoyée" variante="clair" icone="send"
-            onPress={() => aller({ nom: 'nouveauCourrier', sens: 'sortant', origine: { id: c.id, numero: c.numero, objet: c.objet, correspondant: c.correspondant, tiers_id: c.tiers_id } })} />}
+          {c.repondable && !ouvert && <Bouton titre={c.sens === 'entrant' ? 'Enregistrer la réponse envoyée' : 'Enregistrer la réponse reçue'} variante="clair" icone={c.sens === 'entrant' ? 'send' : 'inbox'}
+            onPress={() => aller({ nom: 'nouveauCourrier', sens: c.sens === 'entrant' ? 'sortant' : 'entrant', origine: { id: c.id, numero: c.numero, objet: c.objet, correspondant: c.correspondant, tiers_id: c.tiers_id } })} />}
         </View>
       ) : null}
 
@@ -204,7 +204,7 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
           <Titre>Courriers liés</Titre>
           {c.origine && <Carte onPress={() => aller({ nom: 'courrier', id: c.origine.id })} style={{ padding: 10, marginBottom: 8 }}><Note>En réponse à</Note><T style={s.gras}>{c.origine.numero} · {c.origine.objet}</T></Carte>}
           {c.reponses.map((x: any) => (
-            <Carte key={x.id} onPress={() => aller({ nom: 'courrier', id: x.id })} style={{ padding: 10, marginBottom: 8 }}><Note>Réponse · {x.statut}</Note><T style={s.gras}>{x.numero} · {x.objet}</T></Carte>
+            <Carte key={x.id} onPress={() => aller({ nom: 'courrier', id: x.id })} style={{ padding: 10, marginBottom: 8 }}><Note>{c.sens === 'entrant' ? 'Réponse envoyée' : 'Réponse reçue'} · {x.statut}</Note><T style={s.gras}>{x.numero} · {x.objet}</T></Carte>
           ))}
         </Carte>
       )}
@@ -273,7 +273,8 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
       const libelle = origine ? `Réponse au courrier ${origine.numero}` : `${sortant ? 'Courrier envoyé' : 'Courrier reçu'} : ${objet.trim()}`;
       const r = await envoyerOuDifferer('/courriers', corps, libelle, photo ?? undefined);
       onTermine(r.differe ? 'Pas de réseau : le courrier sera enregistré à la prochaine connexion.'
-        : origine ? `Réponse ${r.donnees.numero} enregistrée : le courrier ${origine.numero} passe en « Traité ».` : `Courrier ${r.donnees.numero} enregistré.`);
+        : origine ? (sortant ? `Réponse ${r.donnees.numero} enregistrée : le courrier ${origine.numero} passe en « Traité ».` : `Réponse reçue ${r.donnees.numero} enregistrée et reliée au courrier ${origine.numero}.`)
+        : `Courrier ${r.donnees.numero} enregistré.`);
     } catch (e) { setErreur(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
     finally { setCharge(false); }
   }

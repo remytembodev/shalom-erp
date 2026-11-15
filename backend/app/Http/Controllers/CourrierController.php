@@ -24,7 +24,7 @@ class CourrierController extends Controller
     {
         $u = $r->user();
 
-        return Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])
+        return Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])->withCount('reponses')
             ->when($r->query('vue') === 'entrants', fn ($q) => $q->where('sens', 'entrant'))
             ->when($r->query('vue') === 'sortants', fn ($q) => $q->where('sens', 'sortant'))
             ->when($r->query('vue') === 'a_traiter', fn ($q) => $q->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
@@ -125,6 +125,11 @@ class CourrierController extends Controller
     {
         $origine = isset($d['reponse_a']) ? Courrier::find($d['reponse_a']) : null;
         abort_if($origine && ! $origine->visiblePar($u), 403);
+        // Réponse envoyée à un courrier reçu, ou réponse reçue à un courrier envoyé : jamais dans le même sens
+        if ($origine && $origine->sens === $d['sens']) {
+            throw ValidationException::withMessages(['reponse_a' => $origine->sens === 'entrant'
+                ? 'La réponse à un courrier reçu est un courrier envoyé.' : 'La réponse à un courrier envoyé est un courrier reçu.']);
+        }
 
         self::orienter($d);
         unset($d['fichier']);
@@ -146,6 +151,10 @@ class CourrierController extends Controller
             // Une réponse envoyée clôt le traitement du courrier reçu
             if ($origine && $c->sens === 'sortant' && in_array($origine->statut, ['À traiter', 'En cours'], true)) {
                 $origine->update(['statut' => 'Traité', 'traite_le' => today()]);
+            }
+            // Une réponse reçue confirme l'envoi du courrier parti
+            if ($origine && $c->sens === 'entrant' && $origine->statut === 'À envoyer') {
+                $origine->update(['statut' => 'Envoyé', 'traite_le' => $origine->traite_le ?? today()]);
             }
 
             return $c;

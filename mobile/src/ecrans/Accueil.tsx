@@ -16,6 +16,8 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
+        {peut('prospects') && <Raccourci icone="trello" libelle="Pipeline" onPress={() => aller({ nom: 'pipeline' })} />}
+        {peut('tresorerie') && <Raccourci icone="file-text" libelle="Factures" onPress={() => aller({ nom: 'factures' })} />}
         {peut('courrier') && !onglets.includes('courrier') && <Raccourci icone="mail" libelle="Courrier" onPress={() => aller({ nom: 'courriers' })} />}
         {peut('stock') && !onglets.includes('stock') && <Raccourci icone="package" libelle="Stock" onPress={() => aller({ nom: 'stock' })} />}
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />

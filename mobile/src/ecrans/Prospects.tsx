@@ -66,7 +66,7 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
   );
 }
 
-export function FicheProspect({ id, types, onMessage }: { id: number; types: string[]; onMessage: (m: string) => void }) {
+export function FicheProspect({ id, types, onMessage, aller }: { id: number; types: string[]; onMessage: (m: string) => void; aller: Aller }) {
   const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
   const [type, setType] = useState(types[0] ?? 'Appel');
   const [compteRendu, setCompteRendu] = useState('');
@@ -100,6 +100,7 @@ export function FicheProspect({ id, types, onMessage }: { id: number; types: str
             {!!t.email && <Contact icone="mail" libelle="E-mail" onPress={() => Linking.openURL(`mailto:${t.email}`)} />}
           </View>
         )}
+        {t.modifiable && <View style={{ marginTop: 10 }}><Bouton titre="Modifier la fiche" variante="clair" icone="edit-2" onPress={() => aller({ nom: 'modifierProspect', id })} /></View>}
       </Carte>
       <Message texte={erreurAction} />
 

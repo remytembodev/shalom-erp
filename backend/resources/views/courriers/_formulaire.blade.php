@@ -1,11 +1,12 @@
 @php
-  // Formulaire d'enregistrement, dans un panneau latéral. $origine : courrier reçu auquel on répond (facultatif).
+  // Formulaire d'enregistrement, dans un panneau latéral. $origine : courrier auquel celui-ci répond (facultatif) —
+  // un courrier reçu pour une réponse envoyée, un courrier envoyé pour une réponse reçue.
   $origine = $origine ?? null;
   $entrant = $sens === 'entrant';
   $ancien = old('_panneau') === $id;
   $val = fn ($cle, $defaut = null) => $ancien ? old($cle, $defaut) : $defaut;
 @endphp
-<x-panneau :id="$id" :titre="$origine ? 'Répondre au courrier '.$origine->numero : ($entrant ? 'Enregistrer un courrier reçu' : 'Enregistrer un courrier envoyé')">
+<x-panneau :id="$id" :titre="$origine ? ($entrant ? 'Réponse reçue au courrier ' : 'Répondre au courrier ').$origine->numero : ($entrant ? 'Enregistrer un courrier reçu' : 'Enregistrer un courrier envoyé')">
   <form method="post" action="/courriers" enctype="multipart/form-data">@csrf
     <input type="hidden" name="_panneau" value="{{ $id }}"><input type="hidden" name="sens" value="{{ $sens }}">
     @if ($origine)<input type="hidden" name="reponse_a" value="{{ $origine->id }}">@endif

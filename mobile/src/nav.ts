@@ -13,6 +13,13 @@ export type Ecran =
   | { nom: 'courrier'; id: number }
   | { nom: 'nouveauCourrier'; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }
   | { nom: 'stock' }
+  | { nom: 'notifications' }
+  | { nom: 'pipeline' }
+  | { nom: 'opportunite'; id: number }
+  | { nom: 'modifierProspect'; id: number }
+  | { nom: 'factures' }
+  | { nom: 'facture'; id: number }
+  | { nom: 'demandes' }
   | { nom: 'article'; id: number };
 export type Aller = (e: Ecran) => void;
 /** Courrier reçu auquel on répond (la réponse lui sera reliée et le passera en « Traité »). */

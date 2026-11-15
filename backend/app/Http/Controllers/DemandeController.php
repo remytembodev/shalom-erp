@@ -75,13 +75,22 @@ class DemandeController extends Controller
 
     public function payer(Request $r, Demande $demande)
     {
-        if ($refus = $demande->refusDecaissement($r->user())) {
-            Erp::journal('Décaissement refusé', 'demande', $demande->id, $refus);
-
+        $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);
+        if ($refus = self::decaisser($demande, Compte::find($d['compte_id']), $r->user())) {
             return back()->withErrors(['compte_id' => $refus]);
         }
-        $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);
-        $compte = Compte::find($d['compte_id']);
+
+        return back()->with('ok', 'Dépense décaissée.');
+    }
+
+    /** Décaisse une demande approuvée (web et mobile). Renvoie le motif du refus, ou null si c'est fait. */
+    public static function decaisser(Demande $demande, Compte $compte, \App\Models\User $u): ?string
+    {
+        if ($refus = $demande->refusDecaissement($u)) {
+            Erp::journal('Décaissement refusé', 'demande', $demande->id, $refus);
+
+            return $refus;
+        }
         DB::transaction(function () use ($demande, $compte) {
             $op = Caisse::enregistrer(['compte_id' => $compte->id, 'sens' => 'sortie', 'montant' => Erp::convertir($demande->montant, $demande->devise, $compte->devise),
                 'categorie_id' => $demande->categorie_id, 'projet_id' => $demande->projet_id, 'poste' => $demande->poste,
@@ -90,7 +99,7 @@ class DemandeController extends Controller
         });
         Erp::journal('Décaissement de demande', 'demande', $demande->id, Erp::fmt($demande->montant, $demande->devise).' — demandé par '.($demande->demandeur?->name ?? '?'));
 
-        return back()->with('ok', 'Dépense décaissée.');
+        return null;
     }
 
     /** Visible par le demandeur, la direction et le service financier. */

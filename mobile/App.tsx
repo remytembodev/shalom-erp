@@ -20,6 +20,7 @@ import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Pro
 import FicheTache from './src/ecrans/Tache';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
+import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
@@ -30,6 +31,8 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
   courriers: 'Courrier', courrier: 'Courrier', nouveauCourrier: 'Courrier reçu', stock: 'Stock', article: 'Article',
+  notifications: 'Notifications', pipeline: 'Pipeline', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
+  demandes: 'Dépenses',
 };
 
 export default function App() {
@@ -64,6 +67,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [periode, setPeriode] = useState('mois');
   const [enAttente, setEnAttente] = useState(0);
   const [choixCourrier, setChoixCourrier] = useState(false);
+  const [nbNotifs, setNbNotifs] = useState(0);
 
   const charger = useCallback(async () => {
     try {
@@ -71,8 +75,8 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
       const sync = await synchroniser();
       setEnAttente(sync.restantes);
       if (sync.envoyees) setMessage(`${sync.envoyees} saisie(s) en attente envoyée(s) au serveur.`);
-      const [b, r] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference')]);
-      setBord(b); setReference(r); setErreur(null);
+      const [b, r, n] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference'), api.get('/notifications').catch(() => [])]);
+      setBord(b); setReference(r); setNbNotifs(Array.isArray(n) ? n.length : 0); setErreur(null);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Chargement impossible.');
       setEnAttente((await fileAttente()).length);
@@ -112,7 +116,14 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const ecran = pile[pile.length - 1];
 
   let contenu: React.ReactNode;
-  if (ecran?.nom === 'prospect') contenu = <FicheProspect id={ecran.id} types={reference?.types_interaction ?? []} onMessage={notifier} />;
+  if (ecran?.nom === 'prospect') contenu = <FicheProspect key={`p${ecran.id}-${version}`} id={ecran.id} types={reference?.types_interaction ?? []} onMessage={notifier} aller={aller} />;
+  else if (ecran?.nom === 'notifications') contenu = <Notifications aller={aller} ouvrirDemandes={() => { setPile([]); setOnglet(onglets.includes('depenses') ? 'depenses' : 'accueil'); if (!onglets.includes('depenses')) aller({ nom: 'demandes' }); }} />;
+  else if (ecran?.nom === 'pipeline') contenu = <Pipeline aller={aller} version={version} />;
+  else if (ecran?.nom === 'opportunite') contenu = <FicheOpportunite key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />;
+  else if (ecran?.nom === 'modifierProspect') contenu = <ModifierProspect id={ecran.id} origines={reference?.origines ?? []} onTermine={terminer} />;
+  else if (ecran?.nom === 'factures') contenu = <ListeFactures aller={aller} version={version} />;
+  else if (ecran?.nom === 'facture') contenu = <FicheFacture key={ecran.id} id={ecran.id} onMessage={notifier} />;
+  else if (ecran?.nom === 'demandes') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (ecran?.nom === 'nouveauProspect') contenu = <NouveauProspect origines={reference?.origines ?? ['Terrain']} onTermine={terminer} />;
   else if (ecran?.nom === 'projet') contenu = <FicheProjet id={ecran.id} aller={aller} />;
   else if (ecran?.nom === 'tache') contenu = <FicheTache key={ecran.id} id={ecran.id} statuts={reference?.statuts_tache ?? []} aller={aller} onMessage={notifier} />;
@@ -126,7 +137,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'stock') contenu = <ListeStock aller={aller} version={version} />;
   else if (ecran?.nom === 'article') contenu = <FicheArticle key={ecran.id} id={ecran.id} onMessage={notifier} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
-  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} onglets={onglets} onRelanceFaite={relanceFaite} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
+  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} onglets={onglets} onRelanceFaite={relanceFaite} charge={peut('charge')} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
   else if (onglet === 'prospects') contenu = <ListeProspects aller={aller} version={version} />;
   else if (onglet === 'courrier') contenu = <ListeCourriers aller={aller} version={version} />;
   else if (onglet === 'stock') contenu = <ListeStock aller={aller} version={version} />;
@@ -142,12 +153,22 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
             <Icone nom="chevron-left" taille={26} couleur="#fff" />
           </Pressable>
         ) : <View style={{ width: 12 }} />}
-        <T accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontFamily: P.titre, flex: 1 }} numberOfLines={1}>{ecran?.nom === 'nouveauCourrier' ? (ecran.origine ? 'Réponse envoyée' : ecran.sens === 'sortant' ? 'Courrier envoyé' : 'Courrier reçu') : ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</T>
+        <T accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontFamily: P.titre, flex: 1 }} numberOfLines={1}>{ecran?.nom === 'nouveauCourrier' ? (ecran.origine ? (ecran.sens === 'sortant' ? 'Réponse envoyée' : 'Réponse reçue') : ecran.sens === 'sortant' ? 'Courrier envoyé' : 'Courrier reçu') : ecran ? TITRES_ECRAN[ecran.nom] : TITRES[onglet]}</T>
         {enAttente > 0 && (
           <Pressable onPress={() => { setPile([]); setOnglet('compte'); }} accessibilityRole="button" accessibilityLabel={`${enAttente} saisie(s) en attente d'envoi`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: 'rgba(242,135,5,.18)', marginRight: 4 }}>
             <Icone nom="wifi-off" taille={14} couleur={C.orSurBleu} />
             <T style={{ color: C.orSurBleu, fontSize: 13, fontFamily: P.texteGras }}>{enAttente} en attente</T>
+          </Pressable>
+        )}
+        {!ecran && (
+          <Pressable onPress={() => aller({ nom: 'notifications' })} accessibilityRole="button" accessibilityLabel={nbNotifs ? `Notifications, ${nbNotifs} en attente` : 'Notifications'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icone nom="bell" taille={22} couleur="#fff" />
+            {nbNotifs > 0 && (
+              <View style={{ position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: C.danger, borderWidth: 2, borderColor: C.bleu, alignItems: 'center', justifyContent: 'center' }}>
+                <T style={{ color: '#fff', fontSize: 10, fontFamily: P.texteGras }}>{nbNotifs > 9 ? '9+' : nbNotifs}</T>
+              </View>
+            )}
           </Pressable>
         )}
         {!ecran && (

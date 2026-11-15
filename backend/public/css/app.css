@@ -576,3 +576,10 @@ dialog.palette form { margin: 0; }
 .matrice-droits td .note { font-size: .7rem; }
 .matrice-droits select.niveau-aucun { color: var(--doux); background: #F7F8FA; }
 .matrice-droits select.niveau-ecriture, .matrice-droits select.niveau-oui { border-color: var(--bleu); font-weight: 600; }
+/* Documents imprimables (facture, reçu, rapport) sur téléphone : en-tête empilé, tableaux défilants */
+@media (max-width: 700px) {
+  .papier { padding: 20px 16px; }
+  .papier .haut { flex-direction: column; gap: 14px; }
+  .papier .haut > div[style*="text-align:right"] { text-align: left !important; }
+  .papier table { display: block; overflow-x: auto; max-width: 100%; }
+}

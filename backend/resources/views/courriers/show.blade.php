@@ -33,7 +33,7 @@
       </form>
     @endif
     @if ($reaffecter)<button type="button" class="btn {{ $ecrire && $entrant ? 'clair' : 'or' }}" data-ouvrir="annoter"><x-icone nom="crayon" taille="17" />{{ $annoter ? 'Annoter / réaffecter' : 'Réaffecter' }}</button>@endif
-    @if ($ecrire && $entrant)<button type="button" class="btn or" data-ouvrir="repondre"><x-icone nom="courriel" taille="17" />Répondre</button>@endif
+    @if ($ecrire)<button type="button" class="btn or" data-ouvrir="repondre"><x-icone nom="courriel" taille="17" />{{ $entrant ? 'Répondre' : 'Enregistrer la réponse reçue' }}</button>@endif
   </div>
 </section>
 
@@ -119,10 +119,10 @@
         <p style="margin:6px 0 14px"><a href="/courriers/{{ $c->origine->id }}"><b>{{ $c->origine->numero }}</b></a> · {{ $c->origine->objet }}<br><span class="note">reçu le {{ jour($c->origine->date) }}</span></p>
       @endif
       @forelse ($c->reponses as $rep)
-        @if ($loop->first)<p class="surtitre">Réponses envoyées</p>@endif
-        <p style="margin:6px 0 10px"><a href="/courriers/{{ $rep->id }}"><b>{{ $rep->numero }}</b></a> · {{ $rep->objet }}<br><span class="note">envoyée le {{ jour($rep->date) }} · {{ $rep->statut }}</span></p>
+        @if ($loop->first)<p class="surtitre">{{ $entrant ? 'Réponses envoyées' : 'Réponses reçues' }}</p>@endif
+        <p style="margin:6px 0 10px"><a href="/courriers/{{ $rep->id }}"><b>{{ $rep->numero }}</b></a> · {{ $rep->objet }}<br><span class="note">{{ $entrant ? 'envoyée' : 'reçue' }} le {{ jour($rep->date) }} · {{ $rep->statut }}</span></p>
       @empty
-        @unless ($c->origine)<p class="note" style="margin:0">{{ $entrant ? 'La réponse que vous enregistrerez sera reliée ici, et ce courrier passera en « Traité ».' : 'Aucun courrier lié.' }}</p>@endunless
+        @unless ($c->origine)<p class="note" style="margin:0">{{ $entrant ? 'La réponse que vous enregistrerez sera reliée ici, et ce courrier passera en « Traité ».' : 'Quand le destinataire répondra, enregistrez sa réponse ici : elle sera reliée à ce courrier.' }}</p>@endunless
       @endforelse
     </section>
   </div>
@@ -171,7 +171,7 @@
   </form>
 </x-panneau>
 @endif
-@if ($ecrire && $entrant)
-  @include('courriers._formulaire', ['id' => 'repondre', 'sens' => 'sortant', 'origine' => $c])
+@if ($ecrire)
+  @include('courriers._formulaire', ['id' => 'repondre', 'sens' => $entrant ? 'sortant' : 'entrant', 'origine' => $c])
 @endif
 @endsection

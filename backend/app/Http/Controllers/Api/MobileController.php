@@ -175,7 +175,9 @@ class MobileController extends Controller
     {
         return ['id' => $d->id, 'date' => $d->date->toDateString(), 'montant' => $d->montant, 'devise' => $d->devise, 'motif' => $d->motif,
             'statut' => $d->statut, 'projet' => $d->projet?->nom, 'demandeur' => $d->demandeur?->name, 'justificatif' => (bool) $d->justificatif, 'motif_rejet' => $d->motif_rejet,
-            'validable' => auth()->user() ? $d->refusValidation(auth()->user()) === null : false];
+            'validable' => auth()->user() ? $d->refusValidation(auth()->user()) === null : false,
+            'decaissable' => auth()->user() ? $d->refusDecaissement(auth()->user()) === null : false,
+            'refus_decaissement' => $d->statut === 'Approuvée' && auth()->user()?->peut('tresorerie', 'w') ? $d->refusDecaissement(auth()->user()) : null];
     }
 
     public function demandes(Request $r)

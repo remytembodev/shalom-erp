@@ -76,7 +76,7 @@
       <td>
         @if ($c->confidentiel)<span class="badge" title="Confidentiel"><x-icone nom="cadenas" taille="12" /> Confidentiel</span>@endif
         @if ($c->priorite === 'Urgente')<span class="badge danger">Urgent</span>@endif
-        {{ $c->objet }}<div class="note">{{ $c->type }}@if ($c->fichier) · copie jointe @endif</div>
+        {{ $c->objet }}<div class="note">{{ $c->type }}@if ($c->fichier) · copie jointe @endif @if ($c->reponses_count) · <b>{{ $c->sens === 'sortant' ? 'réponse reçue' : 'répondu' }}</b>@endif</div>
       </td>
       <td>@if ($c->responsable)<div class="cellule-nom" style="min-width:0"><x-initiales :nom="$c->responsable->name" /><span>{{ $c->responsable->name }}@if ($c->departement)<small>{{ $c->departement->nom }}</small>@endif</span></div>@elseif ($c->departement){{ $c->departement->nom }}@else<span class="note">—</span>@endif</td>
       <td>
