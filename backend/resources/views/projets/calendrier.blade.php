@@ -3,12 +3,12 @@
 @section('contenu')
 @php $q = $miennes ? '&miennes=1' : ''; @endphp
 <div class="entete">
-  <div><h1>Calendrier — {{ ucfirst($mois->translatedFormat('F Y')) }}</h1><p>Échéances des tâches, jalons, relances et factures, selon vos droits</p></div>
+  <div><h1>Calendrier — {{ ucfirst($mois->translatedFormat('F Y')) }}</h1><p>{{ $equipe && ! $miennes ? "Échéances de toute l'équipe" : 'Vos échéances' }}</p></div>
   <div class="actions">
     <a class="btn clair" href="/calendrier?mois={{ $mois->copy()->subMonth()->format('Y-m') }}{{ $q }}">« Mois précédent</a>
     <a class="btn clair" href="/calendrier?mois={{ today()->format('Y-m') }}{{ $q }}">Aujourd'hui</a>
     <a class="btn clair" href="/calendrier?mois={{ $mois->copy()->addMonth()->format('Y-m') }}{{ $q }}">Mois suivant »</a>
-    <a class="btn {{ $miennes ? '' : 'clair' }}" href="/calendrier?mois={{ $mois->format('Y-m') }}{{ $miennes ? '' : '&miennes=1' }}">{{ $miennes ? 'Voir tout' : 'Seulement les miennes' }}</a>
+    @if ($equipe)<a class="btn {{ $miennes ? '' : 'clair' }}" href="/calendrier?mois={{ $mois->format('Y-m') }}{{ $miennes ? '' : '&miennes=1' }}">{{ $miennes ? 'Voir tout' : 'Seulement les miennes' }}</a>@endif
   </div>
 </div>
 <div class="carte defile">

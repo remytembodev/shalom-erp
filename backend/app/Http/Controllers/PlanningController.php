@@ -42,7 +42,8 @@ class PlanningController extends Controller
         $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
         $du = $mois->copy()->startOfWeek();
         $au = $mois->copy()->endOfMonth()->endOfWeek();
-        $miennes = $r->boolean('miennes');
+        $equipe = $u->peut('calendrier_equipe');
+        $miennes = $r->boolean('miennes') || ! $equipe;
         $ev = self::evenements($u, $du, $au, $miennes);
 
         $semaines = [];
@@ -50,29 +51,31 @@ class PlanningController extends Controller
             $semaines[intdiv((int) $du->diffInDays($j), 7)][] = $j->copy();
         }
 
-        return view('projets.calendrier', ['mois' => $mois, 'semaines' => $semaines, 'ev' => $ev->groupBy('jour'), 'miennes' => $miennes]);
+        return view('projets.calendrier', ['mois' => $mois, 'semaines' => $semaines, 'ev' => $ev->groupBy('jour'), 'miennes' => $miennes, 'equipe' => $equipe]);
     }
 
     /** Échéances visibles par l'utilisateur entre deux dates (utilisé par le web et le mobile). */
     public static function evenements(User $u, Carbon $du, Carbon $au, bool $miennes)
     {
+        // Sans le droit « calendrier de l'équipe », chacun ne voit que ses propres échéances
+        $miennes = $miennes || ! $u->peut('calendrier_equipe');
         $ev = collect();
         $ajouter = fn ($date, $type, $texte, $lien, $ton = '') => $ev->push(['jour' => $date->toDateString(), 'type' => $type, 'texte' => $texte, 'lien' => $lien, 'ton' => $ton]);
 
         $projets = Projet::with('tiers')->whereNotIn('statut', ['Annulé'])->get()->filter->visiblePar($u)->keyBy('id');
+        $dirige = $projets->where('chef_id', $u->id)->keys();
         Tache::with('projet')->whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])
-            ->when($miennes, fn ($q) => $q->where('responsable_id', $u->id))->get()
+            ->when($miennes, fn ($q) => $q->where(fn ($w) => $w->where('responsable_id', $u->id)->orWhereIn('projet_id', $dirige)))->get()
             ->each(fn ($t) => $ajouter($t->echeance, 'Tâche', $t->titre, "/taches/{$t->id}", $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : 'marque')));
-        if (! $miennes) {
-            Jalon::whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])->get()
-                ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
-        }
+        Jalon::whereIn('projet_id', $miennes ? $dirige : $projets->keys())->whereBetween('echeance', [$du, $au])->get()
+            ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
         if ($u->peut('prospects')) {
             Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])->whereIn('tiers_id', \App\Models\Tiers::visibles($u)->select('id'))
-                ->when($miennes || ! $u->peut('valider'), fn ($q) => $q->where('user_id', $u->id))->get()
+                ->when($miennes, fn ($q) => $q->where('user_id', $u->id))->get()
                 ->each(fn ($x) => $ajouter($x->echeance, 'Relance', $x->tiers->nom.' : '.$x->libelle, "/prospects/{$x->tiers_id}", $x->enRetard() ? 'danger' : ''));
         }
-        if ($u->peut('tresorerie') && ! $miennes) {
+        // Les échéances de factures sont le travail de ceux qui encaissent
+        if ($u->peut('tresorerie', $miennes ? 'w' : 'r')) {
             Facture::with('tiers')->where('annulee', false)->whereBetween('echeance', [$du, $au])->get()->filter(fn ($f) => $f->reste() > 0.005)
                 ->each(fn ($f) => $ajouter($f->echeance, 'Facture', "{$f->numero} — {$f->tiers->nom}", "/factures/{$f->id}", $f->enRetard() ? 'danger' : 'alerte'));
         }

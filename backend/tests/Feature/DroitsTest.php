@@ -59,9 +59,10 @@ class DroitsTest extends TestCase
         $this->get('/pipeline')->assertOk()->assertSee('Affaire Un')->assertDontSee('Affaire Deux');
         $this->get('/projets/charge')->assertForbidden();
 
-        // Prix du stock invisibles pour le commercial
+        // Pas de stock pour le commercial ; quantités sans prix pour le chef de projet
         Article::create(['reference' => 'ART-0001', 'nom' => 'Caméra', 'categorie' => 'Câblage', 'unite' => 'pièce', 'quantite' => 3, 'cmp' => 68.5]);
-        $this->get('/stock')->assertOk()->assertSee('Caméra')->assertDontSee('68,50')->assertDontSee('Valeur du stock');
+        $this->get('/stock')->assertForbidden();
+        $this->actingAs($chef)->get('/stock')->assertOk()->assertSee('Caméra')->assertDontSee('68,50')->assertDontSee('Valeur du stock');
         $this->actingAs($financier)->get('/stock')->assertSee('68,50');
     }
 
@@ -208,5 +209,32 @@ class DroitsTest extends TestCase
         $this->assertStringContainsString('Décaissements directs depuis hier', explode("\n== ", $blocDirection)[0]);
         $blocFinancier = strpos($texte, '== '.$financier->email) !== false ? explode("\n== ", substr($texte, strpos($texte, '== '.$financier->email)))[0] : '';
         $this->assertStringNotContainsString('Décaissements directs', $blocFinancier);
+    }
+
+    public function test_le_calendrier_ne_montre_que_ses_echeances_sauf_pour_la_direction(): void
+    {
+        $chef = $this->user('chef_projet');
+        $technicien = $this->user('chef_projet', '2');
+        $autreChef = $this->user('chef_projet', '3');
+        $direction = $this->user('direction');
+        $p = Projet::create(['nom' => 'Chantier A', 'chef_id' => $chef->id, 'statut' => 'En cours']);
+        $q = Projet::create(['nom' => 'Chantier B', 'chef_id' => $autreChef->id, 'statut' => 'En cours']);
+        $p->taches()->create(['titre' => 'Tirage câbles', 'echeance' => today(), 'responsable_id' => $technicien->id]);
+        $q->taches()->create(['titre' => 'Pose caméras', 'echeance' => today(), 'responsable_id' => $technicien->id]);
+        $q->taches()->create(['titre' => 'Réglage NVR', 'echeance' => today(), 'responsable_id' => $autreChef->id]);
+
+        // Le technicien voit ses deux tâches, rien d'autre, et « voir tout » ne change rien
+        $this->actingAs($technicien)->get('/calendrier?miennes=0')->assertOk()->assertSee('Tirage câbles')->assertSee('Pose caméras')
+            ->assertDontSee('Réglage NVR')->assertDontSee('Voir tout')->assertDontSee('Seulement les miennes');
+        // Le chef voit les tâches des projets qu'il dirige, pas celles des autres projets
+        $this->actingAs($chef)->get('/calendrier')->assertSee('Tirage câbles')->assertDontSee('Pose caméras')->assertDontSee('Réglage NVR');
+        $h = ['Authorization' => 'Bearer '.$chef->createToken('mobile')->plainTextToken];
+        $textes = collect($this->getJson('/api/calendrier', $h)->assertOk()->json('evenements'))->pluck('texte');
+        $this->assertSame(['Tirage câbles'], $textes->all());
+        $this->assertArrayNotHasKey('calendrier_equipe', Permissions::droits('chef_projet'));
+
+        // La direction voit toute l'équipe et peut filtrer sur les siennes
+        $this->actingAs($direction)->get('/calendrier')->assertSee('Tirage câbles')->assertSee('Pose caméras')->assertSee('Réglage NVR')->assertSee('Seulement les miennes');
+        $this->get('/calendrier?miennes=1')->assertDontSee('Pose caméras');
     }
 }

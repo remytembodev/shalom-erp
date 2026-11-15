@@ -23,6 +23,7 @@ class Permissions
         'projets' => ['Projets et tâches', 'Planning, tâches, Gantt, documents et jalons des projets.', 'niveaux', true],
         'finances_projets' => ['Budget et marge des projets', 'Coûts internes, budget, dépenses réelles et marge de chaque projet visible.', 'lecture', false],
         'charge' => ['Charge par personne', "Heures et tâches de chaque membre de l'équipe.", 'lecture', false],
+        'calendrier_equipe' => ["Calendrier de toute l'équipe", "Sans ce droit, le calendrier ne montre que ses propres échéances.", 'oui', false],
         'tresorerie' => ['Trésorerie et factures', 'Soldes des comptes, opérations, factures, échéancier, rapports financiers.', 'niveaux', false],
         'demandes' => ['Demandes de dépense', 'Faire ses propres demandes de dépense.', 'oui', false],
         'valider' => ['Validation des dépenses', 'Voir toutes les demandes et les approuver ou les rejeter.', 'oui', false],
@@ -42,15 +43,17 @@ class Permissions
         'direction' => [
             'prospects' => ['niveau' => 'ecriture', 'portee' => 'tout'], 'rapports_commerciaux' => ['niveau' => 'lecture', 'portee' => 'tout'],
             'projets' => ['niveau' => 'ecriture', 'portee' => 'tout'], 'finances_projets' => ['niveau' => 'lecture'], 'charge' => ['niveau' => 'lecture'],
+            'calendrier_equipe' => ['niveau' => 'oui'],
             'tresorerie' => ['niveau' => 'lecture'], 'demandes' => ['niveau' => 'oui'], 'valider' => ['niveau' => 'oui'],
-            'stock' => ['niveau' => 'ecriture'], 'couts_stock' => ['niveau' => 'lecture'], 'courrier' => ['niveau' => 'ecriture'],
+            // La direction contrôle le stock, elle ne le manipule pas
+            'stock' => ['niveau' => 'lecture'], 'couts_stock' => ['niveau' => 'lecture'], 'courrier' => ['niveau' => 'ecriture'],
         ],
         'commercial' => [
             // Ses propres clients (et les prospects pas encore attribués), ses propres chiffres
             'prospects' => ['niveau' => 'ecriture', 'portee' => 'miens'], 'rapports_commerciaux' => ['niveau' => 'lecture', 'portee' => 'miens'],
             'projets' => ['niveau' => 'lecture', 'portee' => 'miens'], 'finances_projets' => self::A, 'charge' => self::A,
             'tresorerie' => self::A, 'demandes' => self::A, 'valider' => self::A,
-            'stock' => ['niveau' => 'lecture'], 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
+            'stock' => self::A, 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
         ],
         'financier' => [
             'prospects' => self::A, 'rapports_commerciaux' => self::A,
@@ -63,7 +66,8 @@ class Permissions
             'prospects' => self::A, 'rapports_commerciaux' => self::A,
             'projets' => ['niveau' => 'ecriture', 'portee' => 'miens'], 'finances_projets' => ['niveau' => 'lecture'], 'charge' => ['niveau' => 'lecture'],
             'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
-            'stock' => ['niveau' => 'ecriture'], 'couts_stock' => ['niveau' => 'lecture'], 'courrier' => ['niveau' => 'lecture'],
+            // Sort le matériel pour ses chantiers, sans voir les prix d'achat
+            'stock' => ['niveau' => 'ecriture'], 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
         ],
         'secretariat' => [
             'prospects' => self::A, 'rapports_commerciaux' => self::A, 'projets' => self::A, 'finances_projets' => self::A, 'charge' => self::A,

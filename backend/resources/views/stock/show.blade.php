@@ -22,7 +22,7 @@
       </div>
     </details>
     <button type="button" class="btn clair" data-ouvrir="sortie" @disabled($a->enRupture())><x-icone nom="televerser" taille="17" />Sortie</button>
-    <button type="button" class="btn or" data-ouvrir="entree"><x-icone nom="telecharger" taille="17" trait="2" />Entrée</button>
+    @if ($couts)<button type="button" class="btn or" data-ouvrir="entree"><x-icone nom="telecharger" taille="17" trait="2" />Entrée</button>@endif
   </div>
   @endif
 </section>
@@ -86,7 +86,7 @@
 
 @if ($ecrire)
   @include('stock._article', ['id' => 'modifier-article', 'a' => $a])
-  @include('stock._mouvement', ['id' => 'entree', 'type' => 'entree', 'article' => $a])
+  @if ($couts)@include('stock._mouvement', ['id' => 'entree', 'type' => 'entree', 'article' => $a])@endif
   @include('stock._mouvement', ['id' => 'sortie', 'type' => 'sortie', 'article' => $a])
   @include('stock._mouvement', ['id' => 'retour', 'type' => 'retour', 'article' => $a])
   @include('stock._mouvement', ['id' => 'inventaire', 'type' => 'inventaire', 'article' => $a])

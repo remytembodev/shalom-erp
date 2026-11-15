@@ -15,12 +15,12 @@
         <label>Seuil d'alerte<input name="seuil" value="{{ $val('seuil', $a ? \App\Support\Stock::qte($a->seuil) : null) }}" inputmode="decimal" placeholder="0 = pas d'alerte"></label>
       </div>
       <label>Emplacement<input name="emplacement" value="{{ $val('emplacement', $a?->emplacement) }}" placeholder="Magasin Matadi, étagère B2"></label>
-      @unless ($a)
+      @if (! $a && auth()->user()->peut('couts_stock'))
       <div class="champs">
         <label>Stock initial<input name="quantite_initiale" value="{{ $val('quantite_initiale') }}" inputmode="decimal" placeholder="Facultatif"></label>
         <label>Prix d'achat unitaire (USD)<input name="prix_initial" value="{{ $val('prix_initial') }}" inputmode="decimal" placeholder="0,00"></label>
       </div>
-      @endunless
+      @endif
       <label>Description<textarea name="description" rows="3" placeholder="Marque, modèle, caractéristiques">{{ $val('description', $a?->description) }}</textarea></label>
       @if ($a)<label style="display:flex;align-items:center;font-weight:400"><input type="hidden" name="actif" value="0"><input type="checkbox" name="actif" value="1" @checked($val('actif', $a->actif))>Article actif (décochez pour le retirer des listes sans perdre son historique)</label>@endif
     </div>

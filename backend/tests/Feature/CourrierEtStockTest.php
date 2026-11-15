@@ -103,7 +103,7 @@ class CourrierEtStockTest extends TestCase
     public function test_stock_cout_moyen_sorties_retours_et_inventaire(): void
     {
         $chef = $this->user('chef_projet');
-        $this->actingAs($chef);
+        $this->actingAs($this->user('financier'));
         $client = Tiers::create(['type' => 'client', 'nom' => 'Hôtel']);
         $projet = Projet::create(['nom' => 'Wifi hôtel', 'tiers_id' => $client->id, 'chef_id' => $chef->id, 'statut' => 'En cours', 'devise' => 'USD', 'montant' => 5000, 'debut' => today(), 'fin' => today()->addMonth()]);
 
@@ -145,14 +145,21 @@ class CourrierEtStockTest extends TestCase
         $this->get("/stock/{$a->id}")->assertOk()->assertSee('Wifi hôtel');
         $this->get('/stock/mouvements?format=csv')->assertOk();
         $this->get("/projets/{$projet->id}")->assertOk()->assertSee('Matériel prélevé sur le stock')->assertSee('924,00');
+
+        // Le chef de projet voit les quantités prélevées, pas leur valeur, et ne saisit pas d'achat
+        $this->actingAs($chef)->get("/projets/{$projet->id}")->assertOk()->assertSee('Borne wifi')->assertDontSee('924,00');
+        $this->get("/stock/{$a->id}")->assertOk()->assertDontSee('84,00')->assertDontSee('Entrée</button>', false);
+        $this->post("/stock/{$a->id}/mouvements", ['type' => 'entree', 'quantite' => '1', 'prix_unitaire' => '1', 'date' => today()->toDateString()])->assertForbidden();
+        $this->post('/stock', ['nom' => 'Switch', 'categorie' => 'Réseau et wifi', 'unite' => 'pièce', 'quantite_initiale' => '2', 'prix_initial' => '50'])->assertForbidden();
     }
 
     public function test_droits_du_stock(): void
     {
         $a = Article::create(['reference' => 'ART-0001', 'nom' => 'Câble', 'categorie' => 'Câblage', 'unite' => 'mètre']);
-        $commercial = $this->user('commercial');
-        $this->actingAs($commercial)->get('/stock')->assertOk();
-        $this->post("/stock/{$a->id}/mouvements", ['type' => 'entree', 'quantite' => '10', 'prix_unitaire' => '1', 'date' => today()->toDateString()])->assertForbidden();
+        // Moindre privilège : le commercial n'a pas accès au stock, la direction le consulte sans le modifier
+        $this->actingAs($this->user('commercial'))->get('/stock')->assertForbidden();
+        $this->actingAs($this->user('direction'))->get('/stock')->assertOk();
+        $this->post("/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => '1', 'date' => today()->toDateString()])->assertForbidden();
         $this->actingAs($this->user('secretariat'))->get('/stock')->assertForbidden();
 
         $this->expectException(ValidationException::class);

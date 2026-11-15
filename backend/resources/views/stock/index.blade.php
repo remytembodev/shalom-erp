@@ -11,12 +11,12 @@
   $sans = fn ($cle) => '/stock?'.http_build_query(request()->except(['page', $cle]));
 @endphp
 <div class="entete">
-  <div><h1>Stock</h1><p>{{ $couts ? 'Valorisation au coût moyen pondéré, en USD.' : 'Quantités disponibles par article.' }}</p></div>
+  <div><h1>Stock</h1><p>Quantités disponibles par article.</p></div>
   @if ($ecrire)
   <div class="actions">
     <button type="button" class="btn clair" data-ouvrir="nouvel-article"><x-icone nom="plus" taille="17" />Nouvel article</button>
     <button type="button" class="btn clair" data-ouvrir="sortie-globale"><x-icone nom="televerser" taille="17" />Sortie</button>
-    <button type="button" class="btn or" data-ouvrir="entree-globale"><x-icone nom="telecharger" taille="17" trait="2" />Entrée en stock</button>
+    @if ($couts)<button type="button" class="btn or" data-ouvrir="entree-globale"><x-icone nom="telecharger" taille="17" trait="2" />Entrée en stock</button>@endif
   </div>
   @endif
 </div>
@@ -80,7 +80,7 @@
 
 @if ($ecrire)
   @include('stock._article', ['id' => 'nouvel-article'])
-  @include('stock._mouvement', ['id' => 'entree-globale', 'type' => 'entree'])
+  @if ($couts)@include('stock._mouvement', ['id' => 'entree-globale', 'type' => 'entree'])@endif
   @include('stock._mouvement', ['id' => 'sortie-globale', 'type' => 'sortie'])
 @endif
 @endsection

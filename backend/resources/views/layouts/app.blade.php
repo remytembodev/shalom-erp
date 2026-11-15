@@ -86,7 +86,8 @@
     ->merge($u->peut('prospects', 'w') ? [['url' => '/prospects/nouveau', 'libelle' => 'Créer un prospect', 'groupe' => 'Actions']] : [])
     ->merge($u->peut('demandes') ? [['url' => '/demandes#nouvelle-demande', 'libelle' => 'Faire une demande de dépense', 'groupe' => 'Actions']] : [])
     ->merge($u->peut('courrier', 'w') ? [['url' => '/courriers#courrier-entrant', 'libelle' => 'Enregistrer un courrier reçu', 'groupe' => 'Actions'], ['url' => '/courriers#courrier-sortant', 'libelle' => 'Enregistrer un courrier envoyé', 'groupe' => 'Actions']] : [])
-    ->merge($u->peut('stock', 'w') ? [['url' => '/stock#entree-globale', 'libelle' => 'Entrée en stock', 'groupe' => 'Actions'], ['url' => '/stock#sortie-globale', 'libelle' => 'Sortie de stock', 'groupe' => 'Actions'], ['url' => '/stock/mouvements', 'libelle' => 'Mouvements de stock', 'groupe' => 'Opérations']] : [])
+    ->merge($u->peut('stock', 'w') && $u->peut('couts_stock') ? [['url' => '/stock#entree-globale', 'libelle' => 'Entrée en stock', 'groupe' => 'Actions']] : [])
+    ->merge($u->peut('stock', 'w') ? [['url' => '/stock#sortie-globale', 'libelle' => 'Sortie de stock', 'groupe' => 'Actions'], ['url' => '/stock/mouvements', 'libelle' => 'Mouvements de stock', 'groupe' => 'Opérations']] : [])
     ->push(['url' => '/securite', 'libelle' => 'Ma sécurité (double authentification)', 'groupe' => 'Compte'])
     ->values();
 @endphp

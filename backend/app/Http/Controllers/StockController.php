@@ -84,6 +84,7 @@ class StockController extends Controller
         $d = $r->validate($this->reglesArticle() + [
             'quantite_initiale' => 'nullable|numeric|min:0', 'prix_initial' => 'nullable|required_with:quantite_initiale|numeric|min:0',
         ], ['prix_initial.required_with' => "Indiquez le prix d'achat unitaire du stock initial."]);
+        abort_if(! empty($d['quantite_initiale']) && ! $r->user()->peut('couts_stock'), 403);
         $article = DB::transaction(function () use ($d) {
             $a = Article::create([
                 'reference' => ($d['reference'] ?? null) ?: Article::prochaineReference(), 'nom' => $d['nom'], 'categorie' => $d['categorie'], 'unite' => $d['unite'],
@@ -142,6 +143,7 @@ class StockController extends Controller
             'projet_id.required_if' => 'Indiquez le projet dont revient le matériel.',
             'motif.required_if' => "Indiquez la raison de l'écart d'inventaire.",
         ]);
+        abort_if($d['type'] === 'entree' && ! $r->user()->peut('couts_stock'), 403);
         $article ??= Article::findOrFail($d['article_id']);
         $m = Stock::mouvement($article, $d['type'], $d);
         $texte = ['entree' => 'Entrée enregistrée', 'sortie' => 'Sortie enregistrée', 'retour' => 'Retour enregistré', 'inventaire' => 'Inventaire enregistré'][$d['type']];

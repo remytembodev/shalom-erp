@@ -121,13 +121,13 @@
       <p class="note" style="margin:0">Aucune sortie de stock pour ce projet. @if ($u->peut('stock', 'w'))<a href="/stock#sortie-globale">Enregistrer une sortie</a>@endif</p>
     @else
       <table>
-        <tr><th>Article</th><th class="n">Quantité</th><th class="n">Valeur (USD)</th></tr>
+        @php $couts = $u->peut('couts_stock'); @endphp
+        <tr><th>Article</th><th class="n">Quantité</th>@if ($couts)<th class="n">Valeur (USD)</th>@endif</tr>
         @foreach ($materiel as $x)
-          <tr><td><a href="/stock/{{ $x['article']->id }}">{{ $x['article']->nom }}</a></td><td class="n">{{ \App\Support\Stock::qte($x['quantite']) }} {{ $x['article']->unite }}</td><td class="n">{{ fmt($x['valeur']) }}</td></tr>
+          <tr><td><a href="/stock/{{ $x['article']->id }}">{{ $x['article']->nom }}</a></td><td class="n">{{ \App\Support\Stock::qte($x['quantite']) }} {{ $x['article']->unite }}</td>@if ($couts)<td class="n">{{ fmt($x['valeur']) }}</td>@endif</tr>
         @endforeach
-        <tfoot><tr><td>Total</td><td></td><td class="n">{{ fmt($materiel->sum('valeur')) }}</td></tr></tfoot>
+        @if ($couts)<tfoot><tr><td>Total</td><td></td><td class="n">{{ fmt($materiel->sum('valeur')) }}</td></tr></tfoot>@endif
       </table>
-      <p class="note">Valeur au coût moyen, retours déduits.</p>
     @endif
   </div>
   @endif

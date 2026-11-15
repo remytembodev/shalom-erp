@@ -1,7 +1,7 @@
 // Calendrier, recherche globale, Gantt et charge par personne
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { api, aujourdhui, jour } from '../api';
+import { api, aujourdhui, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Cible } from '../nav';
 import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
@@ -16,6 +16,7 @@ const decalerMois = (mois: string, n: number) => {
 
 export function Calendrier({ aller }: { aller: Aller }) {
   const [mois, setMois] = useState(aujourdhui().slice(0, 7));
+  const equipe = peut('calendrier_equipe');
   const [miennes, setMiennes] = useState(false);
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/calendrier?mois=${mois}${miennes ? '&miennes=1' : ''}`), [mois, miennes]);
   const jours: [string, any[]][] = [];
@@ -32,7 +33,7 @@ export function Calendrier({ aller }: { aller: Aller }) {
         </Pressable>
         <BoutonIcone icone="chevron-right" libelle="Mois suivant" onPress={() => setMois(decalerMois(mois, 1))} />
       </View>
-      <Segment valeur={miennes ? 'miennes' : 'tout'} onChange={(v) => setMiennes(v === 'miennes')} options={[{ valeur: 'tout', texte: 'Toutes' }, { valeur: 'miennes', texte: 'Les miennes' }]} />
+      {equipe && <Segment valeur={miennes ? 'miennes' : 'tout'} onChange={(v) => setMiennes(v === 'miennes')} options={[{ valeur: 'tout', texte: 'Toutes' }, { valeur: 'miennes', texte: 'Les miennes' }]} />}
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees && jours.length === 0 && <Vide icone="calendar" texte="Aucune échéance ce mois-ci." />}

@@ -123,19 +123,21 @@ class ApiCourrierStockTest extends TestCase
         \App\Support\Stock::mouvement($a, 'entree', ['quantite' => 5, 'prix_unitaire' => 80]);
 
         Sanctum::actingAs($chef);
-        $this->getJson('/api/stock')->assertOk()->assertJsonPath('articles.0.quantite', 5)->assertJsonPath('articles.0.cmp', 80);
+        // Le chef de projet sort le matériel, sans voir les prix ni saisir d'achat
+        $this->assertArrayNotHasKey('cmp', $this->getJson('/api/stock')->assertOk()->assertJsonPath('articles.0.quantite', 5)->json('articles.0'));
+        $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'entree', 'quantite' => 1, 'prix_unitaire' => 80])->assertForbidden();
         $this->getJson("/api/stock/{$a->id}")->assertOk()->assertJsonPath('modifiable', true)->assertJsonPath('projets.0.nom', 'Wifi hôtel');
         $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => '3,5', 'projet_id' => $projet->id])
             ->assertCreated()->assertJsonPath('quantite', 1.5)->assertJsonPath('alerte', true);
         $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => 9])->assertStatus(422)->assertJsonValidationErrors('quantite');
         $this->getJson('/api/stock?vue=alerte')->assertJsonCount(1, 'articles');
 
-        // Le commercial consulte les quantités, sans prix ni mouvement
-        Sanctum::actingAs($commercial);
-        $liste = $this->getJson('/api/stock')->assertOk()->json('articles.0');
-        $this->assertArrayNotHasKey('cmp', $liste);
-        $this->assertArrayNotHasKey('valeur', $this->getJson("/api/stock/{$a->id}")->json('mouvements.0'));
+        // La direction consulte, prix compris, sans faire de mouvement ; le commercial n'a pas accès au stock
+        Sanctum::actingAs($this->user('direction'));
+        $this->getJson('/api/stock')->assertOk()->assertJsonPath('articles.0.cmp', 80);
         $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => 1])->assertForbidden();
+        Sanctum::actingAs($commercial);
+        $this->getJson('/api/stock')->assertForbidden();
         Sanctum::actingAs($this->user('secretariat'));
         $this->getJson('/api/stock')->assertForbidden();
     }
