@@ -30,6 +30,11 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         setErreur(codeRequis ? e.message : null);
         setCodeRequis(true);
         setCode('');
+      } else if (e instanceof ErreurApi && (e.statut === 404 || e.statut === 405)) {
+        // Le serveur répond, mais ce n'est pas l'ERP (site web, ancien CRM, adresse incomplète)
+        setErreur(`Aucun ERP Shalom ne répond à l'adresse « ${serveur.trim()} ». Vérifiez l'adresse du serveur : en essai sur un ordinateur, c'est par exemple http://192.168.1.20:8000.`);
+        setModifierServeur(true);
+        setCodeRequis(false);
       } else {
         setErreur(e instanceof Error ? e.message : 'Connexion impossible.');
         if (!(e instanceof ErreurApi && e.donnees?.code_requis === false)) setCodeRequis(false);
