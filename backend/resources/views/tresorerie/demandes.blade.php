@@ -3,7 +3,7 @@
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Dépenses</span>@endsection
 @section('contenu')
 @php $u = auth()->user(); @endphp
-<div class="entete"><div><h1>Demandes de dépense</h1><p>Jusqu'à {{ fmt(\App\Support\Erp::param('seuil_validation_usd'), 'USD') }}, la demande est approuvée d'office. Au-delà, la direction doit l'approuver avant le décaissement.</p></div>
+<div class="entete"><div><h1>Demandes de dépense</h1><p>Jusqu'à {{ fmt(\App\Support\Erp::param('seuil_validation_usd'), 'USD') }}, la demande est approuvée d'office ; au-delà, un valideur doit l'approuver. Personne ne valide ni ne décaisse sa propre demande, et toute demande d'une personne qui tient la caisse doit être validée.</p></div>
   <div class="actions"><button type="button" class="btn or" data-ouvrir="nouvelle-demande"><x-icone nom="plus" taille="17" trait="2.25" />Nouvelle demande</button></div></div>
 <x-panneau id="nouvelle-demande" titre="Nouvelle demande de dépense">
   <form method="post" action="/demandes" enctype="multipart/form-data">@csrf<input type="hidden" name="_panneau" value="nouvelle-demande">
@@ -30,14 +30,21 @@
     <td class="n">{{ fmt($d->montant, $d->devise) }}</td>
     <td><span class="badge {{ ['En attente' => 'alerte', 'Approuvée' => 'marque', 'Rejetée' => 'danger', 'Payée' => 'ok'][$d->statut] ?? '' }}">{{ $d->statut }}</span>@if ($d->valideur)<div class="note">par {{ $d->valideur->name }}</div>@endif</td>
     <td>
-      @if ($d->statut === 'En attente' && $u->peut('valider'))
+      @php $refusV = $d->refusValidation($u); $refusD = $d->refusDecaissement($u); @endphp
+      @if ($d->statut === 'En attente' && ! $refusV)
       <form class="ligne" method="post" action="/demandes/{{ $d->id }}/decision" style="min-width:220px">@csrf
         <label class="visuellement-cache" for="rejet-{{ $d->id }}">Motif en cas de rejet</label>
         <input id="rejet-{{ $d->id }}" name="motif_rejet" placeholder="Motif si vous rejetez" style="margin:0;min-height:36px;flex:1 1 140px">
         <button class="btn petit" name="decision" value="Approuvée">Approuver</button><button class="btn danger petit" name="decision" value="Rejetée">Rejeter</button></form>
-      @elseif ($d->statut === 'Approuvée' && $u->peut('tresorerie', 'w'))
-      <form class="ligne" method="post" action="/demandes/{{ $d->id }}/payer" data-confirmer="Décaisser cette dépense ?">@csrf
+      @elseif ($d->statut === 'En attente' && $u->peut('valider'))
+        <span class="note"><x-icone nom="cadenas" taille="13" /> Votre demande : un autre valideur doit l'approuver.</span>
+      @elseif ($d->statut === 'Approuvée' && ! $refusD)
+      <form class="ligne" method="post" action="/demandes/{{ $d->id }}/payer" data-confirmer="Le montant sortira du compte choisi et la demande passera en « Payée »." data-confirmer-titre="Décaisser {{ fmt($d->montant, $d->devise) }} ?" data-confirmer-bouton="Décaisser">@csrf
         <select name="compte_id" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }}</option>@endforeach</select><button class="btn clair petit">Décaisser</button></form>
+      @elseif ($d->statut === 'Approuvée' && $u->peut('tresorerie', 'w'))
+        <span class="note"><x-icone nom="cadenas" taille="13" /> {{ $d->demandeur_id === $u->id ? 'Votre demande : une autre personne habilitée doit la décaisser.' : "Vous l'avez approuvée : une autre personne doit la décaisser." }}</span>
+      @elseif ($d->statut === 'Payée' && $d->operation?->user)
+        <span class="note">Décaissée par {{ $d->operation->user->name }}</span>
       @endif
     </td></tr>
   @empty <tr data-fixe><td colspan="8"><x-vide icone="billet" titre="Aucune demande de dépense" texte="Les demandes envoyées depuis le web ou le téléphone apparaîtront ici."><button type="button" class="btn or petit" data-ouvrir="nouvelle-demande">Nouvelle demande</button></x-vide></td></tr>

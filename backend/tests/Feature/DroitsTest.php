@@ -113,4 +113,58 @@ class DroitsTest extends TestCase
         $this->actingAs($commercial)->get("/projets/{$projet->id}")->assertOk()->assertDontSee('Budget et dépenses réelles');
         $this->assertNull($this->actingAs($commercial)->getJson("/api/projets/{$projet->id}", ['Authorization' => 'Bearer x'])->json('finances'));
     }
+
+    public function test_separation_des_taches_sur_les_depenses(): void
+    {
+        $financier = $this->user('financier');
+        $financier2 = $this->user('financier', '2');
+        $direction = $this->user('direction');
+        $admin = $this->user('admin');
+        $chef = $this->user('chef_projet');
+        $caisse = \App\Models\Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 5000]);
+
+        // 1. Le caissier demande une petite somme : plus d'approbation d'office, et il ne peut pas la décaisser
+        $this->actingAs($financier)->post('/demandes', ['montant' => 50, 'devise' => 'USD', 'motif' => 'Fournitures'])->assertRedirect();
+        $d = \App\Models\Demande::firstOrFail();
+        $this->assertSame('En attente', $d->statut);
+        $this->post("/demandes/{$d->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasErrors('compte_id');
+
+        // 2. Approuvée par la direction : le demandeur ne peut toujours pas se payer, un autre caissier oui
+        $this->actingAs($direction)->withSession(['deux_facteurs_ok' => true])->post("/demandes/{$d->id}/decision", ['decision' => 'Approuvée'])->assertSessionHasNoErrors();
+        $this->actingAs($financier)->get('/demandes')->assertOk()->assertSee('une autre personne habilitée doit la décaisser');
+        $this->post("/demandes/{$d->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasErrors('compte_id');
+        $this->assertSame('Approuvée', $d->fresh()->statut);
+        $this->assertEquals(5000, $caisse->fresh()->solde());
+        $this->actingAs($financier2)->post("/demandes/{$d->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
+        $this->assertSame('Payée', $d->fresh()->statut);
+        $this->assertEquals(4950, $caisse->fresh()->solde());
+        $this->get('/demandes')->assertSee('Décaissée par '.$financier2->name);
+
+        // 3. Personne ne valide sa propre demande ; celui qui approuve ne décaisse pas
+        $this->actingAs($direction)->post('/demandes', ['montant' => 900, 'devise' => 'USD', 'motif' => 'Mission']);
+        $d2 = \App\Models\Demande::orderByDesc('id')->first();
+        $this->post("/demandes/{$d2->id}/decision", ['decision' => 'Approuvée'])->assertSessionHasErrors('decision');
+        $this->assertSame('En attente', $d2->fresh()->statut);
+        $this->actingAs($admin)->post("/demandes/{$d2->id}/decision", ['decision' => 'Approuvée'])->assertSessionHasNoErrors();
+        $this->post("/demandes/{$d2->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasErrors('compte_id'); // il l'a approuvée
+        $this->actingAs($financier)->post("/demandes/{$d2->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
+
+        // 4. Un autre profil sous le seuil : toujours approuvé d'office (il ne tient pas la caisse)
+        $this->actingAs($chef)->post('/demandes', ['montant' => 50, 'devise' => 'USD', 'motif' => 'Vis']);
+        $this->assertSame('Approuvée', \App\Models\Demande::orderByDesc('id')->first()->statut);
+
+        // 5. Assouplissement pour une entreprise à un seul caissier : sa demande approuvée par un autre, il peut la décaisser
+        $this->actingAs($financier)->post('/demandes', ['montant' => 30, 'devise' => 'USD', 'motif' => 'Carburant']);
+        $d3 = \App\Models\Demande::orderByDesc('id')->first();
+        $this->actingAs($direction)->post("/demandes/{$d3->id}/decision", ['decision' => 'Approuvée']);
+        \App\Support\Erp::definir('caissier_decaisse_sa_demande', '1');
+        $this->actingAs($financier)->post("/demandes/{$d3->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
+        $this->assertSame('Payée', $d3->fresh()->statut);
+
+        // L'API mobile applique la même règle
+        $this->actingAs($direction)->post('/demandes', ['montant' => 800, 'devise' => 'USD', 'motif' => 'Autre mission']);
+        $d4 = \App\Models\Demande::orderByDesc('id')->first();
+        $this->postJson("/api/demandes/{$d4->id}/decision", ['decision' => 'Approuvée'])->assertStatus(422);
+        $this->assertFalse(collect($this->getJson('/api/demandes')->json())->firstWhere('id', $d4->id)['validable']);
+    }
 }

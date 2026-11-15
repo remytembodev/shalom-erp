@@ -39,7 +39,8 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
           {d.justificatif && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}><Icone nom="paperclip" taille={14} couleur={C.texte2} /><Note>Justificatif joint</Note></View>}
           {!!d.motif_rejet && <T style={{ fontSize: 13, color: C.danger, marginTop: 4 }}>Rejet : {d.motif_rejet}</T>}
           <Note>{[jour(d.date), d.demandeur, d.projet].filter(Boolean).join(' · ')}</Note>
-          {d.statut === 'En attente' && peut('valider') && (rejet === d.id ? (
+          {d.statut === 'En attente' && peut('valider') && d.validable === false && <Note>Votre demande : un autre valideur doit l'approuver.</Note>}
+          {d.statut === 'En attente' && peut('valider') && d.validable !== false && (rejet === d.id ? (
             <View style={{ marginTop: 10 }}>
               <Champ libelle="Motif du rejet (transmis au demandeur)" value={motifRejet} onChangeText={setMotifRejet} autoFocus />
               <View style={{ flexDirection: 'row', gap: 8 }}>

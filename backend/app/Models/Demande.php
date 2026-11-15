@@ -31,4 +31,58 @@ class Demande extends Model
     {
         return $this->belongsTo(Categorie::class);
     }
+
+    public function operation()
+    {
+        return $this->belongsTo(Operation::class);
+    }
+
+    /*
+     | Séparation des tâches : celui qui demande une dépense ne la valide pas et ne la décaisse pas.
+     */
+
+    /** Sous le seuil, la demande est approuvée d'office — sauf pour une personne qui tient la caisse, dont toute demande doit être validée. */
+    public static function approuveeDoffice(User $demandeur, float $montant, string $devise): bool
+    {
+        return ! \App\Support\Caisse::depasseSeuil($montant, $devise) && ! $demandeur->peut('tresorerie', 'w');
+    }
+
+    /** Raison pour laquelle l'utilisateur ne peut pas valider cette demande, ou null s'il le peut. */
+    public function refusValidation(User $u): ?string
+    {
+        if ($this->statut !== 'En attente') {
+            return 'Cette demande a déjà été traitée.';
+        }
+        if (! $u->peut('valider')) {
+            return "Vous n'avez pas le droit de valider les dépenses.";
+        }
+        if ($this->demandeur_id === $u->id) {
+            return 'Vous ne pouvez pas valider votre propre demande : un autre valideur doit le faire.';
+        }
+
+        return null;
+    }
+
+    /** Raison pour laquelle l'utilisateur ne peut pas décaisser cette demande, ou null s'il le peut. */
+    public function refusDecaissement(User $u): ?string
+    {
+        if ($this->statut !== 'Approuvée') {
+            return 'Seule une demande approuvée peut être décaissée.';
+        }
+        if (! $u->peut('tresorerie', 'w')) {
+            return "Vous n'avez pas le droit de décaisser.";
+        }
+        if ($this->demandeur_id === $u->id) {
+            // Exception réglable (entreprise à un seul caissier) : sa demande doit alors avoir été approuvée par quelqu'un d'autre
+            $tolere = \App\Support\Erp::param('caissier_decaisse_sa_demande') === '1' && $this->valideur_id && $this->valideur_id !== $u->id;
+            if (! $tolere) {
+                return 'Vous ne pouvez pas décaisser votre propre demande : une autre personne habilitée doit le faire.';
+            }
+        }
+        if ($this->valideur_id === $u->id && $this->demandeur_id !== $u->id && \App\Support\Erp::param('valideur_peut_decaisser') !== '1') {
+            return "Vous avez approuvé cette demande : le décaissement doit être fait par une autre personne.";
+        }
+
+        return null;
+    }
 }

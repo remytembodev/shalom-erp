@@ -167,7 +167,8 @@ class MobileController extends Controller
     private static function demande(Demande $d): array
     {
         return ['id' => $d->id, 'date' => $d->date->toDateString(), 'montant' => $d->montant, 'devise' => $d->devise, 'motif' => $d->motif,
-            'statut' => $d->statut, 'projet' => $d->projet?->nom, 'demandeur' => $d->demandeur?->name, 'justificatif' => (bool) $d->justificatif, 'motif_rejet' => $d->motif_rejet];
+            'statut' => $d->statut, 'projet' => $d->projet?->nom, 'demandeur' => $d->demandeur?->name, 'justificatif' => (bool) $d->justificatif, 'motif_rejet' => $d->motif_rejet,
+            'validable' => auth()->user() ? $d->refusValidation(auth()->user()) === null : false];
     }
 
     public function demandes(Request $r)
@@ -185,7 +186,7 @@ class MobileController extends Controller
 
     public function deciderDemande(Request $r, Demande $demande)
     {
-        abort_unless($demande->statut === 'En attente', 422, 'Cette demande a déjà été traitée.');
+        abort_if($refus = $demande->refusValidation($r->user()), 422, $refus ?? '');
         $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
         $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense (mobile)', 'demande', $demande->id, $d['decision']);

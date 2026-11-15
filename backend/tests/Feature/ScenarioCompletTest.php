@@ -141,7 +141,7 @@ class ScenarioCompletTest extends TestCase
 
         // 6. Le financier facture le jalon, encaisse en deux fois, dont une fois en CDF
         $this->actingAs($financier);
-        $this->post("/demandes/{$grosse->id}/payer", ['compte_id' => $caisse->id])->assertStatus(422);
+        $this->post("/demandes/{$grosse->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasErrors('compte_id'); // pas encore approuvée
         $this->post('/tresorerie/taux', ['date' => today()->toDateString(), 'usd_cdf' => 2500])->assertRedirect();
         $this->get('/factures/nouvelle?jalon='.$jalon->id)->assertOk()->assertSee('Acompte');
         $this->post('/factures', ['tiers_id' => $tiers->id, 'devise' => 'USD', 'date' => today()->toDateString(), 'echeance' => today()->addDays(30)->toDateString(),

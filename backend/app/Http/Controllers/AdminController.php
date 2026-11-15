@@ -85,6 +85,9 @@ class AdminController extends Controller
         $d = $r->validate(['entreprise' => 'required|string|max:190', 'adresse' => 'nullable|string|max:250', 'telephone' => 'nullable|string|max:60',
             'email' => 'nullable|email|max:190', 'mentions' => 'nullable|string|max:1000', 'seuil_validation_usd' => 'required|numeric|min:0',
             'taux_defaut' => 'required|numeric|min:1', 'delai_paiement_jours' => 'required|integer|min:0|max:365']);
+        // Assouplissements de la séparation des tâches : cases à cocher (absentes = règle stricte)
+        $d['caissier_decaisse_sa_demande'] = $r->boolean('caissier_decaisse_sa_demande') ? '1' : '0';
+        $d['valideur_peut_decaisser'] = $r->boolean('valideur_peut_decaisser') ? '1' : '0';
         foreach ($d as $cle => $valeur) {
             Erp::definir($cle, (string) $valeur);
         }

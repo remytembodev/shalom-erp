@@ -27,8 +27,8 @@ class DemandeController extends Controller
         if (! empty($d['projet_id'])) {
             abort_unless(Projet::find($d['projet_id'])->modifiablePar($user) || $user->peut('tresorerie', 'w'), 403);
         }
-        // Sous le seuil, la demande est approuvée d'office ; au-delà, la direction doit valider
-        $auto = ! Caisse::depasseSeuil($d['montant'], $d['devise']);
+        // Sous le seuil, la demande est approuvée d'office ; au-delà, ou si le demandeur tient la caisse, un valideur doit l'approuver
+        $auto = Demande::approuveeDoffice($user, $d['montant'], $d['devise']);
         $dem = Demande::create($d + ['date' => today(), 'demandeur_id' => $user->id, 'statut' => $auto ? 'Approuvée' : 'En attente']);
         Erp::journal('Demande de dépense', 'demande', $dem->id, Erp::fmt($dem->montant, $dem->devise).' — '.$dem->motif);
         \App\Support\Notifier::demandeCreee($dem);
@@ -47,7 +47,7 @@ class DemandeController extends Controller
         $tout = $u->peut('valider') || $u->peut('tresorerie');
 
         return view('tresorerie.demandes', [
-            'demandes' => Demande::with(['demandeur', 'valideur', 'projet', 'categorie'])->when(! $tout, fn ($q) => $q->where('demandeur_id', $u->id))->orderByDesc('id')->limit(200)->get(),
+            'demandes' => Demande::with(['demandeur', 'valideur', 'projet', 'categorie', 'operation.user'])->when(! $tout, fn ($q) => $q->where('demandeur_id', $u->id))->orderByDesc('id')->limit(200)->get(),
             'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get()->filter(fn ($p) => $p->modifiablePar($u) || $u->peut('tresorerie', 'w')),
             'categories' => Categorie::where('sens', 'depense')->orderBy('nom')->get(), 'comptes' => Compte::orderBy('nom')->get(),
         ]);
@@ -62,7 +62,9 @@ class DemandeController extends Controller
 
     public function decision(Request $r, Demande $demande)
     {
-        abort_unless($demande->statut === 'En attente', 422, 'Cette demande a déjà été traitée.');
+        if ($refus = $demande->refusValidation($r->user())) {
+            return back()->withErrors(['decision' => $refus]);
+        }
         $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
         $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense', 'demande', $demande->id, $d['decision']);
@@ -73,7 +75,11 @@ class DemandeController extends Controller
 
     public function payer(Request $r, Demande $demande)
     {
-        abort_unless($demande->statut === 'Approuvée', 422, 'Seule une demande approuvée peut être décaissée.');
+        if ($refus = $demande->refusDecaissement($r->user())) {
+            Erp::journal('Décaissement refusé', 'demande', $demande->id, $refus);
+
+            return back()->withErrors(['compte_id' => $refus]);
+        }
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);
         $compte = Compte::find($d['compte_id']);
         DB::transaction(function () use ($demande, $compte) {
@@ -82,6 +88,7 @@ class DemandeController extends Controller
                 'libelle' => "Demande n° {$demande->id} : {$demande->motif}", 'justificatif' => $demande->justificatif]);
             $demande->update(['statut' => 'Payée', 'operation_id' => $op->id]);
         });
+        Erp::journal('Décaissement de demande', 'demande', $demande->id, Erp::fmt($demande->montant, $demande->devise).' — demandé par '.($demande->demandeur?->name ?? '?'));
 
         return back()->with('ok', 'Dépense décaissée.');
     }
