@@ -70,7 +70,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         </Carte>
       )}
 
-      <Carte>
+      {(peut('prospects') || d.relances.length > 0) && <Carte>
         <Titre>Relances à faire</Titre>
         {d.relances.length === 0 && <Note>Aucune relance en attente.</Note>}
         {d.relances.length > 0 && peut('prospects', 'w') && <Note>Balayez une relance vers la gauche pour la marquer comme faite.</Note>}
@@ -90,7 +90,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
             : <Pressable key={r.id} onPress={ouvrir} accessibilityRole="button" accessibilityLabel={libelle} style={{ marginBottom: 8 }}>{carte}</Pressable>;
         })}
         </View>
-      </Carte>
+      </Carte>}
 
       {d.mes_taches.length > 0 && (
         <Carte>

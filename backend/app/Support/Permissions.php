@@ -20,7 +20,7 @@ class Permissions
     public const MODULES = [
         'prospects' => ['Prospects, clients et pipeline', 'Fiches clients, échanges, relances, opportunités et devis.', 'niveaux', true],
         'rapports_commerciaux' => ['Rapports commerciaux', 'Taux de conversion, chiffre gagné et statistiques par commercial.', 'lecture', true],
-        'projets' => ['Projets et tâches', 'Planning, tâches, Gantt, documents et jalons des projets.', 'niveaux', true],
+        'projets' => ['Projets et tâches', 'Planning, tâches, Gantt, documents et jalons des projets. Une tâche reste toujours accessible à la personne à qui elle est confiée.', 'niveaux', true],
         'finances_projets' => ['Budget et marge des projets', 'Coûts internes, budget, dépenses réelles et marge de chaque projet visible.', 'lecture', false],
         'charge' => ['Charge par personne', "Heures et tâches de chaque membre de l'équipe.", 'lecture', false],
         'calendrier_equipe' => ["Calendrier de toute l'équipe", "Sans ce droit, le calendrier ne montre que ses propres échéances.", 'oui', false],
@@ -68,6 +68,12 @@ class Permissions
             'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
             // Sort le matériel pour ses chantiers, sans voir les prix d'achat
             'stock' => ['niveau' => 'ecriture'], 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
+        ],
+        'technicien' => [
+            // Uniquement les tâches qui lui sont confiées (accès accordé tâche par tâche, sans le module Projets)
+            'prospects' => self::A, 'rapports_commerciaux' => self::A, 'projets' => self::A, 'finances_projets' => self::A, 'charge' => self::A,
+            'calendrier_equipe' => self::A, 'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
+            'stock' => self::A, 'couts_stock' => self::A, 'courrier' => self::A,
         ],
         'secretariat' => [
             'prospects' => self::A, 'rapports_commerciaux' => self::A, 'projets' => self::A, 'finances_projets' => self::A, 'charge' => self::A,

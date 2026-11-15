@@ -28,6 +28,11 @@
     ['/', 'tableau', 'Tableau de bord', request()->is('/')],
     ['/calendrier', 'calendrier', 'Calendrier', request()->is('calendrier')],
   ]];
+  // Mes tâches : pour qui reçoit des tâches (le technicien n'a accès qu'à celles-là)
+  $mesTachesOuvertes = \App\Models\Tache::where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->count();
+  if ($u->role === 'technicien' || $mesTachesOuvertes || ! $u->peut('projets') && \App\Models\Tache::where('responsable_id', $u->id)->exists()) {
+    $sections[0]['liens'][] = ['/mes-taches', 'liste', 'Mes tâches', request()->is('mes-taches') || (! $u->peut('projets') && request()->is('taches/*')), $mesTachesOuvertes, 'ouvertes'];
+  }
   if ($u->peut('prospects')) {
     $sections[] = ['cle' => 'commercial', 'titre' => 'Commercial', 'liens' => [
       ['/prospects', 'personnes', 'Prospects et clients', request()->is('prospects', 'prospects/*') && ! request()->is('prospects/rapports')],

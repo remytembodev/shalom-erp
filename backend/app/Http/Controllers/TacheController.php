@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\MessageErp;
+use App\Models\Document;
 use App\Models\Tache;
 use App\Models\User;
 use App\Support\Erp;
@@ -14,8 +15,8 @@ class TacheController extends Controller
 {
     private function charger(Request $r, Tache $tache): Tache
     {
-        $tache->load(['projet.tiers', 'projet.phases', 'projet.taches', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'phase']);
-        abort_unless($tache->projet->visiblePar($r->user()), 403);
+        $tache->load(['projet.tiers', 'projet.phases', 'projet.taches', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'phase', 'photos.user']);
+        abort_unless($tache->visiblePar($r->user()), 403);
 
         return $tache;
     }
@@ -25,8 +26,8 @@ class TacheController extends Controller
         $t = $this->charger($r, $tache);
         $u = $r->user();
 
-        return view('projets.tache', ['t' => $t, 'modifiable' => $t->projet->modifiablePar($u),
-            'peutSaisir' => $t->projet->modifiablePar($u) || $t->responsable_id === $u->id,
+        return view('projets.tache', ['t' => $t, 'modifiable' => $t->projet->modifiablePar($u), 'peutSaisir' => $t->saisissablePar($u),
+            'voitProjet' => $t->projet->visiblePar($u), 'voitPrecedente' => $t->precedente && $t->precedente->visiblePar($u),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get()]);
     }
 
@@ -71,6 +72,51 @@ class TacheController extends Controller
             [], Notifier::url("/taches/{$t->id}"), 'Voir la tâche'));
     }
 
+    /** Les tâches confiées à l'utilisateur, par urgence. */
+    public function mesTaches(Request $r)
+    {
+        return view('projets.mes-taches', self::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes')));
+    }
+
+    public static function mesTachesDonnees(User $u, string $vue): array
+    {
+        $vue = in_array($vue, ['ouvertes', 'terminees'], true) ? $vue : 'ouvertes';
+        $taches = Tache::with(['projet.tiers', 'precedente'])->withCount('photos')->where('responsable_id', $u->id)
+            ->when($vue === 'ouvertes', fn ($q) => $q->where('statut', '!=', 'Terminé')->orderByRaw('echeance is null')->orderBy('echeance'))
+            ->when($vue === 'terminees', fn ($q) => $q->where('statut', 'Terminé')->orderByDesc('updated_at')->limit(50))
+            ->get();
+        $groupes = $vue === 'terminees' ? ['Terminées' => $taches] : [
+            'En retard' => $taches->filter->enRetard(),
+            "Aujourd'hui" => $taches->filter(fn ($t) => $t->echeance?->isToday()),
+            'Cette semaine' => $taches->filter(fn ($t) => $t->echeance && $t->echeance->gt(today()) && $t->echeance->lte(today()->endOfWeek())),
+            'Plus tard' => $taches->filter(fn ($t) => $t->echeance && $t->echeance->gt(today()->endOfWeek())),
+            'Sans échéance' => $taches->filter(fn ($t) => ! $t->echeance),
+        ];
+
+        return ['vue' => $vue, 'groupes' => array_filter($groupes, fn ($g) => $g->isNotEmpty()),
+            'nb_ouvertes' => Tache::where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->count()];
+    }
+
+    /** Photo d'intervention (avant, pendant, après les travaux). */
+    public function photo(Request $r, Tache $tache)
+    {
+        self::ajouterPhoto($r, $tache);
+
+        return back()->with('ok', 'Photo ajoutée.');
+    }
+
+    public static function ajouterPhoto(Request $r, Tache $tache): Document
+    {
+        abort_unless($tache->saisissablePar($r->user()), 403);
+        $r->validate(['justificatif' => 'required|file|max:10240|mimes:png,jpg,jpeg,webp,heic', 'legende' => 'nullable|string|max:190'],
+            ['justificatif.required' => 'Choisissez une photo.', 'justificatif.mimes' => 'Le fichier doit être une photo.']);
+        $f = $r->file('justificatif');
+        $nom = trim((string) $r->input('legende')) ?: 'Photo du '.now()->format('d/m/Y H:i');
+
+        return Document::create(['projet_id' => $tache->projet_id, 'tache_id' => $tache->id, 'nom' => mb_strimwidth($nom, 0, 190),
+            'fichier' => $f->store('documents'), 'user_id' => $r->user()->id]);
+    }
+
     public function temps(Request $r, Tache $tache)
     {
         self::ajouterTemps($r, $tache);
@@ -80,7 +126,7 @@ class TacheController extends Controller
 
     public static function ajouterTemps(Request $r, Tache $tache): void
     {
-        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
+        abort_unless($tache->saisissablePar($r->user()), 403);
         $d = $r->validate(['date' => 'nullable|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
         $h = Erp::nombre($d['heures']);
         if ($h <= 0 || $h > 24) {

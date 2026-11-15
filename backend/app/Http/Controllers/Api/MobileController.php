@@ -25,7 +25,9 @@ class MobileController extends Controller
     private static function profil(User $u): array
     {
         return ['id' => $u->id, 'nom' => $u->name, 'email' => $u->email, 'role' => $u->role, 'role_libelle' => $u->libelleRole(),
-            'droits' => \App\Support\Permissions::droits($u->role)];
+            'droits' => \App\Support\Permissions::droits($u->role),
+            // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
+            'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists()];
     }
 
     public function connexion(Request $r)
@@ -239,7 +241,7 @@ class MobileController extends Controller
 
     public function majTache(Request $r, Tache $tache)
     {
-        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
+        abort_unless($tache->saisissablePar($r->user()), 403);
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Tache::STATUTS)]);
         $tache->load('precedente');
         abort_if($d['statut'] !== 'À faire' && $tache->precedente && $tache->precedente->statut !== 'Terminé', 422, "Cette tâche dépend de « {$tache->precedente?->titre} », qui n'est pas terminée.");
@@ -251,15 +253,21 @@ class MobileController extends Controller
     // --- Fiche d'une tâche : commentaires, temps passé, dépendance ---
     public function tache(Request $r, Tache $tache)
     {
-        $tache->load(['projet.tiers', 'phase', 'responsable', 'precedente', 'commentaires.user', 'temps.user']);
+        $tache->load(['projet.tiers', 'phase', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'photos.user']);
         $u = $r->user();
-        abort_unless($tache->projet->visiblePar($u), 403);
-        $saisie = $tache->projet->modifiablePar($u) || $tache->responsable_id === $u->id;
+        abort_unless($tache->visiblePar($u), 403);
+        $saisie = $tache->saisissablePar($u);
+        $voitProjet = $tache->projet->visiblePar($u);
 
         return ['id' => $tache->id, 'titre' => $tache->titre, 'statut' => $tache->statut, 'priorite' => $tache->priorite, 'projet_id' => $tache->projet_id, 'projet' => $tache->projet->nom,
             'phase' => $tache->phase?->nom, 'responsable' => $tache->responsable?->name, 'debut' => $tache->debut?->toDateString(), 'echeance' => $tache->echeance?->toDateString(),
-            'retard' => $tache->enRetard(), 'bloquee' => $tache->bloquee(), 'modifiable' => $saisie,
-            'precedente' => $tache->precedente ? ['id' => $tache->precedente->id, 'titre' => $tache->precedente->titre, 'statut' => $tache->precedente->statut] : null,
+            'retard' => $tache->enRetard(), 'bloquee' => $tache->bloquee(), 'modifiable' => $saisie, 'projet_visible' => $voitProjet,
+            // Lieu d'intervention : nom et adresse du client, sans ses autres données
+            'lieu' => $tache->projet->tiers ? array_filter(['client' => $tache->projet->tiers->nom, 'adresse' => $tache->projet->tiers->adresse]) : null,
+            'precedente' => $tache->precedente ? ['id' => $tache->precedente->id, 'titre' => $tache->precedente->titre, 'statut' => $tache->precedente->statut,
+                'ouvrable' => $tache->precedente->visiblePar($u)] : null,
+            'photos' => $tache->photos->map(fn ($p) => ['id' => $p->id, 'nom' => $p->nom, 'auteur' => $p->user?->name, 'le' => $p->created_at->format('d/m/Y H:i'),
+                'image' => "/documents/{$p->id}?voir=1"])->values(),
             'commentaires' => $tache->commentaires->map(fn ($c) => ['id' => $c->id, 'auteur' => $c->user->name, 'date' => $c->created_at->format('d/m/Y H:i'), 'texte' => $c->texte])->values(),
             'temps' => $tache->temps->take(30)->map(fn ($x) => ['id' => $x->id, 'auteur' => $x->user->name, 'date' => $x->date->toDateString(), 'heures' => $x->heures, 'note' => $x->note])->values(),
             'heures_total' => round((float) $tache->temps->sum('heures'), 2)];
@@ -268,7 +276,7 @@ class MobileController extends Controller
     public function commenterTache(Request $r, Tache $tache)
     {
         $tache->load(['projet.tiers', 'commentaires']);
-        abort_unless($tache->projet->visiblePar($r->user()), 403);
+        abort_unless($tache->visiblePar($r->user()), 403);
         \App\Http\Controllers\TacheController::ajouterCommentaire($r, $tache);
 
         return response()->json(['ok' => true], 201);
@@ -279,6 +287,23 @@ class MobileController extends Controller
         \App\Http\Controllers\TacheController::ajouterTemps($r, $tache);
 
         return response()->json(['ok' => true], 201);
+    }
+
+    public function photoTache(Request $r, Tache $tache)
+    {
+        $p = \App\Http\Controllers\TacheController::ajouterPhoto($r, $tache);
+
+        return response()->json(['ok' => true, 'id' => $p->id, 'message' => 'Photo ajoutée.'], 201);
+    }
+
+    public function mesTaches(Request $r)
+    {
+        $d = \App\Http\Controllers\TacheController::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes'));
+
+        return ['vue' => $d['vue'], 'nb_ouvertes' => $d['nb_ouvertes'], 'groupes' => collect($d['groupes'])->map(fn ($ts, $titre) => ['titre' => $titre,
+            'taches' => $ts->map(fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'statut' => $t->statut, 'priorite' => $t->priorite, 'projet' => $t->projet->nom,
+                'lieu' => $t->projet->tiers?->nom, 'echeance' => $t->echeance?->toDateString(), 'retard' => $t->enRetard(), 'bloquee' => $t->bloquee(),
+                'photos' => $t->photos_count])->values()])->values()];
     }
 
     /** Transforme un lien web en écran mobile ; null si l'écran n'existe que sur le web. */

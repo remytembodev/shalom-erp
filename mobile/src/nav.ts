@@ -24,6 +24,6 @@ export type Ecran =
 export type Aller = (e: Ecran) => void;
 /** Courrier reçu auquel on répond (la réponse lui sera reliée et le passera en « Traité »). */
 export type OrigineCourrier = { id: number; numero: string; objet: string; correspondant: string; tiers_id: number | null };
-export type Onglet = 'accueil' | 'prospects' | 'courrier' | 'depenses' | 'projets' | 'stock' | 'compte';
+export type Onglet = 'accueil' | 'taches' | 'prospects' | 'courrier' | 'depenses' | 'projets' | 'stock' | 'compte';
 /** Écran mobile correspondant à un résultat renvoyé par le serveur (null : disponible sur le web seulement). */
 export type Cible = { nom: 'tache' | 'projet' | 'prospect'; id: number } | null;

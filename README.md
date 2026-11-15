@@ -28,7 +28,7 @@ php artisan migrate:fresh
 php artisan db:seed --class=DemoSeeder
 ```
 
-Comptes de démonstration : `admin@demo.local`, `direction@demo.local`, `commercial@demo.local`, `financier@demo.local`, `chef_projet@demo.local` — mot de passe `Demo-2026!`. Ne lancez jamais cette commande sur la base réelle.
+Comptes de démonstration : `admin@demo.local`, `direction@demo.local`, `commercial@demo.local`, `financier@demo.local`, `chef_projet@demo.local`, `technicien@demo.local`, `secretariat@demo.local` — mot de passe `Demo-2026!`. Ne lancez jamais cette commande sur la base réelle.
 
 À la première connexion, les profils **Direction**, **Caissier / Financier** et **Administrateur** doivent activer la double authentification : installez Google Authenticator ou Microsoft Authenticator sur votre téléphone et scannez le QR code affiché. Les profils Commercial et Chef de projet peuvent l'activer s'ils le souhaitent (menu « Ma sécurité »).
 

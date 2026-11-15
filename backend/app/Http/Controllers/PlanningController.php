@@ -64,8 +64,10 @@ class PlanningController extends Controller
 
         $projets = Projet::with('tiers')->whereNotIn('statut', ['Annulé'])->get()->filter->visiblePar($u)->keyBy('id');
         $dirige = $projets->where('chef_id', $u->id)->keys();
-        Tache::with('projet')->whereIn('projet_id', $projets->keys())->whereBetween('echeance', [$du, $au])
-            ->when($miennes, fn ($q) => $q->where(fn ($w) => $w->where('responsable_id', $u->id)->orWhereIn('projet_id', $dirige)))->get()
+        // Ses propres tâches apparaissent toujours, même sans accès au projet (technicien)
+        Tache::with('projet')->whereBetween('echeance', [$du, $au])
+            ->where(fn ($w) => $w->where('responsable_id', $u->id)->orWhereIn('projet_id', $miennes ? $dirige : $projets->keys()))
+            ->whereHas('projet', fn ($q) => $q->where('statut', '!=', 'Annulé'))->get()
             ->each(fn ($t) => $ajouter($t->echeance, 'Tâche', $t->titre, "/taches/{$t->id}", $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : 'marque')));
         Jalon::whereIn('projet_id', $miennes ? $dirige : $projets->keys())->whereBetween('echeance', [$du, $au])->get()
             ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
@@ -106,7 +108,7 @@ class PlanningController extends Controller
             return ['user' => $u, 'ouvertes' => $t->count(), 'retard' => $t->filter->enRetard(), 'sansDate' => $t->whereNull('echeance')->count(),
                 'semaines' => $semaines->map(fn ($s) => $t->filter(fn ($x) => $x->echeance && $x->echeance->between($s[0], $s[1])))->all(),
                 'heures' => (float) ($heures[$u->id] ?? 0), 'heuresMois' => (float) ($heuresMois[$u->id] ?? 0)];
-        })->filter(fn ($l) => $l['ouvertes'] || $l['heuresMois'] || in_array($l['user']->role, ['chef_projet']))->values();
+        })->filter(fn ($l) => $l['ouvertes'] || $l['heuresMois'] || in_array($l['user']->role, ['chef_projet', 'technicien'], true))->values();
 
         return ['lignes' => $lignes, 'semaines' => $semaines];
     }

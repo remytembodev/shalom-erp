@@ -4,10 +4,11 @@
 @php $total = $t->temps->sum('heures'); @endphp
 <div class="entete">
   <div><h1>{{ $t->titre }} <span class="badge {{ $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : 'marque') }}">{{ $t->statut }}{{ $t->enRetard() ? ' · en retard' : '' }}</span></h1>
-    <p><a href="/projets/{{ $t->projet_id }}">{{ $t->projet->nom }}</a>{{ $t->phase ? ' · '.$t->phase->nom : '' }} · Responsable : {{ $t->responsable?->name ?? 'non attribuée' }} · {{ jour($t->debut) }} → {{ jour($t->echeance) }}</p></div>
-  <div class="actions"><a class="btn clair" href="/projets/{{ $t->projet_id }}/gantt">Gantt</a><a class="btn clair" href="/projets/{{ $t->projet_id }}">Retour au projet</a></div>
+    <p>@if ($voitProjet)<a href="/projets/{{ $t->projet_id }}">{{ $t->projet->nom }}</a>@else{{ $t->projet->nom }}@endif{{ $t->phase ? ' · '.$t->phase->nom : '' }} · Responsable : {{ $t->responsable?->name ?? 'non attribuée' }} · {{ jour($t->debut) }} → {{ jour($t->echeance) }}</p></div>
+  <div class="actions">@if ($voitProjet)<a class="btn clair" href="/projets/{{ $t->projet_id }}/gantt">Gantt</a><a class="btn clair" href="/projets/{{ $t->projet_id }}">Retour au projet</a>@else<a class="btn clair" href="/mes-taches">Mes tâches</a>@endif</div>
 </div>
-@if ($t->bloquee())<div class="message alerte">Cette tâche dépend de « <a href="/taches/{{ $t->depend_de }}">{{ $t->precedente->titre }}</a> », qui n'est pas encore terminée.</div>@endif
+@if ($t->bloquee())<div class="message alerte">Cette tâche dépend de « @if ($voitPrecedente)<a href="/taches/{{ $t->depend_de }}">{{ $t->precedente->titre }}</a>@else{{ $t->precedente->titre }}@endif », qui n'est pas encore terminée.</div>@endif
+@if (! $voitProjet && $t->projet->tiers)<p class="note" style="margin:-6px 0 14px">Lieu d'intervention : <b>{{ $t->projet->tiers->nom }}</b>{{ $t->projet->tiers->adresse ? ' · '.$t->projet->tiers->adresse : '' }}</p>@endif
 <div class="deux">
 <div>
   <div class="carte">
@@ -20,6 +21,27 @@
       <label>Ajouter un commentaire<textarea name="texte" rows="2" required></textarea></label>
       <p><button class="btn">Publier</button></p>
     </form>
+  </div>
+  <div class="carte">
+    <h2>Photos d'intervention</h2>
+    @if ($t->photos->isNotEmpty())
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:12px">
+        @foreach ($t->photos as $p)
+          <a href="/documents/{{ $p->id }}?voir=1" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+            <img src="/documents/{{ $p->id }}?voir=1" alt="{{ $p->nom }}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#eef0f3">
+            <span class="note" style="display:block;font-size:.8rem">{{ $p->nom }} · {{ $p->user?->name }}</span>
+          </a>
+        @endforeach
+      </div>
+    @else <p class="note">Aucune photo.</p>
+    @endif
+    @if ($peutSaisir)
+    <form method="post" action="/taches/{{ $t->id }}/photos" enctype="multipart/form-data">@csrf
+      <label>Photo<input type="file" name="justificatif" accept="image/*" capture="environment" required data-aide="Photo · 10 Mo max."></label>
+      <label>Légende<input name="legende" placeholder="Avant travaux, câblage terminé…"></label>
+      <p><button class="btn clair">Ajouter la photo</button></p>
+    </form>
+    @endif
   </div>
   <div class="carte">
     <h2>Temps passé <span class="note">— {{ fmt($total) }} h au total</span></h2>

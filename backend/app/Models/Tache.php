@@ -41,6 +41,23 @@ class Tache extends Model
         return $this->hasMany(Commentaire::class)->orderBy('id');
     }
 
+    public function photos()
+    {
+        return $this->hasMany(Document::class)->orderByDesc('id');
+    }
+
+    /** Visible par qui voit le projet, et toujours par la personne à qui elle est confiée (technicien sans accès aux projets). */
+    public function visiblePar(User $u): bool
+    {
+        return $this->responsable_id === $u->id || $this->projet->visiblePar($u);
+    }
+
+    /** Changer l'état, saisir du temps, ajouter des photos : le responsable de la tâche ou qui peut modifier le projet. */
+    public function saisissablePar(User $u): bool
+    {
+        return $this->responsable_id === $u->id || $this->projet->modifiablePar($u);
+    }
+
     public function temps()
     {
         return $this->hasMany(Temps::class)->orderByDesc('date')->orderByDesc('id');

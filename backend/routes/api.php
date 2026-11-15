@@ -45,12 +45,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('droit:projets')->group(function () {
         Route::get('/projets', [M::class, 'projets']);
         Route::get('/projets/{projet}', [M::class, 'projet']);
-        Route::post('/taches/{tache}', [M::class, 'majTache']);
-        Route::get('/taches/{tache}', [M::class, 'tache']);
-        Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
-        Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
         Route::get('/charge', [M::class, 'charge']);
     });
+
+    // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
+    Route::get('/mes-taches', [M::class, 'mesTaches']);
+    Route::post('/taches/{tache}', [M::class, 'majTache']);
+    Route::get('/taches/{tache}', [M::class, 'tache']);
+    Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
+    Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
+    Route::post('/taches/{tache}/photos', [M::class, 'photoTache'])->middleware('throttle:30,1');
+    Route::get('/documents/{document}', [\App\Http\Controllers\FichierController::class, 'document']);
 
     Route::middleware('droit:courrier')->group(function () {
         Route::get('/courriers', [Co::class, 'index']);

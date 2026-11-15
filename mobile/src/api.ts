@@ -6,6 +6,8 @@ import { Platform } from 'react-native';
 export type Utilisateur = {
   id: number; nom: string; email: string; role: string; role_libelle: string;
   droits: Record<string, string | boolean>;
+  /** Reçoit des tâches sans accès aux projets (technicien) : onglet « Tâches ». */
+  taches?: boolean;
 };
 export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
 
@@ -107,6 +109,18 @@ export async function connecter(serveurSaisi: string, email: string, password: s
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
   await AsyncStorage.setItem(CLE_SERVEUR, serveur);
   return session;
+}
+
+/** Relit le profil et les droits : un changement de droits par l'administrateur s'applique sans se reconnecter. */
+export async function rafraichirProfil(): Promise<void> {
+  if (!session) return;
+  try {
+    const r = await api.get('/moi');
+    if (r?.utilisateur && session) {
+      session = { ...session, utilisateur: r.utilisateur, entreprise: r.entreprise ?? session.entreprise };
+      await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
+    }
+  } catch { /* hors ligne : on garde le profil connu */ }
 }
 
 export async function deconnecter() {

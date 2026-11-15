@@ -13,7 +13,7 @@ class User extends Authenticatable
 
     public const ROLES = [
         'direction' => 'Direction', 'commercial' => 'Commercial', 'financier' => 'Caissier / Financier',
-        'chef_projet' => 'Chef de projet', 'secretariat' => 'Secrétariat', 'admin' => 'Administrateur',
+        'chef_projet' => 'Chef de projet', 'technicien' => 'Technicien', 'secretariat' => 'Secrétariat', 'admin' => 'Administrateur',
     ];
 
     /** Droits par défaut : voir App\Support\Permissions (modifiables par l'administrateur). */

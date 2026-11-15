@@ -198,7 +198,7 @@ class ProjetController extends Controller
     /** Le chef de projet et le responsable de la tâche peuvent en changer l'état. */
     public function majTache(Request $r, Tache $tache)
     {
-        abort_unless($tache->projet->modifiablePar($r->user()) || $tache->responsable_id === $r->user()->id, 403);
+        abort_unless($tache->saisissablePar($r->user()), 403);
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Tache::STATUTS)]);
         $tache->load('precedente');
         if ($d['statut'] !== 'À faire' && $tache->precedente && $tache->precedente->statut !== 'Terminé') {

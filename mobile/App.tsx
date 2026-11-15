@@ -9,7 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { api, chargerSession, deconnecter, definirExpiration, fileAttente, peut, Session, synchroniser } from './src/api';
+import { api, chargerSession, deconnecter, definirExpiration, fileAttente, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import Accueil from './src/ecrans/Accueil';
 import Compte from './src/ecrans/Compte';
 import Connexion from './src/ecrans/Connexion';
@@ -17,16 +17,16 @@ import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
 import { Calendrier, Charge, Gantt, Recherche } from './src/ecrans/Outils';
 import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
-import FicheTache from './src/ecrans/Tache';
+import FicheTache, { MesTaches } from './src/ecrans/Tache';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
-const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
-const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
-const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Mon compte' };
+const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', taches: 'check-square', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
+const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', taches: 'Tâches', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
+const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', taches: 'Mes tâches', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Mon compte' };
 const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
@@ -73,6 +73,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     try {
       // Les saisies faites sans réseau partent d'abord
       const sync = await synchroniser();
+      await rafraichirProfil();
       setEnAttente(sync.restantes);
       if (sync.envoyees) setMessage(`${sync.envoyees} saisie(s) en attente envoyée(s) au serveur.`);
       const [b, r, n] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference'), api.get('/notifications').catch(() => [])]);
@@ -109,6 +110,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   // Trois onglets au plus entre Accueil et Compte, choisis selon le métier : le courrier pour qui tient le registre,
   // le stock pour qui le fait bouger ; le reste est accessible par les raccourcis de l'accueil.
   const candidats: Onglet[] = [
+    ...(!peut('projets') && sessionCourante()?.utilisateur.taches ? ['taches' as Onglet] : []),
     ...(peut('prospects') ? ['prospects' as Onglet] : []), ...(peut('courrier', 'w') ? ['courrier' as Onglet] : []),
     ...(peut('demandes') ? ['depenses' as Onglet] : []), ...(peut('projets') ? ['projets' as Onglet] : []), ...(peut('stock', 'w') ? ['stock' as Onglet] : []),
   ];
@@ -143,6 +145,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (onglet === 'stock') contenu = <ListeStock aller={aller} version={version} />;
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;
+  else if (onglet === 'taches') contenu = <MesTaches aller={aller} version={version} />;
   else contenu = <Compte session={session} onDeconnexion={onDeconnexion} onMessage={notifier} version={version + enAttente} />;
 
   return (

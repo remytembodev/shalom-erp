@@ -44,6 +44,11 @@ class RechercheController extends Controller
                 $groupes['Tâches'] = Tache::with('projet')->whereIn('projet_id', $projets->pluck('id'))->where('titre', 'like', $comme)->limit(15)->get()
                     ->map(fn ($t) => $l($t->titre, $t->projet->nom.' · '.$t->statut, "/taches/{$t->id}"));
             }
+            if (! $u->peut('projets')) {
+                // Sans le module Projets : seulement les tâches qui lui sont confiées
+                $groupes['Mes tâches'] = Tache::with('projet')->where('responsable_id', $u->id)->where('titre', 'like', $comme)->limit(15)->get()
+                    ->map(fn ($t) => $l($t->titre, $t->projet->nom.' · '.$t->statut, "/taches/{$t->id}"));
+            }
             if ($u->peut('tresorerie')) {
                 $groupes['Factures'] = Facture::with('tiers')->where(fn ($w) => $w->where('numero', 'like', $comme)->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', $comme)))
                     ->orderByDesc('id')->limit(15)->get()->map(fn ($f) => $l($f->numero, $f->tiers->nom.' · '.fmt($f->total, $f->devise).' · '.$f->statut(), "/factures/{$f->id}"));

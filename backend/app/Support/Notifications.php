@@ -55,7 +55,8 @@ class Notifications
             }
         }
 
-        if ($u->peut('projets')) {
+        {
+            // Ses tâches en retard, qu'on ait ou non accès aux projets
             $taches = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')
                 ->whereNotNull('echeance')->whereDate('echeance', '<', today())->orderBy('echeance')->limit(4)->get();
             foreach ($taches as $t) {

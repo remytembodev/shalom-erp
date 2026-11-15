@@ -137,15 +137,18 @@ Route::middleware(['auth', 'deux_facteurs'])->group(function () {
         Route::post('/projets/{projet}/jalons', [ProjetController::class, 'jalon']);
         Route::post('/projets/{projet}/budgets', [ProjetController::class, 'budget']);
         Route::post('/projets/{projet}/documents', [ProjetController::class, 'document']);
-        Route::post('/taches/{tache}', [ProjetController::class, 'majTache']);
-        Route::get('/taches/{tache}', [TacheController::class, 'show']);
         Route::post('/taches/{tache}/details', [TacheController::class, 'update']);
-        Route::post('/taches/{tache}/commentaires', [TacheController::class, 'commenter']);
-        Route::post('/taches/{tache}/temps', [TacheController::class, 'temps']);
         Route::post('/projets/{projet}/modele', [ProjetController::class, 'enregistrerModele']);
         Route::post('/modeles/{modele}/supprimer', [ProjetController::class, 'supprimerModele'])->middleware('droit:projets,w');
         Route::post('/jalons/{jalon}/atteint', [ProjetController::class, 'jalonAtteint']);
     });
+    // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
+    Route::get('/mes-taches', [TacheController::class, 'mesTaches']);
+    Route::post('/taches/{tache}', [ProjetController::class, 'majTache']);
+    Route::get('/taches/{tache}', [TacheController::class, 'show']);
+    Route::post('/taches/{tache}/commentaires', [TacheController::class, 'commenter']);
+    Route::post('/taches/{tache}/temps', [TacheController::class, 'temps']);
+    Route::post('/taches/{tache}/photos', [TacheController::class, 'photo'])->middleware('throttle:30,1');
     Route::get('/documents/{document}', [FichierController::class, 'document']);
 
     // --- Courrier (les droits fins par courrier sont vérifiés dans le contrôleur) ---

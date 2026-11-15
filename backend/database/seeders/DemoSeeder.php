@@ -27,7 +27,7 @@ class DemoSeeder extends Seeder
         abort_if(User::exists(), 1, 'La base contient déjà des utilisateurs : démonstration annulée.');
         ReferenceSeeder::semer();
         $u = [];
-        foreach (['admin' => 'Administrateur Démo', 'direction' => 'Directrice Démo', 'commercial' => 'Commercial Démo', 'financier' => 'Caissier Démo', 'chef_projet' => 'Chef de projet Démo', 'secretariat' => 'Secrétaire Démo'] as $role => $nom) {
+        foreach (['admin' => 'Administrateur Démo', 'direction' => 'Directrice Démo', 'commercial' => 'Commercial Démo', 'financier' => 'Caissier Démo', 'chef_projet' => 'Chef de projet Démo', 'technicien' => 'Technicien Démo', 'secretariat' => 'Secrétaire Démo'] as $role => $nom) {
             $u[$role] = User::create(['name' => $nom, 'email' => "$role@demo.local", 'password' => self::MOT_DE_PASSE, 'role' => $role]);
         }
         auth()->setUser($u['financier']);
@@ -78,7 +78,8 @@ class DemoSeeder extends Seeder
         foreach ([[$etudes, 'Visite du site et relevés', 'Terminé', -10, -8], [$etudes, 'Plan de câblage', 'Terminé', -7, -4], [$realisation, 'Achat du matériel', 'En cours', -4, -1],
             [$realisation, 'Pose des bornes wifi', 'À faire', 2, 9], [$realisation, 'Tests et mise en service', 'À faire', 12, 20]] as [$ph, $titre, $statut, $d, $j]) {
             $tache = $projet->taches()->create(['phase_id' => $ph->id, 'titre' => $titre, 'statut' => $statut, 'debut' => today()->addDays($d), 'echeance' => today()->addDays($j),
-                'responsable_id' => $u['chef_projet']->id, 'priorite' => $j === -1 ? 'Haute' : 'Normale', 'depend_de' => $precedente]);
+                // La pose et les tests sont confiés au technicien
+                'responsable_id' => $u[$j > 0 ? 'technicien' : 'chef_projet']->id, 'priorite' => $j === -1 ? 'Haute' : 'Normale', 'depend_de' => $precedente]);
             $precedente = $tache->id;
             if ($statut !== 'À faire') {
                 $tache->temps()->create(['user_id' => $u['chef_projet']->id, 'date' => today()->addDays(min($j, 0)), 'heures' => 6]);
@@ -135,6 +136,7 @@ class DemoSeeder extends Seeder
             $u[$chef]->update(['departement_id' => $services[$nomService]->id]);
         }
         $u['admin']->update(['departement_id' => $services['Direction générale']->id]);
+        $u['technicien']->update(['departement_id' => $services['Technique']->id]);
 
         // Courrier : reçus, dont un confié au commercial, et une réponse envoyée
         auth()->setUser($u['secretariat']);
