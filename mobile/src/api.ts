@@ -95,6 +95,13 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
 export async function connecter(serveurSaisi: string, email: string, password: string, code?: string): Promise<Session> {
   const serveur = normaliserServeur(serveurSaisi);
   const r = await requete(serveur, '/connexion', { methode: 'POST', corps: { email, password, appareil: `Mobile ${Platform.OS}`, ...(code ? { code } : {}) } });
+  // Le serveur a répondu sans jeton : ce n'est pas l'ERP (souvent le port d'Expo au lieu de celui de Laravel)
+  if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
+    const port = serveur.match(/:(\d+)$/)?.[1];
+    throw new ErreurApi(port && ['8081', '19000', '19006'].includes(port)
+      ? `Le port ${port} est celui d'Expo, pas celui de l'ERP. Utilisez le port du serveur Laravel, en général 8000 : ${serveur.replace(/:\d+$/, ':8000')}`
+      : `L'adresse « ${serveur} » répond, mais ce n'est pas l'ERP Shalom. Vérifiez l'adresse du serveur.`, 0);
+  }
   session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
   await AsyncStorage.setItem(CLE_SERVEUR, serveur);
