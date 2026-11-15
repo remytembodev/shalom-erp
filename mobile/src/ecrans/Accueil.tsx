@@ -1,23 +1,25 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { fmt, jour, peut } from '../api';
-import { Aller } from '../nav';
+import { Aller, Onglet } from '../nav';
 import { Badge, Balayable, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
-export default function Accueil({ d, aller, charge, periode, choisirPeriode, onRelanceFaite }: { d: any; aller: Aller; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
+export default function Accueil({ d, aller, onglets, charge, periode, choisirPeriode, onRelanceFaite }: { d: any; aller: Aller; onglets: Onglet[]; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
   const t = d.tresorerie;
   const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
   return (
     <View>
-      <View accessibilityRole="toolbar" style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 16 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="toolbar" style={{ marginBottom: 16, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 4, flexGrow: 1, justifyContent: 'space-around' }}>
         {peut('prospects', 'w') && <Raccourci icone="user-plus" libelle="Prospect" cle onPress={() => aller({ nom: 'nouveauProspect' })} />}
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
+        {peut('courrier') && !onglets.includes('courrier') && <Raccourci icone="mail" libelle="Courrier" onPress={() => aller({ nom: 'courriers' })} />}
+        {peut('stock') && !onglets.includes('stock') && <Raccourci icone="package" libelle="Stock" onPress={() => aller({ nom: 'stock' })} />}
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
-      </View>
+      </ScrollView>
       {(t || d.pipeline) && (
         <View accessibilityRole="radiogroup" accessibilityLabel="Période" style={{ flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: '#E3E8EF', marginBottom: 14 }}>
           {PERIODES.map((p) => {

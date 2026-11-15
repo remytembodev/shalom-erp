@@ -18,15 +18,18 @@ import { Calendrier, Charge, Gantt, Recherche } from './src/ecrans/Outils';
 import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
 import FicheTache from './src/ecrans/Tache';
+import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
+import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
-const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', depenses: 'credit-card', projets: 'briefcase', compte: 'user' };
-const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Compte' };
-const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', prospects: 'Prospects', depenses: 'Dépenses', projets: 'Projets', compte: 'Mon compte' };
+const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
+const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
+const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Mon compte' };
 const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
+  courriers: 'Courrier', courrier: 'Courrier', nouveauCourrier: 'Courrier reçu', stock: 'Stock', article: 'Article',
 };
 
 export default function App() {
@@ -98,8 +101,13 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     return () => abonnement.remove();
   }, [pile.length, onglet, retour]);
 
-  const onglets: Onglet[] = ['accueil', ...(peut('prospects') ? ['prospects' as Onglet] : []), ...(peut('demandes') ? ['depenses' as Onglet] : []),
-    ...(peut('projets') ? ['projets' as Onglet] : []), 'compte'];
+  // Trois onglets au plus entre Accueil et Compte, choisis selon le métier : le courrier pour qui tient le registre,
+  // le stock pour qui le fait bouger ; le reste est accessible par les raccourcis de l'accueil.
+  const candidats: Onglet[] = [
+    ...(peut('prospects') ? ['prospects' as Onglet] : []), ...(peut('courrier', 'w') ? ['courrier' as Onglet] : []),
+    ...(peut('demandes') ? ['depenses' as Onglet] : []), ...(peut('projets') ? ['projets' as Onglet] : []), ...(peut('stock', 'w') ? ['stock' as Onglet] : []),
+  ];
+  const onglets: Onglet[] = ['accueil', ...candidats.slice(0, 3), 'compte'];
   const ecran = pile[pile.length - 1];
 
   let contenu: React.ReactNode;
@@ -111,9 +119,16 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'calendrier') contenu = <Calendrier aller={aller} />;
   else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
+  else if (ecran?.nom === 'courriers') contenu = <ListeCourriers aller={aller} version={version} />;
+  else if (ecran?.nom === 'courrier') contenu = <FicheCourrier key={ecran.id} id={ecran.id} reference={reference} onMessage={notifier} aller={aller} />;
+  else if (ecran?.nom === 'nouveauCourrier') contenu = reference ? <NouveauCourrier reference={reference} onTermine={terminer} /> : <Chargement />;
+  else if (ecran?.nom === 'stock') contenu = <ListeStock aller={aller} version={version} />;
+  else if (ecran?.nom === 'article') contenu = <FicheArticle key={ecran.id} id={ecran.id} onMessage={notifier} />;
   else if (ecran?.nom === 'nouvelleDemande') contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />;
-  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} onRelanceFaite={relanceFaite} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
+  else if (onglet === 'accueil') contenu = bord ? <Accueil d={bord} aller={aller} onglets={onglets} onRelanceFaite={relanceFaite} charge={peut('projets') && session.utilisateur.role !== 'commercial'} periode={periode} choisirPeriode={setPeriode} /> : erreur ? null : <Chargement />;
   else if (onglet === 'prospects') contenu = <ListeProspects aller={aller} version={version} />;
+  else if (onglet === 'courrier') contenu = <ListeCourriers aller={aller} version={version} />;
+  else if (onglet === 'stock') contenu = <ListeStock aller={aller} version={version} />;
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;
   else contenu = <Compte session={session} onDeconnexion={onDeconnexion} onMessage={notifier} version={version + enAttente} />;
@@ -141,12 +156,13 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
         )}
       </View>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[s.page, !ecran && (onglet === 'prospects' || onglet === 'depenses') && { paddingBottom: 100 }]} keyboardShouldPersistTaps="handled"
+        <ScrollView contentContainerStyle={[s.page, ((!ecran && ['prospects', 'depenses', 'courrier'].includes(onglet)) || ecran?.nom === 'courriers') && { paddingBottom: 100 }]} keyboardShouldPersistTaps="handled"
           refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.bleu} colors={[C.or]} />}>
           {!ecran && onglet === 'accueil' && <Message texte={erreur} />}
           {contenu}
         </ScrollView>
         {!ecran && onglet === 'prospects' && peut('prospects', 'w') && <BoutonFlottant libelle="Nouveau prospect" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} />}
+        {((!ecran && onglet === 'courrier') || ecran?.nom === 'courriers') && peut('courrier', 'w') && <BoutonFlottant libelle="Enregistrer un courrier reçu" icone="mail" onPress={() => aller({ nom: 'nouveauCourrier' })} />}
         {!ecran && onglet === 'depenses' && <BoutonFlottant libelle="Nouvelle demande de dépense" onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Toast texte={message} onFin={effacerMessage} />
       </KeyboardAvoidingView>

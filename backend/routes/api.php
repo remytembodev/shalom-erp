@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\MobileController as M;
+use App\Http\Controllers\Api\StockApiController as St;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
@@ -42,5 +44,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
         Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
         Route::get('/charge', [M::class, 'charge']);
+    });
+
+    Route::middleware('droit:courrier')->group(function () {
+        Route::get('/courriers', [Co::class, 'index']);
+        Route::post('/courriers', [Co::class, 'store'])->middleware('droit:courrier,w');
+        Route::get('/courriers/{courrier}', [Co::class, 'show']);
+        Route::get('/courriers/{courrier}/copie', [Co::class, 'copie']);
+        Route::post('/courriers/{courrier}/suivi', [Co::class, 'suivre']);
+        Route::post('/courriers/{courrier}/annoter', [Co::class, 'annoter']);
+    });
+
+    Route::middleware('droit:stock')->group(function () {
+        Route::get('/stock', [St::class, 'index']);
+        Route::get('/stock/{article}', [St::class, 'show']);
+        Route::post('/stock/{article}/mouvements', [St::class, 'mouvement'])->middleware('droit:stock,w');
     });
 });

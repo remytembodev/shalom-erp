@@ -1,0 +1,306 @@
+// Courrier : courriers confiés, fiche avec circuit, annotation et réaffectation, enregistrement d'un courrier pris en photo
+import React, { useState } from 'react';
+import { Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { api, aujourdhui, envoyerOuDifferer, Fichier, imageProtegee, jour, peut } from '../api';
+import { useDonnees } from '../hooks';
+import { Aller } from '../nav';
+import { choisirPhoto } from '../photo';
+import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
+
+const TON_STATUT: Record<string, 'alerte' | 'marque' | 'ok' | 'neutre'> = { 'À traiter': 'alerte', 'En cours': 'marque', 'Traité': 'ok', 'Classé': 'neutre', 'À envoyer': 'alerte', 'Envoyé': 'ok' };
+const ICONE_ETAPE: Record<string, NomIcone> = { annotation: 'edit-3', imputation: 'user', transfert: 'repeat', statut: 'check' };
+
+/** Pastilles à choix multiples (mentions d'annotation). */
+function Pastilles({ options, valeurs, onChange }: { options: string[]; valeurs: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+      {options.map((o) => {
+        const actif = valeurs.includes(o);
+        return (
+          <Pressable key={o} onPress={() => { vibrer(); onChange(actif ? valeurs.filter((x) => x !== o) : [...valeurs, o]); }} accessibilityRole="checkbox" accessibilityState={{ checked: actif }} accessibilityLabel={o}
+            style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
+            <T style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{o}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Choix du service puis de la personne (la liste se limite au service choisi). */
+function Orientation({ services, service, personne, onService, onPersonne }: {
+  services: any[]; service: number | null; personne: number | null; onService: (v: number | null) => void; onPersonne: (v: number | null) => void;
+}) {
+  const choisi = services.find((x) => x.id === service);
+  return (
+    <>
+      <Choix libelle="Service" mode="feuille" valeur={service} onChange={(v) => { onService(v); onPersonne(null); }}
+        options={[{ valeur: null, texte: 'Aucun service en particulier' }, ...services.map((x) => ({ valeur: x.id, texte: x.nom, detail: x.chef ? `Chef : ${x.chef}` : undefined }))]} />
+      {choisi && (
+        <Choix libelle="Personne" mode="feuille" valeur={personne} onChange={onPersonne}
+          options={[{ valeur: null, texte: `Le chef du service${choisi.chef ? ` (${choisi.chef})` : ''}` }, ...choisi.personnes.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
+      )}
+    </>
+  );
+}
+
+export function ListeCourriers({ aller, version }: { aller: Aller; version: number }) {
+  const [vue, setVue] = useState('mes');
+  const [q, setQ] = useState('');
+  const [recherche, setRecherche] = useState('');
+  const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  return (
+    <View>
+      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setRecherche(q.trim())} placeholder="Numéro, objet, correspondant" returnKeyType="search"
+        accessibilityLabel="Rechercher un courrier" style={[s.champ, { marginTop: 0, marginBottom: 10 }]} placeholderTextColor="#8A96A8" />
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        {(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => {
+          const actif = v.cle === vue;
+          return (
+            <Pressable key={v.cle} onPress={() => setVue(v.cle)} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={v.libelle}
+              style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
+              <T style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{v.libelle}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Message texte={erreur} />
+      {charge && !donnees && <Chargement />}
+      {donnees?.courriers.length === 0 && <Note>{vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}</Note>}
+      {donnees?.courriers.map((c: any) => (
+        <Carte key={c.id} onPress={() => aller({ nom: 'courrier', id: c.id })} accessibilityLabel={`${c.numero}, ${c.objet}`}>
+          <View style={[s.ligne, { marginBottom: 4 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <Icone nom={c.sens === 'entrant' ? 'download' : 'upload'} taille={16} couleur={c.sens === 'entrant' ? C.bleu : C.orTexte} />
+              <T style={s.gras}>{c.numero}</T>
+            </View>
+            <Badge ton={TON_STATUT[c.statut] ?? 'neutre'} texte={c.statut} />
+          </View>
+          <T style={{ fontSize: 15, marginBottom: 4 }} numberOfLines={2}>{c.confidentiel ? '🔒 ' : ''}{c.objet}</T>
+          <Note>{[c.correspondant, jour(c.date), c.service, c.responsable].filter(Boolean).join(' · ')}</Note>
+          {(c.priorite === 'Urgente' || c.retard) && (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+              {c.priorite === 'Urgente' && <Badge ton="danger" texte="Urgent" />}
+              {c.retard && <Badge ton="danger" texte={`Réponse en retard (${jour(c.echeance)})`} />}
+            </View>
+          )}
+        </Carte>
+      ))}
+    </View>
+  );
+}
+
+export function FicheCourrier({ id, reference, onMessage, aller }: { id: number; reference: any; onMessage: (m: string) => void; aller: Aller }) {
+  const { donnees: c, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/courriers/${id}`), [id]);
+  const [ouvert, setOuvert] = useState(false);
+  const [mentions, setMentions] = useState<string[]>([]);
+  const [texte, setTexte] = useState('');
+  const [service, setService] = useState<number | null>(null);
+  const [personne, setPersonne] = useState<number | null>(null);
+  const [occupe, setOccupe] = useState<string | null>(null);
+  const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const services: any[] = reference?.courrier?.services ?? [];
+
+  function ouvrirAnnotation() {
+    setService(c.departement_id ?? null); setPersonne(c.departement_id ? c.affecte_a : null);
+    setMentions([]); setTexte(''); setErreurAction(null); setOuvert(true);
+  }
+
+  async function avancer() {
+    setOccupe('statut'); setErreurAction(null);
+    try { await api.post(`/courriers/${id}/suivi`, { statut: c.suivant }); onMessage(`Courrier passé à « ${c.suivant} ».`); await recharger(); }
+    catch (e) { setErreurAction(e instanceof Error ? e.message : 'Action impossible.'); }
+    finally { setOccupe(null); }
+  }
+
+  async function annoter() {
+    setOccupe('annoter'); setErreurAction(null);
+    try {
+      const r = await api.post(`/courriers/${id}/annoter`, { mentions: c.annotable ? mentions : [], texte: c.annotable ? texte.trim() : '', departement_id: service, affecte_a: personne });
+      onMessage(r.message); setOuvert(false); await recharger();
+    } catch (e) { setErreurAction(e instanceof Error ? e.message : 'Action impossible.'); }
+    finally { setOccupe(null); }
+  }
+
+  if (!c) return charge ? <Chargement /> : <Message texte={erreur} />;
+  const image = c.copie_image ? imageProtegee(c.copie_image) : null;
+  return (
+    <View>
+      <Carte>
+        <View style={[s.ligne, { marginBottom: 6 }]}>
+          <T style={[s.gras, { fontSize: 18 }]}>{c.numero}</T>
+          <Badge ton={TON_STATUT[c.statut] ?? 'neutre'} texte={c.statut} />
+        </View>
+        <T style={{ fontSize: 16, fontFamily: P.texteMoyen, marginBottom: 6 }}>{c.objet}</T>
+        <Note>{c.sens === 'entrant' ? 'Reçu' : 'Envoyé'} le {jour(c.date)} · {c.sens === 'entrant' ? 'de' : 'à'} {c.correspondant} · {c.type}</Note>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+          {c.priorite === 'Urgente' && <Badge ton="danger" texte="Urgent" />}
+          {c.confidentiel && <Badge texte="Confidentiel" />}
+          {c.retard && <Badge ton="danger" texte="Réponse en retard" />}
+        </View>
+      </Carte>
+
+      {!ouvert && <Message texte={erreurAction} />}
+      {(c.traitable && c.suivant) || c.reaffectable ? (
+        <View style={{ gap: 8, marginBottom: 12 }}>
+          {c.reaffectable && !ouvert && <Bouton titre={c.annotable ? 'Annoter / réaffecter' : 'Réaffecter'} variante="or" icone="edit-3" onPress={ouvrirAnnotation} />}
+          {c.traitable && c.suivant && <Bouton titre={`Marquer « ${c.suivant} »`} variante="clair" icone="check" charge={occupe === 'statut'} onPress={avancer} />}
+        </View>
+      ) : null}
+
+      {ouvert && (
+        <Carte>
+          <Titre>{c.annotable ? 'Annoter / réaffecter' : 'Réaffecter'}</Titre>
+          {c.annotable && (
+            <>
+              <T style={s.libelle}>Mentions</T>
+              <View style={{ marginTop: 6 }}><Pastilles options={reference?.courrier?.mentions ?? []} valeurs={mentions} onChange={setMentions} /></View>
+              <Champ libelle="Annotation" value={texte} onChangeText={setTexte} multiline placeholder="Ex. : préparer une offre et me la soumettre" />
+            </>
+          )}
+          <Orientation services={services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
+          <Note>Sans personne désignée, le courrier revient au chef du service, qui est prévenu.</Note>
+          <View style={{ marginTop: 10 }}><Message texte={erreurAction} /></View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
+            <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => setOuvert(false)} /></View>
+            <View style={{ flex: 2 }}><Bouton titre="Enregistrer" charge={occupe === 'annoter'} onPress={annoter} /></View>
+          </View>
+        </Carte>
+      )}
+
+      <Carte>
+        <Titre>Traitement</Titre>
+        <Ligne libelle="Service" valeur={c.service ? `${c.service}${c.chef_service ? ` · chef : ${c.chef_service}` : ''}` : 'Aucun service en particulier'} />
+        <Ligne libelle="Responsable" valeur={c.responsable ?? 'Personne'} />
+        {c.sens === 'entrant' && <Ligne libelle="Réponse attendue" valeur={c.echeance ? jour(c.echeance) : 'Pas de délai'} />}
+        {!!c.instruction && <Ligne libelle="Dernière annotation" valeur={c.instruction} />}
+        {!!c.notes && <Ligne libelle="Notes de suivi" valeur={c.notes} />}
+        {!!c.reference_externe && <Ligne libelle="Référence" valeur={c.reference_externe} />}
+      </Carte>
+
+      {c.copie && (
+        <Carte>
+          <Titre>Copie du courrier</Titre>
+          {image ? <Image source={image} resizeMode="contain" style={{ width: '100%', height: 420, borderRadius: 10, backgroundColor: C.traitFin }} accessibilityLabel={`Copie du courrier ${c.numero}`} />
+            : <Note>La copie est un document PDF ou Word : ouvrez-la depuis la version web.</Note>}
+        </Carte>
+      )}
+
+      <Carte>
+        <Titre>Circuit du courrier</Titre>
+        <Etape icone={c.sens === 'entrant' ? 'download' : 'upload'} titre={c.sens === 'entrant' ? "Enregistré à l'arrivée" : 'Enregistré au départ'} bas={`${jour(c.enregistre_le)} · ${c.enregistre_par ?? '—'}`} />
+        {c.circuit.map((e: any, i: number) => (
+          <Etape key={i} icone={ICONE_ETAPE[e.type] ?? 'edit-3'}
+            titre={e.type === 'transfert' ? `Transmis au service ${e.service ?? '—'}${e.destinataire ? ` · à ${e.destinataire}` : ''}`
+              : e.type === 'imputation' ? `Confié à ${e.destinataire ?? 'personne'}` : e.type === 'statut' ? `Passé à « ${e.statut} »` : 'Annotation'}
+            mentions={e.mentions} texte={e.texte} bas={`${e.le} · ${e.auteur ?? '—'}${e.role ? ` (${e.role})` : ''}`} />
+        ))}
+      </Carte>
+
+      {(c.origine || c.reponses.length > 0) && (
+        <Carte>
+          <Titre>Courriers liés</Titre>
+          {c.origine && <Carte onPress={() => aller({ nom: 'courrier', id: c.origine.id })} style={{ padding: 10, marginBottom: 8 }}><Note>En réponse à</Note><T style={s.gras}>{c.origine.numero} · {c.origine.objet}</T></Carte>}
+          {c.reponses.map((x: any) => (
+            <Carte key={x.id} onPress={() => aller({ nom: 'courrier', id: x.id })} style={{ padding: 10, marginBottom: 8 }}><Note>Réponse · {x.statut}</Note><T style={s.gras}>{x.numero} · {x.objet}</T></Carte>
+          ))}
+        </Carte>
+      )}
+    </View>
+  );
+}
+
+const Ligne = ({ libelle, valeur }: { libelle: string; valeur: string }) => (
+  <View style={{ marginBottom: 10 }}><Note>{libelle}</Note><T style={{ fontSize: 15 }}>{valeur}</T></View>
+);
+
+function Etape({ icone, titre, mentions, texte, bas }: { icone: NomIcone; titre: string; mentions?: string[]; texte?: string | null; bas: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.bleuClair, alignItems: 'center', justifyContent: 'center' }}><Icone nom={icone} taille={16} couleur={C.bleu} /></View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <T style={{ fontFamily: P.texteGras, fontSize: 14 }}>{titre}</T>
+        {!!mentions?.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{mentions.map((m) => <Badge key={m} ton={m === 'Urgent' || m === 'Me voir' ? 'danger' : 'marque'} texte={m} />)}</View>}
+        {!!texte && <T style={{ fontSize: 14, lineHeight: 20 }}>{texte}</T>}
+        <Note>{bas}</Note>
+      </View>
+    </View>
+  );
+}
+
+export function NouveauCourrier({ reference, onTermine }: { reference: any; onTermine: (m: string) => void }) {
+  const ref = reference?.courrier ?? { types: ['Lettre'], modes: [], services: [] };
+  const [objet, setObjet] = useState('');
+  const [correspondant, setCorrespondant] = useState('');
+  const [type, setType] = useState<string>(ref.types[0] ?? 'Lettre');
+  const [mode, setMode] = useState<string | null>(null);
+  const [urgent, setUrgent] = useState(false);
+  const [confidentiel, setConfidentiel] = useState(false);
+  const [service, setService] = useState<number | null>(null);
+  const [personne, setPersonne] = useState<number | null>(null);
+  const [consigne, setConsigne] = useState('');
+  const [photo, setPhoto] = useState<Fichier | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [charge, setCharge] = useState(false);
+
+  async function photographier(source: 'camera' | 'galerie') {
+    setErreur(null);
+    try { const p = await choisirPhoto(source, 'courrier'); if (p) setPhoto(p); }
+    catch (e) { setErreur(e instanceof Error ? e.message : "Impossible d'ouvrir l'appareil photo."); }
+  }
+
+  async function enregistrer() {
+    if (!objet.trim() || !correspondant.trim()) { setErreur("Indiquez l'objet et l'expéditeur du courrier."); return; }
+    setCharge(true); setErreur(null);
+    try {
+      const corps: any = { sens: 'entrant', date: aujourdhui(), objet: objet.trim(), correspondant: correspondant.trim(), type, priorite: urgent ? 'Urgente' : 'Normale', confidentiel: confidentiel ? 1 : 0 };
+      if (mode) corps.mode = mode;
+      if (service) corps.departement_id = service;
+      if (personne) corps.affecte_a = personne;
+      if (consigne.trim()) corps.instruction = consigne.trim();
+      const r = await envoyerOuDifferer('/courriers', corps, `Courrier reçu : ${objet.trim()}`, photo ?? undefined);
+      onTermine(r.differe ? 'Pas de réseau : le courrier sera enregistré à la prochaine connexion.' : `Courrier ${r.donnees.numero} enregistré.`);
+    } catch (e) { setErreur(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
+    finally { setCharge(false); }
+  }
+
+  return (
+    <Carte>
+      <Message texte={erreur} />
+      <T style={s.libelle}>Copie du courrier</T>
+      {photo ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 14 }}>
+          <Image source={{ uri: photo.uri }} style={{ width: 72, height: 96, borderRadius: 8, backgroundColor: C.traitFin }} accessibilityLabel="Aperçu du courrier" />
+          <View style={{ flex: 1 }}><T style={{ fontFamily: P.texteMoyen, fontSize: 14 }} numberOfLines={1}>{photo.nom}</T><Note>Sera jointe au courrier</Note></View>
+          <Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Retirer la photo" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icone nom="x" couleur={C.texte2} /></Pressable>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 14 }}>
+          {Platform.OS !== 'web' && (
+            <Pressable onPress={() => photographier('camera')} accessibilityRole="button" accessibilityLabel="Photographier le courrier"
+              style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+              <Icone nom="camera" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Photographier</T>
+            </Pressable>
+          )}
+          <Pressable onPress={() => photographier('galerie')} accessibilityRole="button" accessibilityLabel="Choisir une photo existante"
+            style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+            <Icone nom="image" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Choisir une photo</T>
+          </Pressable>
+        </View>
+      )}
+      <Champ libelle="Objet" value={objet} onChangeText={setObjet} placeholder="Demande de devis pour des caméras" />
+      <Champ libelle="Expéditeur" value={correspondant} onChangeText={setCorrespondant} placeholder="Mairie de Matadi" />
+      <Choix libelle="Type" valeur={type} onChange={setType} options={ref.types.map((t: string) => ({ valeur: t, texte: t }))} />
+      {ref.modes.length > 0 && <Choix libelle="Arrivé par" valeur={mode} onChange={setMode} options={[{ valeur: null, texte: 'Non précisé' }, ...ref.modes.map((m: string) => ({ valeur: m, texte: m }))]} />}
+      <Choix libelle="Priorité" valeur={urgent ? 'u' : 'n'} onChange={(v) => setUrgent(v === 'u')} options={[{ valeur: 'n', texte: 'Normale' }, { valeur: 'u', texte: 'Urgente' }]} />
+      <Orientation services={ref.services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
+      <Champ libelle="Consigne (facultatif)" value={consigne} onChangeText={setConsigne} multiline />
+      <Choix libelle="Confidentialité" valeur={confidentiel ? 'c' : 'n'} onChange={(v) => setConfidentiel(v === 'c')}
+        options={[{ valeur: 'n', texte: 'Normal' }, { valeur: 'c', texte: 'Confidentiel' }]} />
+      <Bouton titre="Enregistrer le courrier" variante="or" icone="check" charge={charge} onPress={enregistrer} />
+    </Carte>
+  );
+}
+
+/** Le courrier est-il accessible sur ce profil ? (pour les raccourcis) */
+export const voitCourrier = () => peut('courrier');

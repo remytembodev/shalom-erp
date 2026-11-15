@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Registre du courrier entrant et sortant. */
 class CourrierController extends Controller
@@ -81,9 +82,8 @@ class CourrierController extends Controller
         ]);
     }
 
-    private function regles(Request $r): array
+    public static function regles(?string $sens): array
     {
-        $sens = $r->input('sens');
 
         return [
             'sens' => 'required|in:entrant,sortant',
@@ -111,17 +111,24 @@ class CourrierController extends Controller
 
     public function store(Request $r)
     {
-        $d = $r->validate($this->regles($r), [
+        $d = $r->validate(self::regles($r->input('sens')), [
             'correspondant.required_without' => "Indiquez l'expéditeur ou le destinataire : une fiche existante ou un nom.",
         ], ['correspondant' => 'correspondant']);
-        $u = $r->user();
+        $d['confidentiel'] = $r->boolean('confidentiel');
+        $c = self::enregistrer($d, $r->user(), $r->file('fichier'));
+
+        return redirect("/courriers/{$c->id}")->with('ok', "Courrier {$c->numero} enregistré.");
+    }
+
+    /** Enregistre un courrier (web et mobile) : numéro, orientation, trace dans le circuit, avertissement du responsable. */
+    public static function enregistrer(array $d, User $u, ?\Illuminate\Http\UploadedFile $fichier = null): Courrier
+    {
         $origine = isset($d['reponse_a']) ? Courrier::find($d['reponse_a']) : null;
         abort_if($origine && ! $origine->visiblePar($u), 403);
 
-        $this->orienter($d);
-        $fichier = $r->file('fichier');
+        self::orienter($d);
         unset($d['fichier']);
-        $d['confidentiel'] = $r->boolean('confidentiel');
+        $d['confidentiel'] = (bool) ($d['confidentiel'] ?? false);
         $d['priorite'] ??= 'Normale';
         $d['statut'] ??= $d['sens'] === 'entrant' ? 'À traiter' : 'Envoyé';
         $d['user_id'] = $u->id;
@@ -130,10 +137,10 @@ class CourrierController extends Controller
             $d['fichier_nom'] = $fichier->getClientOriginalName();
         }
 
-        $c = DB::transaction(function () use ($d, $origine) {
+        $c = DB::transaction(function () use ($d, $origine, $u) {
             $c = Courrier::create($d + ['numero' => Courrier::prochainNumero($d['sens'], (int) substr($d['date'], 0, 4))]);
             if ($c->departement_id || $c->affecte_a || $c->instruction) {
-                $c->tracer($c->departement_id ? 'transfert' : 'imputation', auth()->user(), [
+                $c->tracer($c->departement_id ? 'transfert' : 'imputation', $u, [
                     'texte' => $c->instruction, 'departement_id' => $c->departement_id, 'affecte_a' => $c->affecte_a, 'statut' => $c->statut]);
             }
             // Une réponse envoyée clôt le traitement du courrier reçu
@@ -144,9 +151,9 @@ class CourrierController extends Controller
             return $c;
         });
         Erp::journal('Enregistrement de courrier', 'courrier', $c->id, $c->numero.' · '.$c->objet);
-        $this->prevenir($c, $u);
+        self::prevenir($c, $u);
 
-        return redirect("/courriers/{$c->id}")->with('ok', "Courrier {$c->numero} enregistré.");
+        return $c;
     }
 
     public function show(Request $r, Courrier $courrier)
@@ -171,6 +178,14 @@ class CourrierController extends Controller
         if ($ecrire) {
             $d['confidentiel'] = $r->boolean('confidentiel');
         }
+        self::suivre($courrier, $d, $u);
+
+        return back()->with('ok', 'Courrier mis à jour.');
+    }
+
+    /** Fait avancer un courrier : statut, notes ; le changement d'état est inscrit dans le circuit. */
+    public static function suivre(Courrier $courrier, array $d, User $u): void
+    {
         if (in_array($d['statut'], ['Traité', 'Envoyé', 'Classé'], true) && ! $courrier->traite_le) {
             $d['traite_le'] = today();
         }
@@ -180,39 +195,51 @@ class CourrierController extends Controller
             $courrier->tracer('statut', $u, ['statut' => $courrier->statut]);
         }
         Erp::journal('Suivi de courrier', 'courrier', $courrier->id, $courrier->numero.' · '.$courrier->statut);
-
-        return back()->with('ok', 'Courrier mis à jour.');
     }
 
     /** Annotation de la hiérarchie, avec ou sans réaffectation à un service et à une personne. */
+    public const REGLES_ANNOTATION = [
+        'mentions' => 'nullable|array', 'mentions.*' => 'string',
+        'texte' => 'nullable|string|max:2000',
+        'departement_id' => 'nullable|exists:departements,id',
+        'affecte_a' => 'nullable|exists:users,id',
+        'echeance' => 'nullable|date',
+    ];
+
     public function annoter(Request $r, Courrier $courrier)
     {
         $u = $r->user();
         abort_unless($courrier->reaffectablePar($u), 403);
+        $d = $r->validate(self::REGLES_ANNOTATION + ['mentions.*' => [Rule::in(CourrierAnnotation::MENTIONS)]]);
+
+        return back()->with('ok', self::annoterCourrier($courrier, $d, $r->hasAny(['departement_id', 'affecte_a']), $u));
+    }
+
+    /**
+     * Annotation de la hiérarchie et/ou réaffectation (web et mobile). Renvoie le message de confirmation.
+     * $avecAffectation : la demande contient un choix de service ou de personne (sinon le courrier reste où il est).
+     */
+    public static function annoterCourrier(Courrier $courrier, array $d, bool $avecAffectation, User $u): string
+    {
+        abort_unless($courrier->reaffectablePar($u), 403);
         $annoter = $courrier->annotablePar($u);
-        $d = $r->validate([
-            'mentions' => 'nullable|array', 'mentions.*' => [Rule::in(CourrierAnnotation::MENTIONS)],
-            'texte' => 'nullable|string|max:2000',
-            'departement_id' => 'nullable|exists:departements,id',
-            'affecte_a' => 'nullable|exists:users,id',
-            'echeance' => 'nullable|date',
-        ]);
+        $d['mentions'] = array_values(array_intersect($d['mentions'] ?? [], CourrierAnnotation::MENTIONS));
         $mentions = $annoter ? implode(' · ', $d['mentions'] ?? []) : '';
         $texte = trim((string) ($d['texte'] ?? ''));
         // Sans champ d'affectation dans la demande, le courrier reste où il est
-        $nouveau = $r->hasAny(['departement_id', 'affecte_a'])
+        $nouveau = $avecAffectation
             ? ['departement_id' => $d['departement_id'] ?? null, 'affecte_a' => $d['affecte_a'] ?? null]
             : ['departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a];
-        if ($r->hasAny(['departement_id', 'affecte_a'])) {
-            $this->orienter($nouveau, $courrier);
+        if ($avecAffectation) {
+            self::orienter($nouveau, $courrier);
         }
         $transfert = (int) $nouveau['departement_id'] !== (int) $courrier->departement_id;
         $imputation = (int) $nouveau['affecte_a'] !== (int) $courrier->affecte_a;
         if (! $annoter && ! $transfert && ! $imputation) {
-            return back()->withErrors(['departement_id' => 'Choisissez un autre service ou une autre personne.'])->withInput();
+            throw ValidationException::withMessages(['departement_id' => 'Choisissez un autre service ou une autre personne.']);
         }
         if ($mentions === '' && $texte === '' && ! $transfert && ! $imputation) {
-            return back()->withErrors(['texte' => 'Cochez une mention, écrivez une annotation ou réaffectez le courrier.'])->withInput();
+            throw ValidationException::withMessages(['texte' => 'Cochez une mention, écrivez une annotation ou réaffectez le courrier.']);
         }
 
         DB::transaction(function () use ($courrier, $u, $nouveau, $mentions, $texte, $transfert, $imputation, $d) {
@@ -237,18 +264,17 @@ class CourrierController extends Controller
         });
         Erp::journal('Annotation de courrier', 'courrier', $courrier->id, $courrier->numero.($transfert ? ' · transmis au service '.$courrier->departement?->nom : '').($mentions ? ' · '.$mentions : ''));
         if ($imputation || $transfert) {
-            $this->prevenir($courrier, $u);
+            self::prevenir($courrier, $u);
         }
-        $message = $transfert ? 'Courrier transmis au service '.$courrier->fresh('departement')->departement?->nom.'.' : ($imputation ? 'Courrier réaffecté.' : 'Annotation ajoutée.');
 
-        return back()->with('ok', $message);
+        return $transfert ? 'Courrier transmis au service '.$courrier->fresh('departement')->departement?->nom.'.' : ($imputation ? 'Courrier réaffecté.' : 'Annotation ajoutée.');
     }
 
     /**
      * Cohérence service / personne : la personne choisie doit appartenir au service ;
      * un courrier envoyé à un service sans personne désignée revient au chef de ce service.
      */
-    private function orienter(array &$d, ?Courrier $courrier = null): void
+    public static function orienter(array &$d, ?Courrier $courrier = null): void
     {
         $service = ! empty($d['departement_id']) ? Departement::find($d['departement_id']) : null;
         if (! $service) {
@@ -300,7 +326,7 @@ class CourrierController extends Controller
     }
 
     /** Prévient la personne chargée du courrier (e-mail ou WhatsApp, selon ses préférences). */
-    private function prevenir(Courrier $c, User $auteur): void
+    public static function prevenir(Courrier $c, User $auteur): void
     {
         if (! $c->affecte_a || $c->affecte_a === $auteur->id || $c->sens !== 'entrant') {
             return;

@@ -81,6 +81,13 @@ class MobileController extends Controller
             'categories' => Categorie::where('sens', 'depense')->orderBy('nom')->get(['id', 'nom']),
             'projets' => $u->peut('demandes') ? Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get()
                 ->filter(fn ($p) => $p->modifiablePar($u) || $u->peut('tresorerie', 'w'))->map(fn ($p) => ['id' => $p->id, 'nom' => $p->nom])->values() : [],
+            // Courrier : listes pour l'enregistrement et l'annotation, organigramme pour la réaffectation
+            'courrier' => $u->peut('courrier') ? [
+                'types' => \App\Models\Courrier::TYPES, 'modes' => \App\Models\Courrier::MODES, 'mentions' => \App\Models\CourrierAnnotation::MENTIONS,
+                'services' => \App\Models\Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get()
+                    ->map(fn ($d) => ['id' => $d->id, 'nom' => $d->nom, 'chef' => $d->responsable?->name,
+                        'personnes' => collect([$d->responsable])->filter()->merge($d->membres)->unique('id')->map(fn ($x) => ['id' => $x->id, 'nom' => $x->name])->values()])->values(),
+            ] : null,
         ];
     }
 

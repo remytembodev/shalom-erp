@@ -8,8 +8,13 @@ export type Ecran =
   | { nom: 'calendrier' }
   | { nom: 'recherche' }
   | { nom: 'charge' }
-  | { nom: 'nouvelleDemande' };
+  | { nom: 'nouvelleDemande' }
+  | { nom: 'courriers' }
+  | { nom: 'courrier'; id: number }
+  | { nom: 'nouveauCourrier' }
+  | { nom: 'stock' }
+  | { nom: 'article'; id: number };
 export type Aller = (e: Ecran) => void;
-export type Onglet = 'accueil' | 'prospects' | 'depenses' | 'projets' | 'compte';
+export type Onglet = 'accueil' | 'prospects' | 'courrier' | 'depenses' | 'projets' | 'stock' | 'compte';
 /** Écran mobile correspondant à un résultat renvoyé par le serveur (null : disponible sur le web seulement). */
 export type Cible = { nom: 'tache' | 'projet' | 'prospect'; id: number } | null;

@@ -33,6 +33,8 @@ export const peut = (module: string, niveau: 'r' | 'w' = 'r') => {
   return !!d && (d === true || niveau === 'r' || d === 'rw');
 };
 export const sessionCourante = () => session;
+/** Image protégée du serveur (copie d'un courrier) : adresse et en-tête d'authentification pour <Image>. */
+export const imageProtegee = (chemin: string) => (session ? { uri: `${session.serveur}/api${chemin}`, headers: { Authorization: `Bearer ${session.token}` } } : null);
 export const definirExpiration = (f: () => void) => { surExpiration = f; };
 
 export function normaliserServeur(url: string) {

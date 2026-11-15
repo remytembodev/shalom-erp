@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Article;
+use App\Models\Courrier;
+use App\Models\Departement;
+use App\Models\Projet;
+use App\Models\Tiers;
+use App\Models\User;
+use Database\Seeders\ReferenceSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ApiCourrierStockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        ReferenceSeeder::semer();
+    }
+
+    private function user(string $role, string $suffixe = ''): User
+    {
+        $u = User::create(['name' => ucfirst($role).' '.$suffixe, 'email' => "$role$suffixe@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
+        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+            $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
+        }
+
+        return $u->fresh();
+    }
+
+    public function test_courrier_depuis_le_telephone(): void
+    {
+        Storage::fake();
+        $secretaire = $this->user('secretariat');
+        $direction = $this->user('direction');
+        $chef = $this->user('chef_projet');
+        $tech = Departement::create(['nom' => 'Technique', 'responsable_id' => $chef->id]);
+
+        // Le secrétariat photographie un courrier reçu et le confie à la direction
+        Sanctum::actingAs($secretaire);
+        $this->getJson('/api/reference')->assertOk()->assertJsonPath('courrier.services.0.nom', 'Technique')->assertJsonPath('courrier.services.0.personnes.0.id', $chef->id);
+        $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'correspondant' => 'Mairie de Matadi', 'objet' => 'Autorisation de travaux',
+            'type' => 'Courrier officiel', 'affecte_a' => $direction->id, 'justificatif' => UploadedFile::fake()->image('courrier.jpg')])
+            ->assertCreated()->assertJsonPath('statut', 'À traiter');
+        $c = Courrier::firstOrFail();
+        $this->assertNotNull($c->fichier);
+        $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'objet' => 'Sans expéditeur', 'type' => 'Lettre'])->assertStatus(422);
+
+        // La direction le voit, l'annote et le transmet au service Technique
+        Sanctum::actingAs($direction);
+        $this->getJson('/api/courriers?vue=mes')->assertOk()->assertJsonPath('courriers.0.numero', $c->numero);
+        $fiche = $this->getJson("/api/courriers/{$c->id}")->assertOk()->assertJsonPath('annotable', true)->json();
+        $this->assertSame("/courriers/{$c->id}/copie", $fiche['copie_image']);
+        $this->get("/api/courriers/{$c->id}/copie")->assertOk();
+        $this->postJson("/api/courriers/{$c->id}/annoter", ['mentions' => ['Pour attribution', 'Urgent'], 'texte' => 'À traiter cette semaine', 'departement_id' => $tech->id])
+            ->assertOk()->assertJsonPath('message', 'Courrier transmis au service Technique.')->assertJsonPath('priorite', 'Urgente')->assertJsonPath('responsable', $chef->name);
+        $this->postJson("/api/courriers/{$c->id}/annoter", ['mentions' => ['Inventée']])->assertStatus(422);
+
+        // Le chef du service le fait avancer ; le circuit garde toutes les étapes
+        Sanctum::actingAs($chef);
+        $this->getJson('/api/courriers?vue=service')->assertOk()->assertJsonPath('courriers.0.service', 'Technique');
+        $this->postJson("/api/courriers/{$c->id}/suivi", ['statut' => 'Traité', 'notes' => 'Autorisation obtenue'])->assertOk()->assertJsonPath('statut', 'Traité');
+        $circuit = $this->getJson("/api/courriers/{$c->id}")->json('circuit');
+        $this->assertSame(['imputation', 'transfert', 'statut'], array_column($circuit, 'type'));
+        $this->assertSame(['Pour attribution', 'Urgent'], $circuit[1]['mentions']);
+
+        // Un commercial sans lien avec le courrier ne le voit pas
+        Sanctum::actingAs($this->user('commercial'));
+        $this->getJson("/api/courriers/{$c->id}")->assertForbidden();
+        $this->getJson('/api/courriers?vue=tous')->assertOk()->assertJsonCount(0, 'courriers');
+        $this->postJson('/api/courriers', ['sens' => 'entrant', 'date' => today()->toDateString(), 'correspondant' => 'X', 'objet' => 'Y', 'type' => 'Lettre'])->assertForbidden();
+    }
+
+    public function test_stock_depuis_le_chantier(): void
+    {
+        $chef = $this->user('chef_projet');
+        $commercial = $this->user('commercial');
+        $projet = Projet::create(['nom' => 'Wifi hôtel', 'tiers_id' => Tiers::create(['type' => 'client', 'nom' => 'Hôtel'])->id, 'chef_id' => $chef->id, 'statut' => 'En cours', 'devise' => 'USD', 'montant' => 1000]);
+        $a = Article::create(['reference' => 'ART-0001', 'nom' => 'Borne wifi', 'categorie' => 'Réseau et wifi', 'unite' => 'pièce', 'seuil' => 2]);
+        \App\Support\Stock::mouvement($a, 'entree', ['quantite' => 5, 'prix_unitaire' => 80]);
+
+        Sanctum::actingAs($chef);
+        $this->getJson('/api/stock')->assertOk()->assertJsonPath('articles.0.quantite', 5)->assertJsonPath('articles.0.cmp', 80);
+        $this->getJson("/api/stock/{$a->id}")->assertOk()->assertJsonPath('modifiable', true)->assertJsonPath('projets.0.nom', 'Wifi hôtel');
+        $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => '3,5', 'projet_id' => $projet->id])
+            ->assertCreated()->assertJsonPath('quantite', 1.5)->assertJsonPath('alerte', true);
+        $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => 9])->assertStatus(422)->assertJsonValidationErrors('quantite');
+        $this->getJson('/api/stock?vue=alerte')->assertJsonCount(1, 'articles');
+
+        // Le commercial consulte les quantités, sans prix ni mouvement
+        Sanctum::actingAs($commercial);
+        $liste = $this->getJson('/api/stock')->assertOk()->json('articles.0');
+        $this->assertArrayNotHasKey('cmp', $liste);
+        $this->assertArrayNotHasKey('valeur', $this->getJson("/api/stock/{$a->id}")->json('mouvements.0'));
+        $this->postJson("/api/stock/{$a->id}/mouvements", ['type' => 'sortie', 'quantite' => 1])->assertForbidden();
+        Sanctum::actingAs($this->user('secretariat'));
+        $this->getJson('/api/stock')->assertForbidden();
+    }
+}
