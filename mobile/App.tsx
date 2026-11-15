@@ -5,6 +5,7 @@ import { OpenSans_600SemiBold } from '@expo-google-fonts/open-sans/600SemiBold';
 import { OpenSans_700Bold } from '@expo-google-fonts/open-sans/700Bold';
 import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -21,6 +22,7 @@ import FicheTache, { MesTaches } from './src/ecrans/Tache';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
+import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
@@ -35,8 +37,12 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   demandes: 'Dépenses',
 };
 
+// L'écran natif reste affiché jusqu'à ce que l'animation d'ouverture prenne le relais, sans clignotement
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() {
   const [pret, setPret] = useState(false);
+  const [intro, setIntro] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [policesPretes] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
 
@@ -48,9 +54,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {!pret || !policesPretes ? <View style={{ flex: 1, backgroundColor: C.bleu }} />
-        : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
-        : <Connexion onConnecte={setSession} />}
+      <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
+        {!pret || !policesPretes ? null
+          : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
+          : <Connexion onConnecte={setSession} />}
+        {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
+      </View>
     </SafeAreaProvider>
   );
 }
