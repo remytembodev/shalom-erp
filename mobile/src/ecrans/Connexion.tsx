@@ -48,7 +48,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 28, paddingHorizontal: 24, gap: 18 }}>
-            <Image source={require('../../assets/logo-cercle.png')} style={{ width: 128, height: 128 }} accessibilityLabel="Shalom Ekenge Services" />
+            <Image source={require('../../assets/pilote-symbole.png')} style={{ width: 104, height: 104 }} accessibilityLabel="Ekenge Pilote" />
             <View style={{ alignItems: 'center', gap: 2 }}>
               <T accessibilityRole="header" style={{ fontFamily: P.titreFort, fontSize: 26, color: '#fff', letterSpacing: 0.5 }}>Ekenge <T style={{ fontFamily: P.titreFort, fontSize: 26, color: C.or }}>Pilote</T></T>
               <T style={{ fontSize: 13, color: C.menuTexte }}>L'application de Shalom Ekenge Services</T>

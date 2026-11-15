@@ -584,8 +584,26 @@ dialog.palette form { margin: 0; }
   .papier table { display: block; overflow-x: auto; max-width: 100%; }
 }
 
-/* Nom de l'application sous le logo du menu */
+/* Ancien libellé sous le logo du menu (remplacé par la marque Ekenge Pilote) */
 .menu .logo { display: flex; flex-direction: column; gap: 6px; text-decoration: none; }
 .menu .logo .nom-appli { font-family: var(--titres); font-weight: 700; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--or-sur-bleu); padding-left: 2px; }
 .menu-reduit .menu .logo .nom-appli { display: none; }
 @media (max-width: 900px) { .menu .logo .nom-appli { display: none; } }
+
+/* Marque Ekenge Pilote : symbole aux chevrons + nom */
+.marque-pilote { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.marque-pilote img { flex-shrink: 0; }
+.marque-pilote .mot { display: flex; flex-direction: column; line-height: 1; font-family: var(--titres); }
+.marque-pilote .mot b { font-weight: 800; font-size: 1.12rem; letter-spacing: .04em; color: #fff; }
+.marque-pilote .mot i { font-style: normal; font-weight: 700; font-size: .6rem; letter-spacing: .42em; color: var(--or); margin-top: 5px; padding-left: 1px; }
+.menu .logo.marque-pilote { flex-direction: row; gap: 10px; padding: 2px 0; }
+.menu-reduit .menu .marque-pilote .mot { display: none; }
+.menu-reduit .menu .marque-pilote img { width: 38px; height: 38px; }
+.marque-pilote.grand .mot b { font-size: 2rem; }
+.marque-pilote.grand .mot i { font-size: 1.05rem; margin-top: 8px; }
+.ecran-partage .par-entreprise { position: relative; display: flex; align-items: center; gap: 12px; margin: 0; font-size: .82rem; color: var(--menu-texte); }
+.ecran-partage .par-entreprise img { width: 120px; height: auto; }
+@media (max-width: 900px) { .menu .marque-pilote img { width: 34px; height: 34px; } .menu .marque-pilote .mot b { font-size: .95rem; } }
+.menu .logo.marque-pilote img, .menu-reduit .menu .logo.marque-pilote img { display: block; width: 44px; height: 44px; }
+.menu-reduit .menu .logo.marque-pilote img { width: 38px; height: 38px; }
+@media (max-width: 900px) { .menu .logo.marque-pilote img, .menu-reduit .menu .logo.marque-pilote img { width: 34px; height: 34px; } .menu-reduit .menu .marque-pilote .mot { display: flex; } }
