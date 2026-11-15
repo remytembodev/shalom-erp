@@ -1,10 +1,10 @@
 // Calendrier, recherche globale, Gantt et charge par personne
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { api, aujourdhui, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Cible } from '../nav';
-import { Badge, Bouton, C, Carte, Chargement, Message, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'ok' | 'danger' | 'alerte' | 'marque' | 'neutre'> = { ok: 'ok', danger: 'danger', alerte: 'alerte', marque: 'marque' };
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -25,23 +25,26 @@ export function Calendrier({ aller }: { aller: Aller }) {
   }
   return (
     <View>
-      <View style={[s.ligne, { marginBottom: 10 }]}>
-        <Bouton titre="‹" variante="clair" onPress={() => setMois(decalerMois(mois, -1))} />
-        <T style={[s.gras, { flex: 1, textAlign: 'center', fontSize: 17 }]}>{donnees?.libelle ?? ' '}</T>
-        <Bouton titre="›" variante="clair" onPress={() => setMois(decalerMois(mois, 1))} />
+      <View style={[s.ligne, { marginBottom: 12 }]}>
+        <BoutonIcone icone="chevron-left" libelle="Mois précédent" onPress={() => setMois(decalerMois(mois, -1))} />
+        <Pressable onPress={() => setMois(aujourdhui().slice(0, 7))} accessibilityRole="button" accessibilityLabel="Revenir au mois en cours" style={{ flex: 1, alignItems: 'center' }}>
+          <T style={{ fontFamily: P.titre, fontSize: 18, textTransform: 'capitalize' }}>{donnees?.libelle ?? ' '}</T>
+        </Pressable>
+        <BoutonIcone icone="chevron-right" libelle="Mois suivant" onPress={() => setMois(decalerMois(mois, 1))} />
       </View>
-      <View style={{ marginBottom: 12 }}><Bouton titre={miennes ? 'Voir toutes les échéances' : 'Seulement les miennes'} variante="clair" onPress={() => setMiennes(!miennes)} /></View>
+      <Segment valeur={miennes ? 'miennes' : 'tout'} onChange={(v) => setMiennes(v === 'miennes')} options={[{ valeur: 'tout', texte: 'Toutes' }, { valeur: 'miennes', texte: 'Les miennes' }]} />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
-      {donnees && jours.length === 0 && <Note>Aucune échéance ce mois-ci.</Note>}
+      {donnees && jours.length === 0 && <Vide icone="calendar" texte="Aucune échéance ce mois-ci." />}
       {jours.map(([date, evs]) => (
         <Carte key={date} style={date === aujourdhui() ? { borderColor: C.marque, borderWidth: 2 } : undefined}>
           <Titre>{JOURS[versDate(date).getDay()][0].toUpperCase() + JOURS[versDate(date).getDay()].slice(1)} {Number(date.slice(8, 10))}{date === aujourdhui() ? " — aujourd'hui" : ''}</Titre>
           {evs.map((e, i) => (
-            <Carte key={i} onPress={e.cible ? () => aller(e.cible) : undefined} style={{ padding: 10, marginBottom: 6 }}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Badge ton={TON[e.ton] ?? 'neutre'} texte={e.type} /><T style={{ flex: 1 }}>{e.texte}</T></View>
-              {!e.cible && <Note>Détail disponible sur la version web</Note>}
-            </Carte>
+            <Pressable key={i} onPress={e.cible ? () => aller(e.cible) : undefined} disabled={!e.cible} accessibilityRole={e.cible ? 'button' : undefined}
+              style={({ pressed }) => [{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }, pressed && { opacity: 0.6 }]}>
+              <Badge ton={TON[e.ton] ?? 'neutre'} texte={e.type} /><T style={{ flex: 1 }}>{e.texte}</T>
+              {e.cible && <Icone nom="chevron-right" taille={18} couleur={C.doux} />}
+            </Pressable>
           ))}
         </Carte>
       ))}
@@ -55,26 +58,41 @@ export function Recherche({ aller }: { aller: Aller }) {
   const { donnees, erreur, charge } = useDonnees<any[]>(() => (lance.length >= 2 ? api.get(`/recherche?q=${encodeURIComponent(lance)}`) : Promise.resolve([])), [lance]);
   return (
     <View>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setLance(q.trim())} placeholder="Nom, téléphone, facture, tâche…" returnKeyType="search" autoFocus
-          accessibilityLabel="Rechercher dans Ekenge Pilote" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
-        <Bouton titre="Chercher" onPress={() => setLance(q.trim())} />
-      </View>
+      <BarreRecherche valeur={q} onChange={setQ} onLancer={setLance} placeholder="Nom, téléphone, facture, tâche…" libelle="Rechercher" autoFocus />
       <Message texte={erreur} />
       {charge && lance.length >= 2 && <Chargement />}
-      {!charge && lance.length >= 2 && donnees?.length === 0 && <Note>Aucun résultat pour « {lance} ».</Note>}
-      {lance.length < 2 && <Note>Saisissez au moins deux caractères. La recherche couvre ce que votre profil a le droit de voir.</Note>}
+      {!charge && lance.length >= 2 && donnees?.length === 0 && <Vide icone="inbox" texte={`Aucun résultat pour « ${lance} ».`} />}
+      {lance.length < 2 && <Vide icone="search" texte="Saisissez au moins deux caractères." />}
       {!charge && donnees?.map((g) => (
         <Carte key={g.titre}>
           <Titre>{g.titre}</Titre>
           {g.resultats.map((r: { titre: string; detail: string; cible: Cible }, i: number) => (
-            <Carte key={i} onPress={r.cible ? () => aller(r.cible!) : undefined} style={{ padding: 10, marginBottom: 6 }}>
-              <T style={s.gras}>{r.titre}</T>
-              <Note>{r.detail}{r.cible ? '' : ' · à ouvrir sur la version web'}</Note>
-            </Carte>
+            <Pressable key={i} onPress={r.cible ? () => aller(r.cible!) : undefined} disabled={!r.cible} accessibilityRole={r.cible ? 'button' : undefined}
+              style={({ pressed }) => [s.ligne, { paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }, pressed && { opacity: 0.6 }]}>
+              <View style={{ flex: 1 }}><T style={s.gras}>{r.titre}</T><Note>{r.detail}</Note></View>
+              {r.cible && <Icone nom="chevron-right" taille={18} couleur={C.doux} />}
+            </Pressable>
           ))}
         </Carte>
       ))}
+    </View>
+  );
+}
+
+function BoutonIcone({ icone, libelle, onPress }: { icone: NomIcone; libelle: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} hitSlop={6}
+      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: C.trait }, pressed && { opacity: 0.6 }]}>
+      <Icone nom={icone} couleur={C.bleu} />
+    </Pressable>
+  );
+}
+
+function Vide({ icone, texte }: { icone: NomIcone; texte: string }) {
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 40, gap: 10 }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.bleuClair, alignItems: 'center', justifyContent: 'center' }}><Icone nom={icone} taille={24} couleur={C.bleu} /></View>
+      <T style={{ color: C.texte2, textAlign: 'center' }}>{texte}</T>
     </View>
   );
 }
@@ -93,7 +111,7 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
     return { t, debut, fin: fin < debut ? debut : fin };
   }).sort((a: any, b: any) => a.debut - b.debut);
   const sansDate = p.taches.filter((t: any) => !t.echeance && !t.debut);
-  if (lignes.length === 0) return <Carte><Note>Aucune tâche datée. Les dates se saisissent sur la version web.</Note></Carte>;
+  if (lignes.length === 0) return <Carte><Note>Aucune tâche datée.</Note></Carte>;
 
   const jalons = p.jalons.filter((j: any) => j.echeance);
   const bornes = [...lignes.flatMap((l: any) => [l.debut.getTime(), l.fin.getTime()]), ...jalons.map((j: any) => versDate(j.echeance).getTime())];

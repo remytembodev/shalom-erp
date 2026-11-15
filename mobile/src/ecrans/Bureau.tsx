@@ -1,10 +1,10 @@
 // Fonctions du web reprises sur mobile : notifications, pipeline, opportunité, modification d'une fiche, factures
 import React, { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { api, aujourdhui, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'danger' | 'alerte' | 'neutre'> = { danger: 'danger', alerte: 'alerte' };
 const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
@@ -193,8 +193,7 @@ export function ListeFactures({ aller, version }: { aller: Aller; version: numbe
   const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/factures?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
     <View>
-      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setRecherche(q.trim())} placeholder="Numéro ou client" returnKeyType="search"
-        accessibilityLabel="Rechercher une facture" style={[s.champ, { marginTop: 0, marginBottom: 10 }]} placeholderTextColor="#8A96A8" />
+      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou client" libelle="Rechercher une facture" />
       <Vues vues={[{ cle: 'impayees', libelle: 'À encaisser' }, { cle: 'retard', libelle: 'En retard' }, { cle: 'toutes', libelle: 'Toutes' }]} valeur={vue} onChange={setVue} />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
@@ -250,7 +249,6 @@ export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: str
           <Choix libelle="Mode de paiement" valeur={mode} onChange={setMode} options={[{ valeur: null, texte: 'Non précisé' }, ...f.modes.map((m: string) => ({ valeur: m, texte: m }))]} />
           <Message texte={erreurAction} />
           <Bouton titre="Enregistrer le paiement" variante="or" charge={occupe} onPress={encaisser} />
-          <View style={{ marginTop: 8 }}><Note>Le montant est converti si le compte n'est pas dans la devise de la facture. Le reçu PDF est disponible sur le web.</Note></View>
         </Carte>
       )}
       <Carte>

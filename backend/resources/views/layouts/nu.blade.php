@@ -16,22 +16,17 @@
   <section class="marque" aria-label="{{ \App\Support\Erp::param('entreprise') }}">
     <div class="marque-pilote grand"><img src="/img/pilote.svg" alt="" width="72" height="72"><span class="mot"><b>EKENGE</b><i>PILOTE</i></span></div>
     <div class="accroche">
-      <p class="surtitre">{{ \App\Support\Erp::APPLICATION }} · gestion intégrée</p>
+      <p class="surtitre">Gestion intégrée</p>
       <h2>Protéger aujourd'hui,<br><span>sécuriser demain.</span></h2>
-      <p>Prospects, trésorerie, projets, courrier et stock réunis dans un seul outil, au bureau comme sur le terrain.</p>
+
     </div>
-    <ul>
-      <li><x-icone nom="bouclier" taille="18" style="color:#F28705" />Double authentification</li>
-      <li><x-icone nom="cadenas" taille="18" style="color:#F28705" />Connexion chiffrée</li>
-      <li><x-icone nom="journal" taille="18" style="color:#F28705" />Journal de chaque action</li>
-    </ul>
     <p class="par-entreprise">Une application de <img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="120" height="55"></p>
     <img class="filigrane" src="/img/pilote.svg" alt="" aria-hidden="true">
   </section>
   <section class="formulaire">
     <div>
       @yield('contenu')
-      <p class="pied">{{ \App\Support\Erp::APPLICATION }}, l'application de {{ \App\Support\Erp::param('entreprise') }} · Matadi, RDC</p>
+      <p class="pied">© {{ date('Y') }} {{ \App\Support\Erp::param('entreprise') }}</p>
     </div>
   </section>
 </div>

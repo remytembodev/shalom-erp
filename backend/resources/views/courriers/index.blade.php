@@ -23,7 +23,7 @@
   $tonStatut = ['À traiter' => 'alerte', 'En cours' => 'marque', 'Traité' => 'ok', 'Classé' => '', 'À envoyer' => 'alerte', 'Envoyé' => 'ok'];
 @endphp
 <div class="entete">
-  <div><h1>Courrier</h1><p>Registre des courriers reçus et envoyés, numérotés dans l'ordre d'arrivée.</p></div>
+  <div><h1>Courrier</h1><p>Registre des courriers reçus et envoyés.</p></div>
   <div class="actions">
     <a class="btn clair" href="/courriers?{{ http_build_query(request()->query() + ['format' => 'csv']) }}"><x-icone nom="telecharger" taille="17" />Exporter le registre</a>
     @if ($ecrire)

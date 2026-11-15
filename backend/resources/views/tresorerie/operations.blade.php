@@ -15,7 +15,7 @@
   $sans = fn ($cle) => '/tresorerie/operations?'.http_build_query(request()->except(['page', $cle]));
 @endphp
 <div class="entete">
-  <div><h1>Journal des opérations</h1><p>Aucune écriture n'est supprimée : une erreur se corrige par une annulation, qui reste visible.</p></div>
+  <div><h1>Journal des opérations</h1></div>
   <div class="actions"><a class="btn clair" href="/tresorerie/operations?{{ http_build_query(request()->query() + ['format' => 'csv']) }}"><x-icone nom="telecharger" taille="17" />Exporter</a><button class="btn clair" data-imprimer>Imprimer / PDF</button>
   @if (auth()->user()->peut('tresorerie', 'w'))<a class="btn or" href="/tresorerie#nouvelle-operation"><x-icone nom="plus" taille="17" trait="2.25" />Nouvelle opération</a>@endif</div>
 </div>

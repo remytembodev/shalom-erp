@@ -86,7 +86,7 @@ class SecuriteEtNotificationsTest extends TestCase
         $this->assertTrue(User::first()->verrou_jusqua->isFuture());
         [$u, $erreur] = \App\Support\Connexion::tenter('admin@test.cd', 'motdepasse1');
         $this->assertNull($u);
-        $this->assertStringContainsString('verrouillé', $erreur);
+        $this->assertSame(\App\Support\Connexion::MSG_ATTENDRE, $erreur); // message neutre, sans durée ni nombre d'essais
         // Et la 11e tentative de la minute est de toute façon bloquée par la limite anti-attaque
         $this->post('/connexion', ['email' => 'admin@test.cd', 'password' => 'motdepasse1'])->assertStatus(429);
         $this->assertGuest();
@@ -172,5 +172,27 @@ class SecuriteEtNotificationsTest extends TestCase
 
         // Le commercial ne peut ni télécharger ni envoyer une facture
         $this->actingAs($this->user('commercial'))->get("/factures/{$f->id}/pdf")->assertForbidden();
+    }
+
+    public function test_la_connexion_ne_revele_pas_si_un_compte_existe(): void
+    {
+        $this->user('commercial');
+        [, $inconnu] = \App\Support\Connexion::tenter('personne@test.cd', 'nimporte');
+        [, $faux] = \App\Support\Connexion::tenter('commercial@test.cd', 'nimporte');
+        $this->assertSame($inconnu, $faux);
+        // Après 5 essais, même réponse pour une adresse inconnue que pour un compte réel verrouillé
+        for ($i = 0; $i < 5; $i++) {
+            \App\Support\Connexion::tenter('personne@test.cd', 'x');
+            \App\Support\Connexion::tenter('commercial@test.cd', 'x');
+        }
+        [, $a] = \App\Support\Connexion::tenter('personne@test.cd', 'x');
+        [, $b] = \App\Support\Connexion::tenter('commercial@test.cd', 'motdepasse1');
+        $this->assertSame(\App\Support\Connexion::MSG_ATTENDRE, $a);
+        $this->assertSame($a, $b);
+        // Pages : rien sur la politique de sécurité, en-têtes de protection, pas de version du serveur
+        $page = $this->get('/connexion');
+        $page->assertDontSee('6 chiffres')->assertDontSee('direction')->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertFalse($page->headers->has('X-Powered-By'));
+        $this->get('/page-inexistante')->assertNotFound()->assertSee('Page introuvable')->assertDontSee('Laravel')->assertDontSee('Symfony');
     }
 }

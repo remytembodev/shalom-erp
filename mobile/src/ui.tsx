@@ -65,6 +65,44 @@ export function Champ({ libelle, ...props }: TextInputProps & { libelle: string 
   );
 }
 
+/** Barre de recherche : loupe, effacement, lancement au clavier (et dès qu'on efface). */
+export function BarreRecherche({ valeur, onChange, onLancer, placeholder, libelle, autoFocus }: {
+  valeur: string; onChange: (v: string) => void; onLancer: (v: string) => void; placeholder: string; libelle: string; autoFocus?: boolean;
+}) {
+  const [focus, setFocus] = React.useState(false);
+  return (
+    <View style={[s.recherche, focus && s.champFocus]}>
+      <Icone nom="search" taille={18} couleur={C.doux} />
+      <TextInput value={valeur} onChangeText={onChange} onSubmitEditing={() => onLancer(valeur.trim())} placeholder={placeholder} placeholderTextColor="#8A96A8"
+        returnKeyType="search" autoFocus={autoFocus} autoCorrect={false} accessibilityLabel={libelle} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+        style={[{ flex: 1, minHeight: 46, fontSize: 16, fontFamily: P.texte, color: C.texte, paddingHorizontal: 8 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+      {valeur !== '' && (
+        <Pressable onPress={() => { onChange(''); onLancer(''); }} accessibilityRole="button" accessibilityLabel="Effacer la recherche" hitSlop={10}
+          style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.traitFin }}>
+          <Icone nom="x" taille={16} couleur={C.texte2} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Choix exclusif compact (deux à quatre options), façon iOS/Material. */
+export function Segment<V extends string>({ options, valeur, onChange }: { options: { valeur: V; texte: string }[]; valeur: V; onChange: (v: V) => void }) {
+  return (
+    <View accessibilityRole="tablist" style={s.segment}>
+      {options.map((o) => {
+        const actif = o.valeur === valeur;
+        return (
+          <Pressable key={o.valeur} onPress={() => { vibrer(); onChange(o.valeur); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
+            style={[s.segmentOption, actif && s.segmentActif]}>
+            <Text style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texteMoyen, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Retour tactile discret ; sans effet sur le web. */
 export function vibrer(type: 'succes' | 'erreur' | 'leger' = 'leger') {
   if (Platform.OS === 'web') return;
@@ -333,4 +371,8 @@ export const s = StyleSheet.create({
   ligne: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   chiffre: { fontSize: 24, fontFamily: P.titre, color: C.texte, fontVariant: ['tabular-nums'] },
   page: { padding: 16, paddingBottom: 40 },
+  recherche: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.champ, borderRadius: 14, paddingLeft: 14, paddingRight: 8, backgroundColor: '#fff', marginBottom: 12 },
+  segment: { flexDirection: 'row', backgroundColor: C.traitFin, borderRadius: 12, padding: 3, marginBottom: 12 },
+  segmentOption: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segmentActif: { backgroundColor: '#fff', shadowColor: '#0B1F3A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
 });

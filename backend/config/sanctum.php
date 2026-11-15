@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Jeton de l'application mobile valable 30 jours ; au-delà, nouvelle connexion
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 30),
 
     /*
     |--------------------------------------------------------------------------

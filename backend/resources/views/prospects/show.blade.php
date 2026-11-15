@@ -104,7 +104,6 @@
         @endif
       @else
         <span class="surtitre alerte"><x-icone nom="alerte" taille="14" trait="2" />Aucune prochaine action</span>
-        <p class="note" style="margin:8px 0 12px">Une fiche sans relance planifiée finit souvent oubliée.</p>
         @if ($modifiable)<button type="button" class="btn" data-ouvrir="planifier"><x-icone nom="plus" taille="16" />Planifier une relance</button>@endif
       @endif
       @if ($faites->isNotEmpty())
@@ -179,7 +178,6 @@
     <div class="champs-panneau">
       <label>Prochaine action<input name="libelle" value="{{ old('libelle') }}" placeholder="Rappeler pour le devis" required></label>
       <label>Date<input type="date" name="echeance" value="{{ old('echeance', today()->addDays(3)->toDateString()) }}" min="{{ today()->toDateString() }}" data-raccourcis="futur" required></label>
-      <p class="note">Le jour venu, la relance apparaîtra sous la cloche et dans le tableau de bord.</p>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Planifier</button></div>
   </form>

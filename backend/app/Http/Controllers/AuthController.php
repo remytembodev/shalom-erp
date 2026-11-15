@@ -89,7 +89,7 @@ class AuthController extends Controller
             if (Connexion::echecCode($u)) {
                 $r->session()->forget('connexion_2fa');
 
-                return redirect('/connexion')->withErrors(['email' => 'Trop de codes incorrects : compte verrouillé '.Connexion::VERROU_MINUTES.' minutes.']);
+                return redirect('/connexion')->withErrors(['email' => Connexion::MSG_ATTENDRE]);
             }
 
             return back()->withErrors(['code' => 'Code incorrect.']);

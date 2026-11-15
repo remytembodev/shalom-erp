@@ -1,8 +1,8 @@
 import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { fmt, jour, peut } from '../api';
 import { Aller, Onglet } from '../nav';
-import { Badge, Balayable, Barre, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
@@ -11,7 +11,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
   const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="toolbar" style={{ marginBottom: 16, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 4, flexGrow: 1, justifyContent: 'space-around' }}>
+      <View accessibilityRole="toolbar" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginBottom: 18, marginHorizontal: -4 }}>
         {peut('prospects', 'w') && <Raccourci icone="user-plus" libelle="Prospect" cle onPress={() => aller({ nom: 'nouveauProspect' })} />}
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
@@ -21,7 +21,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {peut('courrier') && !onglets.includes('courrier') && <Raccourci icone="mail" libelle="Courrier" onPress={() => aller({ nom: 'courriers' })} />}
         {peut('stock') && !onglets.includes('stock') && <Raccourci icone="package" libelle="Stock" onPress={() => aller({ nom: 'stock' })} />}
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
-      </ScrollView>
+      </View>
       {(t || d.pipeline) && (
         <View accessibilityRole="radiogroup" accessibilityLabel="Période" style={{ flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: '#E3E8EF', marginBottom: 14 }}>
           {PERIODES.map((p) => {
@@ -35,7 +35,15 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
           })}
         </View>
       )}
-      {d.alertes.map((a: string, i: number) => <Message key={i} texte={a} ton="alerte" />)}
+      {d.alertes.length > 0 && (
+        <View accessibilityRole="alert" style={{ backgroundColor: C.alerteFond, borderRadius: 14, borderWidth: 1, borderColor: '#F7D9AE', padding: 12, marginBottom: 12, gap: 8 }}>
+          {d.alertes.map((a: string, i: number) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Icone nom="alert-triangle" taille={16} couleur={C.alerte} /><T style={{ flex: 1, fontSize: 14, color: C.alerte }}>{a}</T>
+            </View>
+          ))}
+        </View>
+      )}
 
       {t && (
         <Carte style={{ backgroundColor: C.bleu, borderColor: C.bleu }}>
@@ -144,11 +152,11 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
 
 function Raccourci({ icone, libelle, onPress, cle }: { icone: NomIcone; libelle: string; onPress: () => void; cle?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 64, paddingVertical: 4 }, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }, pressed && { opacity: 0.7 }]}>
       <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cle ? C.or : '#fff', borderWidth: cle ? 0 : 1, borderColor: C.trait }}>
         <Icone nom={icone} taille={22} couleur={C.bleu} />
       </View>
-      <T style={{ fontSize: 12, fontFamily: P.texteMoyen }}>{libelle}</T>
+      <T style={{ fontSize: 12, fontFamily: P.texteMoyen, textAlign: 'center' }} numberOfLines={1}>{libelle}</T>
     </Pressable>
   );
 }

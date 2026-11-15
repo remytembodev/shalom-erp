@@ -1,4 +1,4 @@
-// Client de l'API Laravel, stockage du jeton et file d'attente hors connexion
+// Client de l'API, stockage du jeton et file d'attente hors connexion
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -43,7 +43,11 @@ export function normaliserServeur(url: string) {
   return u;
 }
 
+/** Ancienne file commune à tous les comptes (versions précédentes) : son auteur est inconnu, elle est supprimée. */
+const purgerAncienneFile = () => AsyncStorage.removeItem(CLE_FILE).catch(() => {});
+
 export async function chargerSession(): Promise<Session | null> {
+  purgerAncienneFile();
   try {
     const brut = await coffre.lire(CLE_SESSION);
     session = brut ? JSON.parse(brut) : null;
@@ -95,12 +99,9 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
 export async function connecter(serveurSaisi: string, email: string, password: string, code?: string): Promise<Session> {
   const serveur = normaliserServeur(serveurSaisi);
   const r = await requete(serveur, '/connexion', { methode: 'POST', corps: { email, password, appareil: `Mobile ${Platform.OS}`, ...(code ? { code } : {}) } });
-  // Le serveur a répondu sans jeton : ce n'est pas l'ERP (souvent le port d'Expo au lieu de celui de Laravel)
+  // Le serveur a répondu sans jeton : l'adresse ne correspond pas au serveur d'Ekenge Pilote
   if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
-    const port = serveur.match(/:(\d+)$/)?.[1];
-    throw new ErreurApi(port && ['8081', '19000', '19006'].includes(port)
-      ? `Le port ${port} est celui d'Expo, pas celui d'Ekenge Pilote. Utilisez le port du serveur Laravel, en général 8000 : ${serveur.replace(/:\d+$/, ':8000')}`
-      : `L'adresse « ${serveur} » répond, mais ce n'est pas Ekenge Pilote. Vérifiez l'adresse du serveur.`, 0);
+    throw new ErreurApi("Adresse du serveur incorrecte. Vérifiez-la auprès de l'administrateur.", 0);
   }
   session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
@@ -136,10 +137,18 @@ export const api = {
 // --- File d'attente : une saisie faite sans réseau est conservée puis envoyée plus tard ---
 export type EnAttente = { id: string; chemin: string; corps: any; libelle: string; date: string; erreur?: string; fichier?: Fichier };
 
+/**
+ * File propre à chaque compte (et à chaque serveur) : sur un téléphone partagé, personne ne voit
+ * ni n'envoie les saisies d'un autre. Sans session ouverte, il n'y a pas de file.
+ */
+const cleFile = () => (session ? `${CLE_FILE}:${session.utilisateur.id}@${session.serveur}` : null);
+
 export async function fileAttente(): Promise<EnAttente[]> {
-  try { return JSON.parse((await AsyncStorage.getItem(CLE_FILE)) ?? '[]'); } catch { return []; }
+  const cle = cleFile();
+  if (!cle) return [];
+  try { return JSON.parse((await AsyncStorage.getItem(cle)) ?? '[]'); } catch { return []; }
 }
-const ecrireFile = (f: EnAttente[]) => AsyncStorage.setItem(CLE_FILE, JSON.stringify(f));
+const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, JSON.stringify(f)); };
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
 export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
@@ -147,6 +156,7 @@ export async function envoyerOuDifferer(chemin: string, corps: any, libelle: str
     return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps) };
   } catch (e) {
     if (!(e instanceof ErreurReseau)) throw e;
+    if (!cleFile()) throw e;
     const f = await fileAttente();
     f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString(), ...(fichier ? { fichier } : {}) });
     await ecrireFile(f);

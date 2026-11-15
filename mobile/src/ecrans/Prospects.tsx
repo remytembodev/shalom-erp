@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, TextInput, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
   const [q, setQ] = useState('');
@@ -11,11 +11,7 @@ export function ListeProspects({ aller, version }: { aller: Aller; version: numb
   const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/prospects?q=${encodeURIComponent(recherche)}`), [recherche, version]);
   return (
     <View>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setRecherche(q)} placeholder="Nom, contact ou téléphone" returnKeyType="search"
-          accessibilityLabel="Rechercher un prospect" style={[s.champ, { flex: 1, marginTop: 0 }]} placeholderTextColor="#9aa8a4" />
-        <Bouton titre="Chercher" variante="clair" onPress={() => setRecherche(q)} />
-      </View>
+      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou téléphone" libelle="Rechercher un prospect" />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees?.length === 0 && <Note>Aucune fiche ne correspond.</Note>}
@@ -151,7 +147,6 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
               <Badge ton={o.etape === 'Gagné' ? 'ok' : o.etape === 'Perdu' ? 'danger' : 'marque'} texte={o.etape} />
             </View>
           ))}
-          <Note>Les devis et le changement d'étape se font sur la version web.</Note>
         </Carte>
       )}
     </View>

@@ -93,7 +93,6 @@
           <label>Poste budgétaire<select name="poste"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected(old('poste') === $po)>{{ $po }}</option>@endforeach</select></label>
         </div>
       </details>
-      <p class="note">Une dépense supérieure à {{ fmt(\App\Support\Erp::param('seuil_validation_usd'), 'USD') }} doit passer par une <a href="/demandes">demande de dépense</a> approuvée par la direction.</p>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer l'opération</button></div>
   </form>
@@ -120,7 +119,6 @@
     <div class="champs-panneau">
       <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" data-raccourcis required></label>
       <label>1 USD = … CDF<input name="usd_cdf" value="{{ old('usd_cdf', $taux) }}" inputmode="decimal" required></label>
-      <p class="note">Ce taux sert à consolider les soldes en USD et à convertir les transferts entre devises.</p>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer le taux</button></div>
   </form>

@@ -28,14 +28,6 @@
         <label>N° de bon<input name="reference" value="{{ $val('reference') }}"></label>
       @endif
       <label>{{ $type === 'inventaire' ? "Raison de l'écart" : 'Motif' }}<input name="motif" value="{{ $val('motif') }}" @if ($type === 'inventaire') required placeholder="Ex. : comptage du 30/11, casse constatée" @else placeholder="Facultatif" @endif></label>
-      <p class="note">
-        @switch($type)
-          @case('entree') Le coût moyen de l'article est recalculé avec ce prix d'achat. @break
-          @case('sortie') La sortie est valorisée au coût moyen du moment. Elle est refusée si le stock est insuffisant. @break
-          @case('retour') Le matériel non utilisé revient en stock au coût moyen du moment. @break
-          @default La quantité comptée remplace la quantité théorique ; l'écart est conservé dans l'historique.
-        @endswitch
-      </p>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">{{ $boutons[$type] }}</button></div>
   </form>

@@ -143,7 +143,6 @@
       <h3 style="margin:4px 0 -4px">{{ $annoter ? 'Réaffecter (facultatif)' : 'Réaffecter' }}</h3>
       @include('courriers._orientation', ['prefixe' => 'annoter', 'serviceChoisi' => old('departement_id', $c->departement_id), 'personneChoisie' => old('affecte_a', $c->affecte_a)])
       @if ($entrant)<label>Nouvelle date limite de réponse<input type="date" name="echeance" value="{{ old('echeance') }}" min="{{ today()->toDateString() }}" data-raccourcis="futur"></label>@endif
-      <p class="note">Le courrier transmis à un service sans personne désignée revient au chef de ce service. La personne qui reçoit le courrier est prévenue par e-mail ou WhatsApp, selon ses préférences. Chaque annotation reste visible dans le circuit du courrier.</p>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer</button></div>
   </form>
@@ -165,7 +164,6 @@
       <label style="display:flex;align-items:center;font-weight:400"><input type="checkbox" name="confidentiel" value="1" @checked(old('confidentiel', $c->confidentiel))>Confidentiel</label>
       @endif
       <label>Notes de suivi<textarea name="notes" rows="5" placeholder="Ce qui a été fait, où en est le dossier…">{{ old('notes', $c->notes) }}</textarea></label>
-      @if ($reaffecter)<p class="note">Pour confier le courrier à un autre service ou à une autre personne, utilisez « {{ $annoter ? 'Annoter / réaffecter' : 'Réaffecter' }} ».</p>@endif
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer</button></div>
   </form>

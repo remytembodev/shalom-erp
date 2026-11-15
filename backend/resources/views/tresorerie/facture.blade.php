@@ -28,7 +28,7 @@
     <label>Mode<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option>{{ $m }}</option>@endforeach</select></label>
     <button class="btn or">Encaisser</button>
   </form>
-  <p class="note">Acompte ou paiement partiel possible. Si le compte est dans une autre devise, la conversion se fait au taux du jour.</p>
+  <p class="note">Paiement partiel possible.</p>
 </div>
 @endif
 <div class="papier">

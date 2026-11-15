@@ -127,7 +127,7 @@
         @endforeach
         <tfoot><tr><td>Total</td><td></td><td class="n">{{ fmt($materiel->sum('valeur')) }}</td></tr></tfoot>
       </table>
-      <p class="note">Valeur au coût moyen du stock au moment de la sortie, retours déduits. Ce matériel, acheté auparavant pour le stock, ne figure pas dans les dépenses de trésorerie du projet.</p>
+      <p class="note">Valeur au coût moyen, retours déduits.</p>
     @endif
   </div>
   @endif

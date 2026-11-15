@@ -35,7 +35,7 @@ class MobileController extends Controller
             return response()->json(['message' => $erreur], 422);
         }
         if (DeuxFacteurs::obligatoire($u) && ! DeuxFacteurs::actif($u)) {
-            return response()->json(['message' => "Votre profil exige la double authentification. Activez-la d'abord dans « Ma sécurité » sur la version web."], 422);
+            return response()->json(['message' => "Activez d'abord la double authentification depuis la version web (Ma sécurité)."], 422);
         }
         if (DeuxFacteurs::actif($u)) {
             if (! $r->filled('code')) {
@@ -44,7 +44,7 @@ class MobileController extends Controller
             if (! DeuxFacteurs::valider($u, $r->input('code'))) {
                 $verrou = Connexion::echecCode($u);
 
-                return response()->json(['message' => $verrou ? 'Trop de codes incorrects : compte verrouillé '.Connexion::VERROU_MINUTES.' minutes.' : 'Code incorrect.', 'code_requis' => ! $verrou], 422);
+                return response()->json(['message' => $verrou ? Connexion::MSG_ATTENDRE : 'Code incorrect.', 'code_requis' => ! $verrou], 422);
             }
             Connexion::reussite($u);
         }
@@ -83,8 +83,9 @@ class MobileController extends Controller
                 ->filter(fn ($p) => $p->modifiablePar($u) || $u->peut('tresorerie', 'w'))->map(fn ($p) => ['id' => $p->id, 'nom' => $p->nom])->values() : [],
             // Courrier : listes pour l'enregistrement et l'annotation, organigramme pour la réaffectation
             'courrier' => $u->peut('courrier') ? [
+                // L'organigramme (services et membres) ne sert qu'à qui peut orienter ou réaffecter un courrier
                 'types' => \App\Models\Courrier::TYPES, 'modes' => \App\Models\Courrier::MODES, 'mentions' => \App\Models\CourrierAnnotation::MENTIONS,
-                'services' => \App\Models\Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get()
+                'services' => ! ($u->peut('courrier', 'w') || in_array($u->role, \App\Models\Courrier::VOIENT_CONFIDENTIEL, true) || \App\Models\Departement::where('responsable_id', $u->id)->exists()) ? [] : \App\Models\Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get()
                     ->map(fn ($d) => ['id' => $d->id, 'nom' => $d->nom, 'chef' => $d->responsable?->name,
                         'personnes' => collect([$d->responsable])->filter()->merge($d->membres)->unique('id')->map(fn ($x) => ['id' => $x->id, 'nom' => $x->name])->values()])->values(),
             ] : null,

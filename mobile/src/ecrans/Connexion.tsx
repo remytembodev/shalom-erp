@@ -32,7 +32,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         setCode('');
       } else if (e instanceof ErreurApi && (e.statut === 404 || e.statut === 405)) {
         // Le serveur répond, mais ce n'est pas l'ERP (site web, ancien CRM, adresse incomplète)
-        setErreur(`Ekenge Pilote ne répond pas à l'adresse « ${serveur.trim()} ». Vérifiez l'adresse du serveur : en essai sur un ordinateur, c'est par exemple http://192.168.1.20:8000.`);
+        setErreur("Adresse du serveur incorrecte. Vérifiez-la auprès de l'administrateur.");
         setModifierServeur(true);
         setCodeRequis(false);
       } else {

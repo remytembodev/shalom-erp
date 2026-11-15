@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
-import { Bouton, Carte, Message, Note, P, T, Titre, s } from '../ui';
+import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
+
+const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join('');
 
 export default function Compte({ session, onDeconnexion, onMessage, version }: { session: Session; onDeconnexion: () => void; onMessage: (m: string) => void; version: number }) {
   const [file, setFile] = useState<EnAttente[]>([]);
   const [charge, setCharge] = useState(false);
   useEffect(() => { fileAttente().then(setFile); }, [version]);
+  const u = session.utilisateur;
 
   async function envoyer() {
     setCharge(true);
@@ -18,25 +21,54 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
 
   return (
     <View>
-      <Carte>
-        <T style={[s.gras, { fontSize: 18 }]}>{session.utilisateur.nom}</T>
-        <Note>{session.utilisateur.role_libelle} · {session.utilisateur.email}</Note>
-        <Note>{session.entreprise} — {session.serveur}</Note>
+      <Carte style={{ alignItems: 'center', paddingVertical: 24 }}>
+        <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.bleu, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+          <T style={{ color: '#fff', fontFamily: P.titre, fontSize: 26 }}>{initiales(u.nom)}</T>
+        </View>
+        <T style={{ fontFamily: P.titre, fontSize: 19, textAlign: 'center' }}>{u.nom}</T>
+        <View style={{ marginTop: 6 }}><Badge ton="marque" texte={u.role_libelle} /></View>
       </Carte>
+
+      <Carte style={{ paddingVertical: 4 }}>
+        <Ligne icone="mail" libelle="E-mail" valeur={u.email} />
+        <Ligne icone="briefcase" libelle="Entreprise" valeur={session.entreprise} />
+        <Ligne icone="server" libelle="Serveur" valeur={session.serveur.replace(/^https?:\/\//, '')} dernier />
+      </Carte>
+
       <Carte>
-        <Titre>Saisies en attente d'envoi</Titre>
-        {file.length === 0 && <Note>Aucune. Toutes vos saisies sont sur le serveur.</Note>}
-        {file.map((e) => (
-          <View key={e.id} style={{ marginBottom: 10 }}>
-            <T>{e.libelle}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Titre>Saisies hors ligne</Titre>
+          {file.length > 0 && <Badge ton="alerte" texte={String(file.length)} />}
+        </View>
+        {file.length === 0 && (
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Icone nom="check-circle" taille={18} couleur={C.ok} /><Note>Tout est synchronisé.</Note>
+          </View>
+        )}
+        {file.map((e, i) => (
+          <View key={e.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }}>
+            <T style={{ fontFamily: P.texteMoyen }}>{e.libelle}</T>
             {e.erreur
-              ? <><Message texte={`Refusée par le serveur : ${e.erreur}`} /><Bouton titre="Retirer cette saisie" variante="danger" onPress={async () => { await retirerEnAttente(e.id); setFile(await fileAttente()); }} /></>
+              ? <><Message texte={`Refusée : ${e.erreur}`} /><Bouton titre="Retirer cette saisie" variante="danger" onPress={async () => { await retirerEnAttente(e.id); setFile(await fileAttente()); }} /></>
               : <Note>En attente de réseau</Note>}
           </View>
         ))}
-        {file.some((e) => !e.erreur) && <Bouton titre="Envoyer maintenant" onPress={envoyer} charge={charge} />}
+        {file.some((e) => !e.erreur) && <View style={{ marginTop: 6 }}><Bouton titre="Envoyer maintenant" icone="upload-cloud" onPress={envoyer} charge={charge} /></View>}
       </Carte>
-      <Bouton titre="Se déconnecter" variante="clair" onPress={onDeconnexion} />
+
+      <Pressable onPress={onDeconnexion} accessibilityRole="button" accessibilityLabel="Se déconnecter"
+        style={({ pressed }) => [{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: '#E8A39C', backgroundColor: '#fff' }, pressed && { opacity: 0.6 }]}>
+        <Icone nom="log-out" taille={18} couleur={C.danger} /><T style={{ color: C.danger, fontFamily: P.texteGras }}>Se déconnecter</T>
+      </Pressable>
+    </View>
+  );
+}
+
+function Ligne({ icone, libelle, valeur, dernier }: { icone: NomIcone; libelle: string; valeur: string; dernier?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: dernier ? 0 : 1, borderBottomColor: C.traitFin }}>
+      <Icone nom={icone} taille={18} couleur={C.doux} />
+      <View style={{ flex: 1 }}><Note>{libelle}</Note><T numberOfLines={1}>{valeur}</T></View>
     </View>
   );
 }

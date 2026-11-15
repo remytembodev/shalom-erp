@@ -18,7 +18,7 @@
     @endforelse
     <form method="post" action="/taches/{{ $t->id }}/commentaires">@csrf
       <label>Ajouter un commentaire<textarea name="texte" rows="2" required></textarea></label>
-      <p><button class="btn">Publier</button> <span class="note">Le responsable, le chef de projet et les participants sont prévenus par e-mail.</span></p>
+      <p><button class="btn">Publier</button></p>
     </form>
   </div>
   <div class="carte">

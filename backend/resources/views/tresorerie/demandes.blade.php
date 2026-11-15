@@ -3,7 +3,7 @@
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Dépenses</span>@endsection
 @section('contenu')
 @php $u = auth()->user(); @endphp
-<div class="entete"><div><h1>Demandes de dépense</h1><p>Jusqu'à {{ fmt(\App\Support\Erp::param('seuil_validation_usd'), 'USD') }}, la demande est approuvée d'office ; au-delà, un valideur doit l'approuver. Personne ne valide ni ne décaisse sa propre demande, et toute demande d'une personne qui tient la caisse doit être validée.</p></div>
+<div class="entete"><div><h1>Demandes de dépense</h1><p>Vos demandes de dépense et leur suivi.</p></div>
   <div class="actions"><button type="button" class="btn or" data-ouvrir="nouvelle-demande"><x-icone nom="plus" taille="17" trait="2.25" />Nouvelle demande</button></div></div>
 <x-panneau id="nouvelle-demande" titre="Nouvelle demande de dépense">
   <form method="post" action="/demandes" enctype="multipart/form-data">@csrf<input type="hidden" name="_panneau" value="nouvelle-demande">

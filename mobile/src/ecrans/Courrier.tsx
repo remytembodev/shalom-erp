@@ -1,11 +1,11 @@
 // Courrier : courriers confiés, fiche avec circuit, annotation et réaffectation, enregistrement d'un courrier pris en photo
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { api, aujourdhui, envoyerOuDifferer, Fichier, imageProtegee, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, OrigineCourrier } from '../nav';
 import { choisirPhoto } from '../photo';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
 
 const TON_STATUT: Record<string, 'alerte' | 'marque' | 'ok' | 'neutre'> = { 'À traiter': 'alerte', 'En cours': 'marque', 'Traité': 'ok', 'Classé': 'neutre', 'À envoyer': 'alerte', 'Envoyé': 'ok' };
 const ICONE_ETAPE: Record<string, NomIcone> = { annotation: 'edit-3', imputation: 'user', transfert: 'repeat', statut: 'check' };
@@ -51,8 +51,7 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
     <View>
-      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setRecherche(q.trim())} placeholder="Numéro, objet, correspondant" returnKeyType="search"
-        accessibilityLabel="Rechercher un courrier" style={[s.champ, { marginTop: 0, marginBottom: 10 }]} placeholderTextColor="#8A96A8" />
+      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => {
           const actif = v.cle === vue;
@@ -161,7 +160,6 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
             </>
           )}
           <Orientation services={services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
-          <Note>Sans personne désignée, le courrier revient au chef du service, qui est prévenu.</Note>
           <View style={{ marginTop: 10 }}><Message texte={erreurAction} /></View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
             <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => setOuvert(false)} /></View>
@@ -184,7 +182,7 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
         <Carte>
           <Titre>Copie du courrier</Titre>
           {image ? <Image source={image} resizeMode="contain" style={{ width: '100%', height: 420, borderRadius: 10, backgroundColor: C.traitFin }} accessibilityLabel={`Copie du courrier ${c.numero}`} />
-            : <Note>La copie est un document PDF ou Word : ouvrez-la depuis la version web.</Note>}
+            : <Note>Copie disponible sur la version web.</Note>}
         </Carte>
       )}
 

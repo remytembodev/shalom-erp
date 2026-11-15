@@ -12,15 +12,34 @@ class Connexion
 
     public const VERROU_MINUTES = 15;
 
+    /** Messages volontairement identiques, que le compte existe ou non : rien n'aide à deviner une adresse valide. */
+    public const MSG_INCORRECT = 'Identifiant ou mot de passe incorrect.';
+
+    public const MSG_ATTENDRE = 'Connexion impossible pour le moment. Réessayez plus tard.';
+
+    /** Empreinte factice : une adresse inconnue coûte le même temps de calcul qu'une adresse réelle. */
+    private const LEURRE = '$2y$12$fVPh.DJ/3xEzaj6/HlcVpeFy4cLZqygIgajbdWkg4VwnsRD8aR/7.';
+
     /** @return array{0: ?User, 1: ?string} utilisateur ou message d'erreur */
     public static function tenter(?string $email, ?string $mdp): array
     {
-        $u = User::where('email', mb_strtolower(trim((string) $email)))->first();
+        $adresse = mb_strtolower(trim((string) $email));
+        // Limite par adresse, y compris pour une adresse inconnue : le comportement ne trahit pas l'existence d'un compte
+        $cle = 'connexion:'.sha1($adresse);
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($cle, self::MAX_ECHECS)) {
+            return [null, self::MSG_ATTENDRE];
+        }
+        $u = User::where('email', $adresse)->first();
         if (! $u || ! $u->actif) {
-            return [null, 'Identifiant ou mot de passe incorrect.'];
+            Hash::check((string) $mdp, self::LEURRE);
+            \Illuminate\Support\Facades\RateLimiter::hit($cle, self::VERROU_MINUTES * 60);
+
+            return [null, self::MSG_INCORRECT];
         }
         if ($u->verrou_jusqua && $u->verrou_jusqua->isFuture()) {
-            return [null, 'Compte verrouillé après '.self::MAX_ECHECS.' échecs. Réessayez dans '.self::VERROU_MINUTES.' minutes.'];
+            Hash::check((string) $mdp, self::LEURRE);
+
+            return [null, self::MSG_ATTENDRE];
         }
         if (! Hash::check((string) $mdp, $u->password)) {
             $echecs = $u->echecs + 1;
@@ -28,7 +47,7 @@ class Connexion
             $u->update(['echecs' => $verrou ? 0 : $echecs, 'verrou_jusqua' => $verrou ? now()->addMinutes(self::VERROU_MINUTES) : null]);
             \App\Models\Journal::create(['user_id' => $u->id, 'action' => 'Échec de connexion', 'entite' => 'utilisateur', 'entite_id' => $u->id, 'created_at' => now()]);
 
-            return [null, 'Identifiant ou mot de passe incorrect.'];
+            return [null, self::MSG_INCORRECT];
         }
         // Avec la double authentification, le compteur n'est remis à zéro qu'après un code correct
         if (! DeuxFacteurs::actif($u)) {

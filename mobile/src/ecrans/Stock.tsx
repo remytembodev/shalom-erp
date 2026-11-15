@@ -1,10 +1,10 @@
 // Stock : quantités disponibles, et sorties vers un chantier même sans réseau
 import React, { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { api, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
 const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
@@ -18,8 +18,7 @@ export function ListeStock({ aller, version }: { aller: Aller; version: number }
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/stock?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
     <View>
-      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setRecherche(q.trim())} placeholder="Article, référence, emplacement" returnKeyType="search"
-        accessibilityLabel="Rechercher un article" style={[s.champ, { marginTop: 0, marginBottom: 10 }]} placeholderTextColor="#8A96A8" />
+      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Article, référence, emplacement" libelle="Rechercher un article" />
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
         {VUES.map((v) => {
           const actif = v.cle === vue;
@@ -116,7 +115,6 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
           <Champ libelle={type === 'inventaire' ? "Raison de l'écart" : 'Motif (facultatif)'} value={motif} onChangeText={setMotif} />
           <Message texte={erreurAction} />
           <Bouton titre={`Enregistrer ${type === 'sortie' ? 'la sortie' : type === 'retour' ? 'le retour' : type === 'entree' ? "l'entrée" : "l'inventaire"}`} variante="or" charge={occupe} onPress={enregistrer} />
-          <View style={{ marginTop: 8 }}><Note>Sans réseau sur le chantier, le mouvement est gardé et envoyé à la prochaine connexion.</Note></View>
         </Carte>
       )}
 

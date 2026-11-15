@@ -123,7 +123,7 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
       if (categorie) corps.categorie_id = categorie;
       const r = await envoyerOuDifferer('/demandes', corps, `Demande de dépense : ${motif.trim()}`, photo ?? undefined);
       onTermine(r.differe ? 'Pas de réseau : la demande sera envoyée à la prochaine connexion.'
-        : r.donnees.statut === 'Approuvée' ? 'Demande approuvée automatiquement (sous le seuil).' : 'Demande transmise à la direction pour validation.');
+        : r.donnees.statut === 'Approuvée' ? 'Demande enregistrée et approuvée.' : 'Demande envoyée pour validation.');
     } catch (e) { setErreur(e instanceof Error ? e.message : 'Envoi impossible.'); }
     finally { setCharge(false); }
   }
