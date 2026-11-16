@@ -47,7 +47,7 @@ export default function BarreOnglets<O extends string>({ onglets, actif, icones,
             <Pressable key={o} onPress={() => toucher(o)} accessibilityRole="tab" accessibilityState={{ selected: estActif }} accessibilityLabel={libelles[o]}
               style={[styles.onglet, sansContour]}>
               <Animated.View style={[styles.icone, { transform: [{ scale: rebonds[o] }] }]}>
-                <Icone nom={icones[o]} taille={20} couleur={estActif ? C.bleu : 'rgba(255,255,255,0.62)'} />
+                <Icone nom={icones[o]} taille={20} couleur={estActif ? C.bleu : C.texte2} />
               </Animated.View>
               <T numberOfLines={1} style={[styles.libelle, estActif ? styles.libelleActif : null]}>{libelles[o]}</T>
             </Pressable>
@@ -61,12 +61,14 @@ export default function BarreOnglets<O extends string>({ onglets, actif, icones,
 const styles = StyleSheet.create({
   zone: { backgroundColor: C.fond, paddingHorizontal: 12, paddingTop: 6 },
   barre: {
-    flexDirection: 'row', backgroundColor: C.bleu, borderRadius: 26, paddingTop: 8, paddingBottom: 7,
-    shadowColor: '#0B1F3A', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 10,
+    // Couleurs d'origine (blanc, pastille pêche) ; l'ombre détache la barre du fond gris clair
+    flexDirection: 'row', backgroundColor: '#FFFFFF', borderRadius: 26, paddingTop: 8, paddingBottom: 7,
+    borderWidth: 1, borderColor: 'rgba(11,31,58,0.06)',
+    shadowColor: '#0B1F3A', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 12,
   },
-  pastille: { position: 'absolute', top: 8, left: 0, width: PASTILLE_L, height: PASTILLE_H, borderRadius: PASTILLE_H / 2, backgroundColor: C.or },
+  pastille: { position: 'absolute', top: 8, left: 0, width: PASTILLE_L, height: PASTILLE_H, borderRadius: PASTILLE_H / 2, backgroundColor: '#FFE6C4' },
   onglet: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 52 },
   icone: { width: PASTILLE_L, height: PASTILLE_H, alignItems: 'center', justifyContent: 'center' },
-  libelle: { fontSize: 11, fontFamily: P.texteMoyen, color: 'rgba(255,255,255,0.62)' },
-  libelleActif: { color: '#FFFFFF', fontFamily: P.texteGras },
+  libelle: { fontSize: 11, fontFamily: P.texte, color: C.texte2 },
+  libelleActif: { color: C.bleu, fontFamily: P.texteGras },
 });
