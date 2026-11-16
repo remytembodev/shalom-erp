@@ -207,9 +207,12 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
 export function BoutonFlottant({ libelle, icone = 'plus', onPress }: { libelle: string; icone?: NomIcone; onPress: () => void }) {
   return (
     <Pressable onPress={() => { vibrer(); onPress(); }} accessibilityRole="button" accessibilityLabel={libelle}
-      style={({ pressed }) => [{ position: 'absolute', right: 20, bottom: 20, width: 60, height: 60, borderRadius: 18, backgroundColor: C.or, alignItems: 'center', justifyContent: 'center',
-        shadowColor: C.bleu, shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 }, pressed && { transform: [{ scale: 0.95 }] }]}>
-      <Icone nom={icone} taille={28} couleur={C.bleu} />
+      // Bleu nuit et « + » doré : l'orange plein reste réservé à l'onglet actif de la barre du bas
+      style={({ pressed }) => [{ position: 'absolute', right: 20, bottom: 30, width: 60, height: 60, borderRadius: 20, backgroundColor: C.bleu, alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1.5, borderColor: 'rgba(242,135,5,0.45)',
+        shadowColor: C.bleu, shadowOpacity: 0.32, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 9 },
+        Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), pressed && { transform: [{ scale: 0.94 }] }]}>
+      <Icone nom={icone} taille={28} couleur={C.or} />
     </Pressable>
   );
 }

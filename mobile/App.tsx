@@ -182,7 +182,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
         )}
       </View>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[s.page, ((!ecran && ['prospects', 'depenses', 'courrier'].includes(onglet)) || ecran?.nom === 'courriers') && { paddingBottom: 100 }]} keyboardShouldPersistTaps="handled"
+        <ScrollView contentContainerStyle={[s.page, ((!ecran && ['prospects', 'depenses', 'courrier'].includes(onglet)) || ecran?.nom === 'courriers') && { paddingBottom: 110 }]} keyboardShouldPersistTaps="handled"
           refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.bleu} colors={[C.or]} />}>
           {!ecran && onglet === 'accueil' && <Message texte={erreur} />}
           {contenu}
