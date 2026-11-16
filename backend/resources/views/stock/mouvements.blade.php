@@ -27,7 +27,7 @@
         <label>Type<select name="type"><option value="">Tous</option>@foreach (\App\Models\MouvementStock::TYPES as $k => $v)<option value="{{ $k }}" @selected(request('type') === $k)>{{ $v }}</option>@endforeach</select></label>
         <label>Projet<select name="projet"><option value="">Tous</option>@foreach ($projetsTous as $p)<option value="{{ $p->id }}" @selected(request('projet') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
         <div class="deux-champs"><label>Du<input type="date" name="du" value="{{ request('du') }}"></label><label>Au<input type="date" name="au" value="{{ request('au') }}"></label></div>
-        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/stock/mouvements">Réinitialiser</a><button class="btn petit">Appliquer</button></div>
+        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/stock/mouvements">Réinitialiser</a><button class="btn clair petit">Appliquer</button></div>
       </div>
     </details>
     <span class="note">{{ $mouvements->total() }} mouvement(s)</span>

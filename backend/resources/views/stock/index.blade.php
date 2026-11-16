@@ -68,7 +68,7 @@
     @empty
     <tr data-fixe><td colspan="{{ $couts ? 7 : 5 }}">
       <x-vide icone="boite" titre="Aucun article" texte="Créez vos articles (caméras, câbles, consommables…) avec leur stock de départ.">
-        @if ($ecrire && ! request()->hasAny(['q', 'categorie', 'vue']))<button type="button" class="btn or petit" data-ouvrir="nouvel-article">Créer un article</button>@endif
+        @if ($ecrire && ! request()->hasAny(['q', 'categorie', 'vue']))<button type="button" class="btn clair petit" data-ouvrir="nouvel-article">Créer un article</button>@endif
       </x-vide>
     </td></tr>
     @endforelse

@@ -13,6 +13,7 @@ export const C = {
   ok: '#157347', okFond: '#E3F4EA', danger: '#B42318', dangerFond: '#FDECEA', alerte: '#8A4600', alerteFond: '#FFF4E5',
   // Mêmes valeurs que les variables CSS du web (public/css/app.css)
   okBord: '#BFE3CD', dangerBord: '#E8A39C', alerteBord: '#F8D3A0', piste: '#E9EDF2', orPastille: '#FFE6C4', pointille: '#9FAEC3', gris: '#B9C4D4',
+  orBord: '#C96F00', orSurvol: '#E07A00', desactive: '#E4E7EC', desactiveTexte: '#6B7685',
   // anciens noms encore utilisés par quelques écrans
   marque: '#0B1F3A', marqueFonce: '#0B1F3A', marqueClair: '#EEF2F8',
 };
@@ -36,18 +37,25 @@ export function Carte({ children, style, onPress, accessibilityLabel }: { childr
 }
 
 /**
- * Même règle que le web (.btn) : plein et or = orange, texte bleu nuit (tous les boutons principaux) ;
- * clair = action secondaire (Annuler, Modifier) ; danger = action destructrice.
+ * Même règle que le web (.btn) : plein et or = orange, texte bleu nuit, liseré foncé — un seul par écran ;
+ * clair = action secondaire (Annuler, Modifier) ; tertiaire = action répétée dans une liste ; danger = action destructrice.
+ * Désactivé : gris (jamais un orange pâle).
  */
 export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, icone }: {
-  titre: string; onPress: () => void; variante?: 'plein' | 'or' | 'clair' | 'danger'; charge?: boolean; desactive?: boolean; icone?: NomIcone;
+  titre: string; onPress: () => void; variante?: 'plein' | 'or' | 'clair' | 'danger' | 'tertiaire'; charge?: boolean; desactive?: boolean; icone?: NomIcone;
 }) {
-  const fond = { plein: C.or, or: C.or, clair: '#fff', danger: '#fff' }[variante];
-  const texte = { plein: C.bleu, or: C.bleu, clair: C.bleu, danger: C.danger }[variante];
-  const bord = { plein: C.or, or: C.or, clair: C.champ, danger: C.dangerBord }[variante];
+  const principal = variante === 'plein' || variante === 'or';
+  const inactif = !!desactive && !charge;
+  // [fond, texte, bord, fond appuyé]
+  const [fond, texte, bord, appuye] = inactif ? [C.desactive, C.desactiveTexte, C.desactive, C.desactive] : {
+    plein: [C.or, C.bleu, C.orBord, C.orSurvol], or: [C.or, C.bleu, C.orBord, C.orSurvol],
+    clair: ['#fff', C.bleu, C.champ, C.traitFin], danger: ['#fff', C.danger, C.dangerBord, C.dangerFond],
+    tertiaire: ['transparent', C.bleu, 'transparent', C.bleuClair],
+  }[variante];
   return (
     <Pressable onPress={onPress} disabled={charge || desactive} accessibilityRole="button" accessibilityLabel={titre} accessibilityState={{ disabled: !!(charge || desactive), busy: !!charge }}
-      style={({ pressed }) => [s.bouton, { backgroundColor: fond, borderColor: bord }, (pressed || charge || desactive) && { opacity: 0.6 }]}>
+      style={({ pressed }) => [s.bouton, variante === 'tertiaire' && { minHeight: 44, paddingHorizontal: 10 }, { backgroundColor: pressed ? appuye : fond, borderColor: bord },
+        pressed && principal && { transform: [{ scale: 0.98 }] }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}>
       {charge ? <ActivityIndicator color={texte} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {icone && <Icone nom={icone} taille={18} couleur={texte} />}
@@ -233,9 +241,9 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
 export function BoutonFlottant({ libelle, icone = 'plus', onPress }: { libelle: string; icone?: NomIcone; onPress: () => void }) {
   return (
     <Pressable onPress={() => { vibrer(); onPress(); }} accessibilityRole="button" accessibilityLabel={libelle}
-      style={({ pressed }) => [{ position: 'absolute', right: 20, bottom: 30, width: 60, height: 60, borderRadius: 18, backgroundColor: C.or, alignItems: 'center', justifyContent: 'center',
+      style={({ pressed }) => [{ position: 'absolute', right: 20, bottom: 30, width: 60, height: 60, borderRadius: 18, backgroundColor: C.or, borderWidth: 1, borderColor: C.orBord, alignItems: 'center', justifyContent: 'center',
         shadowColor: C.bleu, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
-        Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), pressed && { transform: [{ scale: 0.94 }] }]}>
+        Platform.OS === 'web' && ({ outlineStyle: 'none' } as any), pressed && { transform: [{ scale: 0.94 }], backgroundColor: C.orSurvol }]}>
       <Icone nom={icone} taille={28} couleur={C.bleu} />
     </Pressable>
   );

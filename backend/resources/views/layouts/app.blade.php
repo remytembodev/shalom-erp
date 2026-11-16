@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=15">
 <script>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 </head>
 <body>

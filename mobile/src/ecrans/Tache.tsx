@@ -161,7 +161,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
           </View>
         ))}
         <Champ libelle="Ajouter un commentaire" value={commentaire} onChangeText={setCommentaire} multiline />
-        <Bouton titre="Publier" charge={occupe === 'commentaire'} desactive={!commentaire.trim()}
+        <Bouton titre="Publier" variante="clair" charge={occupe === 'commentaire'} desactive={!commentaire.trim()}
           onPress={() => agir('commentaire', async () => { const r = await envoyerOuDifferer(`/taches/${id}/commentaires`, { texte: commentaire.trim() }, `Commentaire : ${t.titre}`); setCommentaire(''); return r; }, 'Commentaire ajouté.')} />
       </Carte>
 

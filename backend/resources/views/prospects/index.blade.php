@@ -47,7 +47,7 @@
         <label>Secteur<select name="secteur"><option value="">Tous</option>@foreach ($secteurs as $s)<option @selected(request('secteur') === $s)>{{ $s }}</option>@endforeach</select></label>
         <label>Origine<select name="origine"><option value="">Toutes</option>@foreach (\App\Models\Tiers::ORIGINES as $o)<option @selected(request('origine') === $o)>{{ $o }}</option>@endforeach</select></label>
         <div class="deux-champs"><label>Créé du<input type="date" name="du" value="{{ request('du') }}"></label><label>au<input type="date" name="au" value="{{ request('au') }}"></label></div>
-        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/prospects">Réinitialiser</a><button class="btn petit">Appliquer</button></div>
+        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/prospects">Réinitialiser</a><button class="btn clair petit">Appliquer</button></div>
       </div>
     </details>
     <button class="btn clair visuellement-cache">Rechercher</button>
@@ -95,7 +95,7 @@
     @empty
     <tr data-fixe><td colspan="7">
       <x-vide icone="personnes" titre="Aucune fiche ne correspond" texte="Modifiez la recherche ou les filtres, ou créez une nouvelle fiche.">
-        @if (count($filtres) || request('q'))<a class="btn clair petit" href="/prospects">Effacer les filtres</a>@elseif ($ecrire)<a class="btn or petit" href="/prospects/nouveau" data-ouvrir="nouveau-prospect">Nouveau prospect</a>@endif
+        @if (count($filtres) || request('q'))<a class="btn clair petit" href="/prospects">Effacer les filtres</a>@elseif ($ecrire)<a class="btn clair petit" href="/prospects/nouveau" data-ouvrir="nouveau-prospect">Nouveau prospect</a>@endif
       </x-vide>
     </td></tr>
     @endforelse

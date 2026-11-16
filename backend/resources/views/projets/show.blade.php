@@ -78,7 +78,7 @@
       <td>
         @if ($j->facture)<a href="/factures/{{ $j->facture_id }}" class="badge ok">Facturé {{ $j->facture->numero }}</a>
         @elseif ($j->atteint)<span class="badge alerte">Atteint, à facturer</span>
-          @if ($u->peut('tresorerie', 'w') && $j->montant > 0)<a class="btn petit" href="/factures/nouvelle?jalon={{ $j->id }}">Créer la facture</a>@endif
+          @if ($u->peut('tresorerie', 'w') && $j->montant > 0)<a class="btn clair petit" href="/factures/nouvelle?jalon={{ $j->id }}">Créer la facture</a>@endif
         @elseif ($modifiable)<form method="post" action="/jalons/{{ $j->id }}/atteint">@csrf<button class="btn clair petit">Marquer atteint</button></form>
         @else<span class="badge">À venir</span>@endif
       </td></tr>

@@ -89,7 +89,7 @@
         <p style="margin:8px 0 12px;font-weight:600;font-size:1rem">{{ $prochaine->libelle }}</p>
         @if ($modifiable)
         <div class="actions">
-          <form method="post" action="/relances/{{ $prochaine->id }}/fait" style="flex:1;margin:0">@csrf<button class="btn" style="width:100%"><x-icone nom="coche" taille="16" trait="2.25" />Fait</button></form>
+          <form method="post" action="/relances/{{ $prochaine->id }}/fait" style="flex:1;margin:0">@csrf<button class="btn clair" style="width:100%"><x-icone nom="coche" taille="16" trait="2.25" />Fait</button></form>
           <button type="button" class="btn clair" style="flex:1" data-ouvrir="planifier">Planifier la suivante</button>
         </div>
         @endif
@@ -104,7 +104,7 @@
         @endif
       @else
         <span class="surtitre alerte"><x-icone nom="alerte" taille="14" trait="2" />Aucune prochaine action</span>
-        @if ($modifiable)<button type="button" class="btn" data-ouvrir="planifier"><x-icone nom="plus" taille="16" />Planifier une relance</button>@endif
+        @if ($modifiable)<button type="button" class="btn clair" data-ouvrir="planifier"><x-icone nom="plus" taille="16" />Planifier une relance</button>@endif
       @endif
       @if ($faites->isNotEmpty())
         <details style="margin-top:14px"><summary>Relances faites ({{ $faites->count() }})</summary>

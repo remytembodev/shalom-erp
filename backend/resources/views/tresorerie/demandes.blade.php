@@ -35,7 +35,7 @@
       <form class="ligne" method="post" action="/demandes/{{ $d->id }}/decision" style="min-width:220px">@csrf
         <label class="visuellement-cache" for="rejet-{{ $d->id }}">Motif en cas de rejet</label>
         <input id="rejet-{{ $d->id }}" name="motif_rejet" placeholder="Motif si vous rejetez" style="margin:0;min-height:36px;flex:1 1 140px">
-        <button class="btn petit" name="decision" value="Approuvée">Approuver</button><button class="btn danger petit" name="decision" value="Rejetée">Rejeter</button></form>
+        <button class="btn clair petit" name="decision" value="Approuvée">Approuver</button><button class="btn danger petit" name="decision" value="Rejetée">Rejeter</button></form>
       @elseif ($d->statut === 'En attente' && $u->peut('valider'))
         <span class="note"><x-icone nom="cadenas" taille="13" /> Votre demande : un autre valideur doit l'approuver.</span>
       @elseif ($d->statut === 'Approuvée' && ! $refusD)
@@ -47,7 +47,7 @@
         <span class="note">Décaissée par {{ $d->operation->user->name }}</span>
       @endif
     </td></tr>
-  @empty <tr data-fixe><td colspan="8"><x-vide icone="billet" titre="Aucune demande de dépense" texte="Les demandes envoyées depuis le web ou le téléphone apparaîtront ici."><button type="button" class="btn or petit" data-ouvrir="nouvelle-demande">Nouvelle demande</button></x-vide></td></tr>
+  @empty <tr data-fixe><td colspan="8"><x-vide icone="billet" titre="Aucune demande de dépense" texte="Les demandes envoyées depuis le web ou le téléphone apparaîtront ici."><button type="button" class="btn clair petit" data-ouvrir="nouvelle-demande">Nouvelle demande</button></x-vide></td></tr>
   @endforelse
 </tbody></table></div></div>
 @endsection

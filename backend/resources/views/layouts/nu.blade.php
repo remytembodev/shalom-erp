@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/img/pilote.svg">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=15">
 </head>
 <body>
 <div class="ecran-partage">

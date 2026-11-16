@@ -60,7 +60,7 @@
     <span class="bas">@if ($c->sousSeuil())<span class="badge danger">Sous le seuil de {{ fmt($c->seuil, $c->devise) }}</span>@else<span>Voir le relevé</span>@endif<x-icone nom="droite" taille="16" /></span>
   </a>
   @empty
-  <div class="carte" style="grid-column:1/-1"><x-vide icone="portefeuille" titre="Aucun compte de trésorerie" texte="Créez vos caisses, comptes bancaires et comptes mobile money pour commencer.">@if ($ecrire)<button type="button" class="btn or petit" data-ouvrir="nouveau-compte">Créer un compte</button>@endif</x-vide></div>
+  <div class="carte" style="grid-column:1/-1"><x-vide icone="portefeuille" titre="Aucun compte de trésorerie" texte="Créez vos caisses, comptes bancaires et comptes mobile money pour commencer.">@if ($ecrire)<button type="button" class="btn clair petit" data-ouvrir="nouveau-compte">Créer un compte</button>@endif</x-vide></div>
   @endforelse
 </div>
 

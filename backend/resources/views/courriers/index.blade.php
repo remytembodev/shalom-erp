@@ -49,7 +49,7 @@
         @if ($departements->isNotEmpty())<label>Service<select name="service"><option value="">Tous</option>@foreach ($departements as $d)<option value="{{ $d->id }}" @selected(request('service') == $d->id)>{{ $d->nom }}</option>@endforeach</select></label>@endif
         <label>Responsable<select name="responsable"><option value="">Tous</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}" @selected(request('responsable') == $x->id)>{{ $x->name }}</option>@endforeach</select></label>
         <div class="deux-champs"><label>Du<input type="date" name="du" value="{{ request('du') }}"></label><label>Au<input type="date" name="au" value="{{ request('au') }}"></label></div>
-        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/courriers">Réinitialiser</a><button class="btn petit">Appliquer</button></div>
+        <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/courriers">Réinitialiser</a><button class="btn clair petit">Appliquer</button></div>
       </div>
     </details>
     <button class="btn clair visuellement-cache">Rechercher</button>
@@ -87,7 +87,7 @@
     @empty
     <tr data-fixe><td colspan="6">
       <x-vide icone="courriel" titre="Aucun courrier" texte="Enregistrez chaque courrier reçu ou envoyé : il reçoit un numéro et peut être confié à un collaborateur.">
-        @if ($ecrire && ! request()->hasAny(['q', 'type', 'du', 'au', 'responsable']))<button type="button" class="btn or petit" data-ouvrir="courrier-entrant">Enregistrer un courrier reçu</button>@endif
+        @if ($ecrire && ! request()->hasAny(['q', 'type', 'du', 'au', 'responsable']))<button type="button" class="btn clair petit" data-ouvrir="courrier-entrant">Enregistrer un courrier reçu</button>@endif
       </x-vide>
     </td></tr>
     @endforelse

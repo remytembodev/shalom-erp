@@ -27,7 +27,7 @@
     <label>Nom<input name="name" required></label><label>E-mail<input type="email" name="email" required></label>
     <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></label>
     <label>Service<select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
-    <label>Mot de passe (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn">Créer</button>
+    <label>Mot de passe (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label><button class="btn clair">Créer</button>
   </form>
 </div>
 <div class="carte">
@@ -51,7 +51,7 @@
   <form class="ligne" method="post" action="/admin/departements" style="margin-top:14px">@csrf
     <label>Nouveau service<input name="nom" placeholder="Technique" required></label>
     <label>Chef de service<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs->where('actif', true) as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></label>
-    <button class="btn">Créer le service</button>
+    <button class="btn clair">Créer le service</button>
   </form>
   <p class="note">Rattachez ensuite chaque utilisateur à son service dans le tableau des utilisateurs ci-dessus.</p>
 </div>

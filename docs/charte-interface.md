@@ -24,11 +24,18 @@ Aucune autre couleur en dur dans les écrans (sauf les dégradés de graphiques)
 
 | Variante | Usage | Web | Mobile |
 |---|---|---|---|
-| **Principal** (orange, texte bleu nuit) | Toutes les actions principales : Enregistrer, Envoyer, Nouveau…, Se connecter | `.btn`, `.btn.or` | `<Bouton>`, bouton flottant |
-| **Clair** (blanc, contour) | Action secondaire : Annuler, Modifier, Fait | `.btn.clair` | `variante="clair"` |
+| **Principal** (orange, texte bleu nuit, liseré `#C96F00`) | L'action principale de l'écran ou du panneau — **un seul visible à la fois** | `.btn`, `.btn.or` | `<Bouton>`, bouton flottant |
+| **Secondaire** (blanc, contour) | Annuler, Modifier, Appliquer un filtre, actions sur chaque ligne d'une liste (Approuver, Fait) | `.btn.clair` | `variante="clair"` |
+| **Tertiaire** (texte seul) | Action discrète ou répétée en grand nombre | `.btn.tertiaire` | `variante="tertiaire"` |
 | **Danger** (blanc, contour rouge) | Supprimer, Rejeter, Se déconnecter | `.btn.danger` | `variante="danger"` |
 
-Le texte des boutons orange est toujours bleu nuit : le blanc sur orange n'est pas assez lisible.
+États, identiques partout :
+- **survol / appui** : orange plus foncé (`#E07A00`, puis `#C96F00` à l'appui) ;
+- **focus clavier** : contour bleu nuit de 3 px, jamais orange sur un bouton orange ;
+- **désactivé** : gris (`#E4E7EC`, texte `#6B7685`), jamais un orange pâle ;
+- **chargement** : indicateur dans le bouton, qui bloque le double envoi.
+
+Contrastes vérifiés (WCAG 2.2) : texte bleu nuit sur orange 6,5:1 ; liseré face au blanc 3,6:1 ; le blanc sur orange (2,6:1) est interdit.
 
 ## Sélection
 

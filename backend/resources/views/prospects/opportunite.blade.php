@@ -16,7 +16,7 @@
     <form class="ligne" method="post" action="/opportunites/{{ $o->id }}/etape">@csrf
       <label>Étape<select name="etape">@foreach (\App\Models\Opportunite::ETAPES as $e)<option @selected($o->etape === $e)>{{ $e }}</option>@endforeach</select></label>
       <label>Motif (si perdu)<select name="motif_perte"><option value="">—</option>@foreach (\App\Models\Opportunite::MOTIFS as $m)<option @selected($o->motif_perte === $m)>{{ $m }}</option>@endforeach</select></label>
-      <button class="btn">Valider</button>
+      <button class="btn clair">Valider</button>
     </form>
     <p class="note">Passer à « Gagné » transforme le prospect en client et crée le projet avec ses jalons de facturation.</p>
   </div>
@@ -32,7 +32,7 @@
         <label>Devise<select name="devise">@foreach (['USD', 'CDF'] as $d)<option @selected($o->devise === $d)>{{ $d }}</option>@endforeach</select></label>
         <label>Probabilité (%)<input type="number" name="probabilite" value="{{ $o->probabilite }}" min="0" max="100" required></label>
         <label>Conclusion prévue<input type="date" name="date_prevue" value="{{ $o->date_prevue?->toDateString() }}"></label>
-      </div><p><button class="btn">Mettre à jour</button></p>
+      </div><p><button class="btn clair">Mettre à jour</button></p>
     </form>
     @else
     <dl><dt>Service</dt><dd>{{ $o->service ?: '—' }}</dd><dt>Montant</dt><dd>{{ fmt($o->montant, $o->devise) }}</dd><dt>Probabilité</dt><dd>{{ $o->probabilite }} %</dd><dt>Conclusion prévue</dt><dd>{{ jour($o->date_prevue) }}</dd></dl>

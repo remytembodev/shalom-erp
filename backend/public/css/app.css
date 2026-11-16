@@ -14,6 +14,7 @@
   --ok: #157347; --ok-fond: #E3F4EA; --danger: #B42318; --danger-fond: #FDECEA; --alerte: #8A4600; --alerte-fond: #FFF4E5;
   /* Mêmes valeurs que les couleurs C du mobile (mobile/src/ui.tsx) */
   --ok-bord: #BFE3CD; --danger-bord: #E8A39C; --alerte-bord: #F8D3A0; --piste: #E9EDF2; --or-pastille: #FFE6C4; --gris: #B9C4D4;
+  --or-bord: #C96F00; --or-survol: #E07A00; --desactive: #E4E7EC; --desactive-texte: #6B7685;
   /* anciens noms, encore utilisés par quelques écrans */
   --marque: var(--bleu); --marque-fonce: var(--bleu); --marque-clair: var(--bleu-clair); --accent: var(--or);
   --titres: 'Montserrat', system-ui, sans-serif;
@@ -107,15 +108,22 @@ input[type=file] { padding: 8px; }
 form.ligne label { flex: 1 1 160px; } form.ligne .etroit { flex: 0 1 130px; }
 
 /* ---------- Boutons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--or); background: var(--or); color: var(--bleu); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
-/* Tous les boutons principaux sont orange, texte bleu nuit (contraste suffisant, le blanc sur orange ne l'est pas) */
-.btn:hover { background: #E07A00; border-color: #E07A00; color: var(--bleu); text-decoration: none; }
-.btn.or { background: var(--or); border-color: var(--or); color: var(--bleu); }
-.btn.or:hover { background: #E07A00; border-color: #E07A00; color: var(--bleu); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--or-bord); background: var(--or); color: var(--bleu); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
+/* Bouton principal : orange, texte bleu nuit (6,5:1), liseré foncé pour que le contour se détache du fond (3,6:1) */
+.btn:hover { background: var(--or-survol); border-color: var(--or-bord); color: var(--bleu); text-decoration: none; }
+.btn:active { background: var(--or-bord); border-color: var(--or-bord); color: var(--bleu); }
+.btn:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+.btn.or { background: var(--or); border-color: var(--or-bord); color: var(--bleu); }
+.btn.or:hover { background: var(--or-survol); border-color: var(--or-bord); color: var(--bleu); }
 .btn.clair { background: #fff; color: var(--bleu); border-color: var(--champ); font-weight: 600; }
-.btn.clair:hover { background: var(--fond); }
+.btn.clair:hover { background: var(--fond); border-color: var(--bleu); }
+.btn.clair:active { background: var(--trait-fin); }
 .btn.danger { background: #fff; color: var(--danger); border-color: var(--danger-bord); font-weight: 600; }
-.btn.danger:hover { background: var(--danger-fond); }
+.btn.danger:hover { background: var(--danger-fond); border-color: var(--danger); }
+/* Tertiaire : action répétée dans une liste ou action discrète, sans fond ni contour */
+.btn.tertiaire { background: transparent; border-color: transparent; color: var(--bleu); font-weight: 700; padding: 0 10px; }
+.btn.tertiaire:hover { background: var(--bleu-clair); border-color: transparent; color: var(--bleu); }
+.btn.tertiaire:active { background: var(--trait-fin); }
 .btn.petit { min-height: 34px; padding: 0 12px; font-size: .82rem; border-radius: 8px; }
 .btn svg { flex-shrink: 0; }
 
@@ -557,7 +565,8 @@ dialog.palette form { margin: 0; }
 .sens-courrier.sortant { background: var(--or-clair); color: var(--or-texte); }
 .initiales.grand.sens-courrier { margin: 0; width: 56px; height: 56px; border-radius: 14px; }
 .encart-stock { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--bleu-clair); font-size: .9rem; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Désactivé : gris, pour ne pas ressembler à un orange pâle encore cliquable */
+.btn:disabled, .btn:disabled:hover { background: var(--desactive); border-color: var(--desactive); color: var(--desactive-texte); opacity: 1; cursor: not-allowed; }
 
 /* Annotations du courrier */
 .mentions-choix { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
