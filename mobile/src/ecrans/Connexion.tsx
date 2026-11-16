@@ -49,20 +49,15 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 28, paddingHorizontal: 24, gap: 18 }}>
             <Image source={require('../../assets/pilote-symbole.png')} style={{ width: 104, height: 104 }} accessibilityLabel="Ekenge Pilote" />
-            <View style={{ alignItems: 'center', gap: 2 }}>
-              <T accessibilityRole="header" style={{ fontFamily: P.titreFort, fontSize: 26, color: '#fff', letterSpacing: 0.5 }}>Ekenge <T style={{ fontFamily: P.titreFort, fontSize: 26, color: C.or }}>Pilote</T></T>
-              <T style={{ fontSize: 13, color: C.menuTexte }}>L'application de Shalom Ekenge Services</T>
-            </View>
+            <T accessibilityRole="header" style={{ fontFamily: P.titreFort, fontSize: 26, color: '#fff', letterSpacing: 0.5 }}>Ekenge <T style={{ fontFamily: P.titreFort, fontSize: 26, color: C.or }}>Pilote</T></T>
             <T style={{ fontFamily: P.titre, fontSize: 16, lineHeight: 23, color: '#fff', textAlign: 'center' }}>
               Protéger aujourd'hui,{'\n'}<T style={{ fontFamily: P.titre, fontSize: 16, color: C.or }}>sécuriser demain.</T>
             </T>
           </View>
 
           <View style={{ flexGrow: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 32 }}>
-            <T style={{ fontFamily: P.titre, fontSize: 24, marginBottom: 4 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
-            <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>
-              {codeRequis ? "Saisissez le code à 6 chiffres affiché dans votre application d'authentification, ou un code de secours." : 'Prospects, courrier, stock, dépenses et projets, au bureau comme sur le terrain.'}
-            </T>
+            <T style={{ fontFamily: P.titre, fontSize: 24, marginBottom: codeRequis ? 4 : 20 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
+            {codeRequis && <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>Code à 6 chiffres ou code de secours.</T>}
             <Message texte={erreur} />
 
             {!codeRequis && (
@@ -106,10 +101,6 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
               )}
             </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 }}>
-              <Icone nom="lock" taille={15} couleur={C.doux} />
-              <T style={{ fontSize: 12, color: C.doux, flex: 1 }}>Vos saisies hors connexion partent dès le retour du réseau.</T>
-            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
