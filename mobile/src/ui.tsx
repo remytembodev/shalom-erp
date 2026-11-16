@@ -36,15 +36,15 @@ export function Carte({ children, style, onPress, accessibilityLabel }: { childr
 }
 
 /**
- * Même règle que le web (.btn) : plein (bleu nuit) = valider un formulaire ; or = lancer une action (ouvre un formulaire, crée quelque chose) ;
- * clair = action secondaire ; danger = action destructrice.
+ * Même règle que le web (.btn) : plein et or = orange, texte bleu nuit (tous les boutons principaux) ;
+ * clair = action secondaire (Annuler, Modifier) ; danger = action destructrice.
  */
 export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, icone }: {
   titre: string; onPress: () => void; variante?: 'plein' | 'or' | 'clair' | 'danger'; charge?: boolean; desactive?: boolean; icone?: NomIcone;
 }) {
-  const fond = { plein: C.bleu, or: C.or, clair: '#fff', danger: '#fff' }[variante];
-  const texte = { plein: '#fff', or: C.bleu, clair: C.bleu, danger: C.danger }[variante];
-  const bord = { plein: C.bleu, or: C.or, clair: C.champ, danger: C.dangerBord }[variante];
+  const fond = { plein: C.or, or: C.or, clair: '#fff', danger: '#fff' }[variante];
+  const texte = { plein: C.bleu, or: C.bleu, clair: C.bleu, danger: C.danger }[variante];
+  const bord = { plein: C.or, or: C.or, clair: C.champ, danger: C.dangerBord }[variante];
   return (
     <Pressable onPress={onPress} disabled={charge || desactive} accessibilityRole="button" accessibilityLabel={titre} accessibilityState={{ disabled: !!(charge || desactive), busy: !!charge }}
       style={({ pressed }) => [s.bouton, { backgroundColor: fond, borderColor: bord }, (pressed || charge || desactive) && { opacity: 0.6 }]}>

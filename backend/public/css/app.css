@@ -107,10 +107,11 @@ input[type=file] { padding: 8px; }
 form.ligne label { flex: 1 1 160px; } form.ligne .etroit { flex: 0 1 130px; }
 
 /* ---------- Boutons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--bleu); background: var(--bleu); color: #fff; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
-.btn:hover { background: var(--bleu-2); color: #fff; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--or); background: var(--or); color: var(--bleu); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
+/* Tous les boutons principaux sont orange, texte bleu nuit (contraste suffisant, le blanc sur orange ne l'est pas) */
+.btn:hover { background: #E07A00; border-color: #E07A00; color: var(--bleu); text-decoration: none; }
 .btn.or { background: var(--or); border-color: var(--or); color: var(--bleu); }
-.btn.or:hover { background: #E07A00; color: var(--bleu); }
+.btn.or:hover { background: #E07A00; border-color: #E07A00; color: var(--bleu); }
 .btn.clair { background: #fff; color: var(--bleu); border-color: var(--champ); font-weight: 600; }
 .btn.clair:hover { background: var(--fond); }
 .btn.danger { background: #fff; color: var(--danger); border-color: var(--danger-bord); font-weight: 600; }

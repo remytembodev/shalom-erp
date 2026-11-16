@@ -24,12 +24,11 @@ Aucune autre couleur en dur dans les écrans (sauf les dégradés de graphiques)
 
 | Variante | Usage | Web | Mobile |
 |---|---|---|---|
-| **Plein** (bleu nuit, texte blanc) | Valider un formulaire : Enregistrer, Envoyer | `.btn` | `<Bouton>` |
-| **Or** (or, texte bleu nuit) | Lancer une action : Nouveau…, Entrée en stock, Répondre | `.btn.or` | `variante="or"`, bouton flottant |
+| **Principal** (orange, texte bleu nuit) | Toutes les actions principales : Enregistrer, Envoyer, Nouveau…, Se connecter | `.btn`, `.btn.or` | `<Bouton>`, bouton flottant |
 | **Clair** (blanc, contour) | Action secondaire : Annuler, Modifier, Fait | `.btn.clair` | `variante="clair"` |
 | **Danger** (blanc, contour rouge) | Supprimer, Rejeter, Se déconnecter | `.btn.danger` | `variante="danger"` |
 
-Une seule action « or » par écran ou par panneau.
+Le texte des boutons orange est toujours bleu nuit : le blanc sur orange n'est pas assez lisible.
 
 ## Sélection
 

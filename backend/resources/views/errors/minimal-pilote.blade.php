@@ -12,7 +12,7 @@
   img { width: 64px; height: 64px; }
   h1 { font-size: 1.5rem; margin: 18px 0 8px; }
   p { color: #475467; margin: 0 0 22px; line-height: 1.5; }
-  a { display: inline-block; padding: 12px 20px; border-radius: 10px; background: #0B1F3A; color: #fff; text-decoration: none; font-weight: 700; }
+  a { display: inline-block; padding: 12px 20px; border-radius: 10px; background: #F28705; color: #0B1F3A; text-decoration: none; font-weight: 700; }
   a:focus-visible { outline: 2px solid #F28705; outline-offset: 2px; }
 </style>
 </head>
