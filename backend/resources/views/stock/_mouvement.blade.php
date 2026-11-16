@@ -22,10 +22,10 @@
       <label>Date<input type="date" name="date" value="{{ $val('date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-raccourcis required></label>
       @if ($type === 'entree')
         <label>Fournisseur<select name="tiers_id"><option value="">—</option>@foreach ($fournisseurs as $f)<option value="{{ $f->id }}" @selected($val('tiers_id') == $f->id)>{{ $f->nom }}</option>@endforeach</select></label>
-        <label>N° de bon de livraison ou de facture<input name="reference" value="{{ $val('reference') }}"></label>
+        <label>N° de bon de livraison ou de facture<input name="reference" value="{{ $val('reference') }}" placeholder="Ex. : BL-2026-014"></label>
       @elseif ($type === 'sortie' || $type === 'retour')
         <label>Projet {{ $type === 'retour' ? "d'où revient le matériel" : 'qui utilise le matériel' }}<select name="projet_id" @if ($type === 'retour') required @endif><option value="">{{ $type === 'retour' ? 'Choisir un projet…' : 'Aucun (usage interne)' }}</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected($val('projet_id') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
-        <label>N° de bon<input name="reference" value="{{ $val('reference') }}"></label>
+        <label>N° de bon<input name="reference" value="{{ $val('reference') }}" placeholder="Ex. : BL-2026-014"></label>
       @endif
       <label>{{ $type === 'inventaire' ? "Raison de l'écart" : 'Motif' }}<input name="motif" value="{{ $val('motif') }}" @if ($type === 'inventaire') required placeholder="Ex. : comptage du 30/11, casse constatée" @else placeholder="Facultatif" @endif></label>
     </div>

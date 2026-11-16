@@ -36,8 +36,8 @@
     <form method="post" action="/tresorerie/dettes">@csrf
       <div class="champs">
         <label>Fournisseur<select name="tiers_id"><option value="">—</option>@foreach ($fournisseurs as $t)<option value="{{ $t->id }}">{{ $t->nom }}</option>@endforeach</select></label>
-        <label>Libellé<input name="libelle" required></label>
-        <label>Montant<input name="montant" inputmode="decimal" required></label>
+        <label>Libellé<input name="libelle" required placeholder="Ex. : Loyer du bureau"></label>
+        <label>Montant<input name="montant" inputmode="decimal" required placeholder="0,00"></label>
         <label>Devise<select name="devise"><option>USD</option><option>CDF</option></select></label>
         <label>Échéance<input type="date" name="echeance" required></label>
         <label>Projet<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}">{{ $p->nom }}</option>@endforeach</select></label>

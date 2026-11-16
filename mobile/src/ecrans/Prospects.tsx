@@ -48,12 +48,12 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
   return (
     <Carte>
       <Message texte={erreur} ton={doublon ? 'alerte' : 'danger'} />
-      <Champ libelle="Nom (entreprise ou particulier)" value={f.nom} onChangeText={maj('nom')} />
-      <Champ libelle="Personne de contact" value={f.contact} onChangeText={maj('contact')} />
-      <Champ libelle="Téléphone" value={f.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
-      <Champ libelle="E-mail" value={f.email} onChangeText={maj('email')} keyboardType="email-address" autoCapitalize="none" />
-      <Champ libelle="Adresse" value={f.adresse} onChangeText={maj('adresse')} />
-      <Champ libelle="Secteur d'activité" value={f.secteur} onChangeText={maj('secteur')} />
+      <Champ libelle="Nom (entreprise ou particulier)" placeholder="Ex. : Hôtel Bel Horizon" icone="briefcase" value={f.nom} onChangeText={maj('nom')} />
+      <Champ libelle="Personne de contact" placeholder="Ex. : Mme Kabeya" icone="user" value={f.contact} onChangeText={maj('contact')} />
+      <Champ libelle="Téléphone" placeholder="+243 81 000 0000" icone="phone" value={f.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
+      <Champ libelle="E-mail" placeholder="contact@exemple.cd" icone="mail" value={f.email} onChangeText={maj('email')} keyboardType="email-address" autoCapitalize="none" />
+      <Champ libelle="Adresse" placeholder="Avenue, numéro, quartier, ville" icone="map-pin" value={f.adresse} onChangeText={maj('adresse')} />
+      <Champ libelle="Secteur d'activité" placeholder="Ex. : Hôtellerie, Santé, Banque" value={f.secteur} onChangeText={maj('secteur')} />
       <Choix libelle="Origine du contact" valeur={f.origine} onChange={maj('origine')} options={origines.map((o) => ({ valeur: o, texte: o }))} />
       {doublon
         ? <Bouton titre="Ce n'est pas un doublon, créer quand même" onPress={() => enregistrer(true)} charge={charge} />
@@ -124,7 +124,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
         {t.modifiable && (
           <View style={{ marginBottom: 10 }}>
             <Choix libelle="Type" valeur={type} onChange={setType} options={types.map((x) => ({ valeur: x, texte: x }))} />
-            <Champ libelle="Compte rendu" value={compteRendu} onChangeText={setCompteRendu} multiline />
+            <Champ libelle="Compte rendu" placeholder="Ce qui a été dit, ce qui est convenu…" value={compteRendu} onChangeText={setCompteRendu} multiline />
             <Bouton titre="Ajouter l'échange" charge={occupe === 'echange'} desactive={!compteRendu.trim()}
               onPress={() => agir('echange', async () => { const r = await envoyerOuDifferer(`/prospects/${id}/interactions`, { type, date: aujourdhui(), compte_rendu: compteRendu.trim() }, `Échange : ${t.nom}`); setCompteRendu(''); return r; }, 'Échange enregistré.')} />
           </View>

@@ -146,9 +146,9 @@
   <form method="post" action="/opportunites">@csrf<input type="hidden" name="_panneau" value="nouvelle-opportunite"><input type="hidden" name="tiers_id" value="{{ $t->id }}">
     <div class="champs-panneau">
       <label>Intitulé<input name="titre" value="{{ old('titre') }}" placeholder="Installation de 8 caméras" required></label>
-      <label>Service demandé<input name="service" value="{{ old('service') }}"></label>
+      <label>Service demandé<input name="service" value="{{ old('service') }}" placeholder="Ex. : Installation de caméras"></label>
       <div class="champs">
-        <label>Montant estimé<input name="montant" value="{{ old('montant') }}" inputmode="decimal" required></label>
+        <label>Montant estimé<input name="montant" value="{{ old('montant') }}" inputmode="decimal" required placeholder="0,00"></label>
         <label>Devise<select name="devise"><option>USD</option><option @selected(old('devise') === 'CDF')>CDF</option></select></label>
         <label>Probabilité (%)<input type="number" name="probabilite" value="{{ old('probabilite', 50) }}" min="0" max="100" required></label>
         <label>Conclusion prévue<input type="date" name="date_prevue" value="{{ old('date_prevue') }}"></label>

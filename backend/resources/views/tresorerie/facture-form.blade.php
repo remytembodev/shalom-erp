@@ -7,7 +7,7 @@
   <div class="champs">
     <label>Client<select name="tiers_id" required><option value="">—</option>@foreach ($clients as $c)<option value="{{ $c->id }}" @selected(old('tiers_id', $pre['tiers_id']) == $c->id)>{{ $c->nom }}</option>@endforeach</select></label>
     <label>Devise<select name="devise">@foreach (['USD', 'CDF'] as $d)<option @selected(old('devise', $pre['devise']) === $d)>{{ $d }}</option>@endforeach</select></label>
-    <label>Taxe (%)<input name="taxe_pct" value="{{ old('taxe_pct', $pre['taxe_pct']) }}" inputmode="decimal"></label>
+    <label>Taxe (%)<input name="taxe_pct" value="{{ old('taxe_pct', $pre['taxe_pct']) }}" inputmode="decimal" placeholder="16"></label>
     <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" required></label>
     <label>Échéance<input type="date" name="echeance" value="{{ old('echeance', today()->addDays((int) \App\Support\Erp::param('delai_paiement_jours'))->toDateString()) }}" required></label>
   </div>

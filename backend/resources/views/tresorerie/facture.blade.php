@@ -14,7 +14,7 @@
 @if ($ecrire && ! $f->annulee)
 <div class="carte no-print"><details><summary>Envoyer la facture au client par e-mail</summary>
   <form method="post" action="/factures/{{ $f->id }}/envoyer">@csrf
-    <div class="champs"><label>Adresse e-mail du client<input type="email" name="email" value="{{ $f->tiers->email }}" required></label>
+    <div class="champs"><label>Adresse e-mail du client<input type="email" name="email" value="{{ $f->tiers->email }}" required placeholder="client@exemple.cd"></label>
     <label class="large">Message (facultatif, un texte standard est utilisé sinon)<textarea name="message" rows="3"></textarea></label></div>
     <p><button class="btn">Envoyer avec le PDF</button></p></form></details></div>
 @endif
@@ -22,7 +22,7 @@
 <div class="carte no-print">
   <h2>Enregistrer un paiement</h2>
   <form class="ligne" method="post" action="/factures/{{ $f->id }}/paiements">@csrf
-    <label>Montant ({{ $f->devise }})<input name="montant" value="{{ $f->reste() }}" inputmode="decimal" required></label>
+    <label>Montant ({{ $f->devise }})<input name="montant" value="{{ $f->reste() }}" inputmode="decimal" required placeholder="0,00"></label>
     <label>Compte d'encaissement<select name="compte_id" required>@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }} ({{ $c->devise }})</option>@endforeach</select></label>
     <label class="etroit">Date<input type="date" name="date" value="{{ today()->toDateString() }}" required></label>
     <label>Mode<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option>{{ $m }}</option>@endforeach</select></label>

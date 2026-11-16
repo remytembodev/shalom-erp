@@ -48,7 +48,7 @@
     <details style="margin-top:12px"><summary>Ajouter une tâche</summary>
       <form method="post" action="/projets/{{ $p->id }}/taches">@csrf
         <div class="champs">
-          <label class="large">Titre<input name="titre" required></label>
+          <label class="large">Titre<input name="titre" required placeholder="Ex. : Tirage des câbles"></label>
           <label>Phase<select name="phase_id"><option value="">—</option>@foreach ($p->phases->filter() as $ph)<option value="{{ $ph->id }}">{{ $ph->nom }}</option>@endforeach</select></label>
           <label>Responsable<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></label>
           <label>Début<input type="date" name="debut"></label>
@@ -87,7 +87,7 @@
     </table>
     @if ($modifiable)
     <form class="ligne" method="post" action="/projets/{{ $p->id }}/jalons" style="margin-top:10px">@csrf
-      <label>Jalon<input name="nom" required></label><label class="etroit">Échéance<input type="date" name="echeance"></label><label class="etroit">Montant<input name="montant" inputmode="decimal"></label><button class="btn clair">Ajouter</button></form>
+      <label>Jalon<input name="nom" required></label><label class="etroit">Échéance<input type="date" name="echeance"></label><label class="etroit">Montant<input name="montant" inputmode="decimal" placeholder="0,00"></label><button class="btn clair">Ajouter</button></form>
     @endif
   </div>
 
@@ -104,7 +104,7 @@
     <p class="note">Les dépenses réelles viennent des décaissements de trésorerie rattachés au projet. @if ($u->peut('demandes'))<a href="/demandes">Faire une demande de dépense</a>@endif</p>
     @if ($modifiable)
     <form class="ligne" method="post" action="/projets/{{ $p->id }}/budgets">@csrf
-      <label>Poste<select name="poste">@foreach (\App\Models\Projet::POSTES as $po)<option>{{ $po }}</option>@endforeach</select></label><label>Budget prévu<input name="montant" inputmode="decimal" required></label><button class="btn clair">Définir</button></form>
+      <label>Poste<select name="poste">@foreach (\App\Models\Projet::POSTES as $po)<option>{{ $po }}</option>@endforeach</select></label><label>Budget prévu<input name="montant" inputmode="decimal" required placeholder="0,00"></label><button class="btn clair">Définir</button></form>
     @endif
   </div>
   @endif

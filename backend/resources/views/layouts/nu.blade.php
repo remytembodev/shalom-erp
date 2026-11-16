@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/img/pilote.svg">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/app.css?v=15">
+<link rel="stylesheet" href="/css/app.css?v=16">
 </head>
 <body>
 <div class="ecran-partage">
@@ -30,6 +30,6 @@
     </div>
   </section>
 </div>
-<script src="/js/app.js?v=1"></script>
+<script src="/js/app.js?v=6"></script>
 </body>
 </html>

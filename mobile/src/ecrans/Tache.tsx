@@ -160,7 +160,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
             <T>{c.texte}</T>
           </View>
         ))}
-        <Champ libelle="Ajouter un commentaire" value={commentaire} onChangeText={setCommentaire} multiline />
+        <Champ libelle="Ajouter un commentaire" placeholder="Où en est la tâche, un point à signaler…" value={commentaire} onChangeText={setCommentaire} multiline />
         <Bouton titre="Publier" variante="clair" charge={occupe === 'commentaire'} desactive={!commentaire.trim()}
           onPress={() => agir('commentaire', async () => { const r = await envoyerOuDifferer(`/taches/${id}/commentaires`, { texte: commentaire.trim() }, `Commentaire : ${t.titre}`); setCommentaire(''); return r; }, 'Commentaire ajouté.')} />
       </Carte>
@@ -170,7 +170,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.modifiable && (
           <View style={{ marginBottom: 10 }}>
             <Champ libelle="Heures aujourd'hui" value={heures} onChangeText={setHeures} keyboardType="decimal-pad" placeholder="2,5" />
-            <Champ libelle="Note (facultatif)" value={note} onChangeText={setNote} />
+            <Champ libelle="Note (facultatif)" placeholder="Ex. : câblage du 1er étage" value={note} onChangeText={setNote} />
             <Bouton titre="Enregistrer le temps" variante="clair" charge={occupe === 'temps'} desactive={!heures.trim()}
               onPress={() => agir('temps', async () => {
                 const r = await envoyerOuDifferer(`/taches/${id}/temps`, { heures: heures.trim(), ...(note.trim() ? { note: note.trim() } : {}) }, `Temps passé : ${t.titre}`);

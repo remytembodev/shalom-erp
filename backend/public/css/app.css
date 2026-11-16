@@ -168,6 +168,17 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margi
 .ecran-partage .btn { width: 100%; min-height: 48px; }
 .ecran-partage .encadre { display: flex; gap: 10px; margin-top: 22px; padding: 14px 16px; border-radius: 12px; background: var(--fond); color: var(--texte-2); font-size: .82rem; line-height: 1.5; }
 .ecran-partage .pied { margin-top: 22px; font-size: .78rem; color: var(--doux); }
+/* Champ avec icône (connexion) : icône à gauche, bouton « voir le mot de passe » à droite */
+.champ-icone { position: relative; display: block; margin-top: 5px; }
+.champ-icone > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--doux); pointer-events: none; }
+.champ-icone input { margin-top: 0; padding-left: 44px; min-height: 48px; }
+.champ-icone input:has(+ .voir-mdp) { padding-right: 48px; }
+.champ-icone:focus-within > svg { color: var(--bleu); }
+.voir-mdp { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--doux); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.voir-mdp:hover { background: var(--bleu-clair); color: var(--bleu); }
+.voir-mdp[aria-pressed=true] { color: var(--bleu); }
+input::placeholder, textarea::placeholder { color: #8A96A8; opacity: 1; }
+.code-saisie::placeholder { color: #C3CAD4; }
 .code-saisie { font-family: var(--titres); font-size: 1.6rem !important; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 .etapes-connexion { list-style: none; margin: 0 0 26px; padding: 0; display: flex; align-items: center; gap: 10px; font-size: .82rem; }
 .etapes-connexion li { display: flex; align-items: center; gap: 8px; color: var(--doux); }

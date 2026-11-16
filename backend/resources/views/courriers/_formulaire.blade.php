@@ -36,7 +36,7 @@
       <label>Projet concerné<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected($val('projet_id', $origine?->projet_id) == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
       <label>{{ $entrant ? 'Copie scannée ou photo' : 'Copie du courrier envoyé' }}<input type="file" name="fichier" accept=".pdf,image/*,.doc,.docx" data-aide="PDF, photo ou Word · 10 Mo max."></label>
       <label style="display:flex;align-items:center;font-weight:400"><input type="checkbox" name="confidentiel" value="1" @checked($val('confidentiel'))>Confidentiel</label>
-      <label>Notes<textarea name="notes" rows="2">{{ $val('notes') }}</textarea></label>
+      <label>Notes<textarea name="notes" rows="2" placeholder="Informations utiles pour le suivi">{{ $val('notes') }}</textarea></label>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">{{ $origine ? 'Enregistrer la réponse' : 'Enregistrer' }}</button></div>
   </form>

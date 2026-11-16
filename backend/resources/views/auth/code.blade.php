@@ -6,7 +6,7 @@
 @if ($errors->any())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $errors->first() }}</span></div>@endif
 <form method="post" action="/connexion/code">
   @csrf
-  <label>Code<input class="code-saisie" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
+  <label>Code<input class="code-saisie" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus placeholder="123 456"></label>
   <button class="btn" type="submit">Valider</button>
 </form>
 <p class="pied">Téléphone perdu : saisissez un code de secours, ou adressez-vous à l'administrateur.</p>

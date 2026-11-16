@@ -6,10 +6,10 @@
 @if ($errors->any())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><ul>@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
 <form method="post" action="/installation">
   @csrf
-  <label>Nom complet<input name="name" value="{{ old('name') }}" required autocomplete="name"></label>
-  <label>Adresse e-mail<input type="email" name="email" value="{{ old('email') }}" required autocomplete="username"></label>
-  <label>Mot de passe (8 caractères minimum)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-  <label>Confirmer le mot de passe<input type="password" name="password_confirmation" required autocomplete="new-password"></label>
+  <label>Nom complet<input name="name" value="{{ old('name') }}" required autocomplete="name" placeholder="Prénom et nom"></label>
+  <label>Adresse e-mail<input type="email" name="email" value="{{ old('email') }}" required autocomplete="username" placeholder="Votre adresse e-mail professionnelle"></label>
+  <label>Mot de passe (8 caractères minimum)<input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum"></label>
+  <label>Confirmer le mot de passe<input type="password" name="password_confirmation" required autocomplete="new-password" placeholder="Le même mot de passe"></label>
   <button class="btn" type="submit">Créer le compte administrateur</button>
 </form>
 @endsection

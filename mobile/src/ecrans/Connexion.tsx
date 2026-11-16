@@ -62,9 +62,9 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
 
             {!codeRequis && (
               <>
-                <Champ libelle="Adresse e-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="username" />
+                <Champ libelle="Adresse e-mail" icone="mail" placeholder="Votre adresse e-mail professionnelle" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="username" />
                 <View>
-                  <Champ libelle="Mot de passe" value={mdp} onChangeText={(v) => { setMdp(v); setCodeRequis(false); }} secureTextEntry={!voirMdp} autoComplete="password" textContentType="password" onSubmitEditing={valider} />
+                  <Champ libelle="Mot de passe" icone="lock" placeholder="Votre mot de passe" style={{ paddingRight: 48 }} value={mdp} onChangeText={(v) => { setMdp(v); setCodeRequis(false); }} secureTextEntry={!voirMdp} autoComplete="password" textContentType="password" onSubmitEditing={valider} />
                   <Pressable onPress={() => setVoirMdp(!voirMdp)} accessibilityRole="button" accessibilityLabel={voirMdp ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                     style={{ position: 'absolute', right: 4, top: 27, width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}>
                     <Icone nom={voirMdp ? 'eye-off' : 'eye'} couleur={C.doux} />
@@ -73,7 +73,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
               </>
             )}
             {codeRequis && (
-              <Champ libelle="Code de vérification" value={code} onChangeText={setCode} keyboardType="number-pad" autoFocus autoComplete="one-time-code" textContentType="oneTimeCode" onSubmitEditing={valider} />
+              <Champ libelle="Code de vérification" icone="shield" placeholder="123 456" value={code} onChangeText={setCode} keyboardType="number-pad" autoFocus autoComplete="one-time-code" textContentType="oneTimeCode" onSubmitEditing={valider} />
             )}
 
             <View style={{ marginTop: 4 }}>
@@ -87,7 +87,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
 
             <View style={{ marginTop: 18, padding: 14, borderRadius: 12, backgroundColor: C.fond }}>
               {modifierServeur ? (
-                <Champ libelle="Adresse du serveur" value={serveur} onChangeText={setServeur} placeholder={SERVEUR_PAR_DEFAUT} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+                <Champ libelle="Adresse du serveur" icone="server" value={serveur} onChangeText={setServeur} placeholder={SERVEUR_PAR_DEFAUT} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View style={{ flex: 1 }}>

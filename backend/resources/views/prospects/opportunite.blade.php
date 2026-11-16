@@ -26,9 +26,9 @@
     @if ($modifiable && $o->ouverte())
     <form method="post" action="/opportunites/{{ $o->id }}">@csrf
       <div class="champs">
-        <label class="large">Intitulé<input name="titre" value="{{ $o->titre }}" required></label>
-        <label class="large">Service demandé<input name="service" value="{{ $o->service }}"></label>
-        <label>Montant estimé<input name="montant" value="{{ $o->montant }}" inputmode="decimal" required></label>
+        <label class="large">Intitulé<input name="titre" value="{{ $o->titre }}" required placeholder="Ex. : Vidéosurveillance du siège"></label>
+        <label class="large">Service demandé<input name="service" value="{{ $o->service }}" placeholder="Ex. : Installation de caméras"></label>
+        <label>Montant estimé<input name="montant" value="{{ $o->montant }}" inputmode="decimal" required placeholder="0,00"></label>
         <label>Devise<select name="devise">@foreach (['USD', 'CDF'] as $d)<option @selected($o->devise === $d)>{{ $d }}</option>@endforeach</select></label>
         <label>Probabilité (%)<input type="number" name="probabilite" value="{{ $o->probabilite }}" min="0" max="100" required></label>
         <label>Conclusion prévue<input type="date" name="date_prevue" value="{{ $o->date_prevue?->toDateString() }}"></label>

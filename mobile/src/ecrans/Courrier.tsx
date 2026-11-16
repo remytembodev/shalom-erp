@@ -305,7 +305,7 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
         <>
           <Choix libelle="Priorité" valeur={urgent ? 'u' : 'n'} onChange={(v) => setUrgent(v === 'u')} options={[{ valeur: 'n', texte: 'Normale' }, { valeur: 'u', texte: 'Urgente' }]} />
           <Orientation services={ref.services} service={service} personne={personne} onService={setService} onPersonne={setPersonne} />
-          <Champ libelle="Consigne (facultatif)" value={consigne} onChangeText={setConsigne} multiline />
+          <Champ libelle="Consigne (facultatif)" placeholder="Ex. : préparer un devis pour la direction" value={consigne} onChangeText={setConsigne} multiline />
         </>
       )}
       <Choix libelle="Confidentialité" valeur={confidentiel ? 'c' : 'n'} onChange={(v) => setConfidentiel(v === 'c')}

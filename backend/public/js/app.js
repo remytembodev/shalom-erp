@@ -6,6 +6,18 @@
   var stocker = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   var interactif = 'a, button, input, select, textarea, label, summary, details, [role=button]';
 
+  // Afficher / masquer le mot de passe
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-voir-mdp]');
+    if (!b) return;
+    var champ = b.parentNode.querySelector('input');
+    var visible = champ.type === 'password';
+    champ.type = visible ? 'text' : 'password';
+    b.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    b.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    champ.focus();
+  });
+
   // Impression
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-imprimer]');

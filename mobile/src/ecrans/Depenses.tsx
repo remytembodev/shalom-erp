@@ -64,7 +64,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
           ) : <View style={{ marginTop: 10 }}><Bouton titre={`Décaisser ${fmt(d.montant, d.devise)}`} variante="clair" icone="log-out" onPress={() => { setAPayer(d.id); setCompte(null); }} /></View>)}
           {d.statut === 'En attente' && peut('valider') && d.validable !== false && (rejet === d.id ? (
             <View style={{ marginTop: 10 }}>
-              <Champ libelle="Motif du rejet (transmis au demandeur)" value={motifRejet} onChangeText={setMotifRejet} autoFocus />
+              <Champ libelle="Motif du rejet (transmis au demandeur)" placeholder="Ex. : montant trop élevé, joindre un devis" value={motifRejet} onChangeText={setMotifRejet} autoFocus />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => { setRejet(null); setMotifRejet(''); }} /></View>
                 <View style={{ flex: 1 }}><Bouton titre="Confirmer le rejet" variante="danger" charge={occupe === d.id} onPress={() => decider(d.id, 'Rejetée')} /></View>
@@ -131,9 +131,9 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
   return (
     <Carte>
       <Message texte={erreur} />
-      <Champ libelle="Montant" value={montant} onChangeText={setMontant} keyboardType="decimal-pad" />
+      <Champ libelle="Montant" placeholder="0,00" value={montant} onChangeText={setMontant} keyboardType="decimal-pad" />
       <Choix libelle="Devise" valeur={devise} onChange={setDevise} options={reference.devises.map((d: string) => ({ valeur: d, texte: d }))} />
-      <Champ libelle="Motif" value={motif} onChangeText={setMotif} multiline />
+      <Champ libelle="Motif" placeholder="Ex. : location d’une nacelle pour la pose" value={motif} onChangeText={setMotif} multiline />
       <Choix libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={[{ valeur: null, texte: 'Aucune' }, ...reference.categories.map((c: any) => ({ valeur: c.id, texte: c.nom }))]} />
       <Choix libelle="Projet" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...reference.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
       {projet !== null && <Choix libelle="Poste budgétaire" valeur={poste} onChange={setPoste} options={[{ valeur: null, texte: 'Non précisé' }, ...reference.postes.map((p: string) => ({ valeur: p, texte: p }))]} />}

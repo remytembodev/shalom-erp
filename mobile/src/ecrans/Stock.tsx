@@ -96,13 +96,13 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
           <Titre>Mouvement</Titre>
           <Choix libelle="Type" valeur={type} onChange={(v) => { setType(v); setErreurAction(null); }} options={types.map((t) => ({ valeur: t.cle, texte: t.libelle }))} />
           <Champ libelle={type === 'inventaire' ? 'Quantité comptée' : 'Quantité'} value={quantite} onChangeText={setQuantite} keyboardType="decimal-pad" placeholder={a.unite} />
-          {type === 'entree' && <Champ libelle="Prix d'achat unitaire (USD)" value={prix} onChangeText={setPrix} keyboardType="decimal-pad" />}
+          {type === 'entree' && <Champ libelle="Prix d'achat unitaire (USD)" placeholder="0,00" value={prix} onChangeText={setPrix} keyboardType="decimal-pad" />}
           {(type === 'sortie' || type === 'retour') && (
             <Choix libelle={type === 'retour' ? "Projet d'où revient le matériel" : 'Projet'} mode="feuille" valeur={projet} onChange={setProjet}
               options={[...(type === 'sortie' ? [{ valeur: null, texte: 'Aucun (usage interne)' }] : []), ...a.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
           )}
-          {type !== 'inventaire' && <Champ libelle="N° de bon (facultatif)" value={bon} onChangeText={setBon} />}
-          <Champ libelle={type === 'inventaire' ? "Raison de l'écart" : 'Motif (facultatif)'} value={motif} onChangeText={setMotif} />
+          {type !== 'inventaire' && <Champ libelle="N° de bon (facultatif)" placeholder="Ex. : BS-0125" value={bon} onChangeText={setBon} />}
+          <Champ libelle={type === 'inventaire' ? "Raison de l'écart" : 'Motif (facultatif)'} placeholder={type === 'inventaire' ? 'Ex. : casse constatée, erreur de comptage' : 'Ex. : remplacement sous garantie'} value={motif} onChangeText={setMotif} />
           <Message texte={erreurAction} />
           <Bouton titre={`Enregistrer ${type === 'sortie' ? 'la sortie' : type === 'retour' ? 'le retour' : type === 'entree' ? "l'entrée" : "l'inventaire"}`} charge={occupe} onPress={enregistrer} />
         </Carte>

@@ -66,14 +66,17 @@ export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, 
   );
 }
 
-export function Champ({ libelle, ...props }: TextInputProps & { libelle: string }) {
+export function Champ({ libelle, icone, ...props }: TextInputProps & { libelle: string; icone?: NomIcone }) {
   const [focus, setFocus] = React.useState(false);
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={s.libelle}>{libelle}</Text>
-      <TextInput placeholderTextColor="#8A96A8" {...props} accessibilityLabel={libelle}
-        onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
-        style={[s.champ, props.multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, focus && s.champFocus]} />
+      <View>
+        <TextInput placeholderTextColor="#8A96A8" {...props} accessibilityLabel={libelle}
+          onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
+          style={[s.champ, props.multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, focus && s.champFocus, icone && { paddingLeft: 44 }, props.style]} />
+        {icone && <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 6, bottom: 0, justifyContent: 'center' }}><Icone nom={icone} taille={18} couleur={focus ? C.bleu : C.doux} /></View>}
+      </View>
     </View>
   );
 }

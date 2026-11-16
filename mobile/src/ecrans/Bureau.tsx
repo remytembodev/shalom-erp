@@ -157,12 +157,12 @@ export function ModifierProspect({ id, origines, onTermine }: { id: number; orig
   return (
     <Carte>
       <Choix libelle="Type" valeur={v.type} onChange={maj('type')} options={[{ valeur: 'prospect', texte: 'Prospect' }, { valeur: 'client', texte: 'Client' }, { valeur: 'fournisseur', texte: 'Fournisseur' }]} />
-      <Champ libelle="Nom (entreprise ou particulier)" value={v.nom} onChangeText={maj('nom')} />
-      <Champ libelle="Personne de contact" value={v.contact} onChangeText={maj('contact')} />
-      <Champ libelle="Téléphone" value={v.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
-      <Champ libelle="E-mail" value={v.email} onChangeText={maj('email')} keyboardType="email-address" autoCapitalize="none" />
-      <Champ libelle="Adresse" value={v.adresse} onChangeText={maj('adresse')} />
-      <Champ libelle="Secteur d'activité" value={v.secteur} onChangeText={maj('secteur')} />
+      <Champ libelle="Nom (entreprise ou particulier)" placeholder="Ex. : Hôtel Bel Horizon" icone="briefcase" value={v.nom} onChangeText={maj('nom')} />
+      <Champ libelle="Personne de contact" placeholder="Ex. : Mme Kabeya" icone="user" value={v.contact} onChangeText={maj('contact')} />
+      <Champ libelle="Téléphone" placeholder="+243 81 000 0000" icone="phone" value={v.telephone} onChangeText={maj('telephone')} keyboardType="phone-pad" />
+      <Champ libelle="E-mail" placeholder="contact@exemple.cd" icone="mail" value={v.email} onChangeText={maj('email')} keyboardType="email-address" autoCapitalize="none" />
+      <Champ libelle="Adresse" placeholder="Avenue, numéro, quartier, ville" icone="map-pin" value={v.adresse} onChangeText={maj('adresse')} />
+      <Champ libelle="Secteur d'activité" placeholder="Ex. : Hôtellerie, Santé, Banque" value={v.secteur} onChangeText={maj('secteur')} />
       <Choix libelle="Origine du contact" valeur={v.origine} onChange={maj('origine')} options={[{ valeur: null, texte: 'Non précisée' }, ...origines.map((o) => ({ valeur: o, texte: o }))]} />
       <Message texte={erreurAction} />
       <Bouton titre="Mettre à jour la fiche" charge={occupe} onPress={enregistrer} />

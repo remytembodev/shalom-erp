@@ -22,7 +22,7 @@
     @empty <tr><td class="note">Aucune charge récurrente (loyer, salaires, abonnements…).</td></tr>@endforelse</table>
   @if (auth()->user()->peut('tresorerie', 'w'))
   <form class="ligne" method="post" action="/tresorerie/charges" style="margin-top:12px">@csrf
-    <label>Libellé<input name="libelle" placeholder="Loyer du bureau" required></label><label>Montant mensuel<input name="montant" inputmode="decimal" required></label>
+    <label>Libellé<input name="libelle" placeholder="Loyer du bureau" required></label><label>Montant mensuel<input name="montant" inputmode="decimal" required placeholder="0,00"></label>
     <label class="etroit">Devise<select name="devise"><option>USD</option><option>CDF</option></select></label><button class="btn clair">Ajouter</button>
   </form>
   @endif

@@ -104,7 +104,7 @@
       <label>Du compte<select name="de_id">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected(old('de_id') == $c->id)>{{ $c->nom }} ({{ $c->devise }}) · {{ fmt($c->solde(), $c->devise) }}</option>@endforeach</select></label>
       <label>Vers le compte<select name="vers_id">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected(old('vers_id') == $c->id)>{{ $c->nom }} ({{ $c->devise }})</option>@endforeach</select></label>
       <div class="champs">
-        <label>Montant sorti<input name="montant" value="{{ old('montant') }}" inputmode="decimal" required></label>
+        <label>Montant sorti<input name="montant" value="{{ old('montant') }}" inputmode="decimal" required placeholder="0,00"></label>
         <label>Montant reçu (si change)<input name="montant_recu" value="{{ old('montant_recu') }}" inputmode="decimal" placeholder="Calculé au taux du jour"></label>
       </div>
       <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" data-raccourcis required></label>
@@ -118,7 +118,7 @@
   <form method="post" action="/tresorerie/taux">@csrf<input type="hidden" name="_panneau" value="taux">
     <div class="champs-panneau">
       <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" data-raccourcis required></label>
-      <label>1 USD = … CDF<input name="usd_cdf" value="{{ old('usd_cdf', $taux) }}" inputmode="decimal" required></label>
+      <label>1 USD = … CDF<input name="usd_cdf" value="{{ old('usd_cdf', $taux) }}" inputmode="decimal" required placeholder="Ex. : 2 800"></label>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer le taux</button></div>
   </form>
@@ -131,8 +131,8 @@
       <div class="champs">
         <label>Type<select name="type">@foreach (\App\Models\Compte::TYPES as $k => $v)<option value="{{ $k }}" @selected(old('type') === $k)>{{ $v }}</option>@endforeach</select></label>
         <label>Devise<select name="devise"><option>USD</option><option @selected(old('devise') === 'CDF')>CDF</option></select></label>
-        <label>Solde d'ouverture<input name="solde_initial" value="{{ old('solde_initial', 0) }}" inputmode="decimal"></label>
-        <label>Seuil d'alerte (facultatif)<input name="seuil" value="{{ old('seuil') }}" inputmode="decimal"></label>
+        <label>Solde d'ouverture<input name="solde_initial" value="{{ old('solde_initial', 0) }}" inputmode="decimal" placeholder="0,00"></label>
+        <label>Seuil d'alerte (facultatif)<input name="seuil" value="{{ old('seuil') }}" inputmode="decimal" placeholder="Ex. : 500"></label>
       </div>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer le compte</button></div>

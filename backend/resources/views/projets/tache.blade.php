@@ -18,7 +18,7 @@
     @empty <p class="note">Aucun commentaire.</p>
     @endforelse
     <form method="post" action="/taches/{{ $t->id }}/commentaires">@csrf
-      <label>Ajouter un commentaire<textarea name="texte" rows="2" required></textarea></label>
+      <label>Ajouter un commentaire<textarea name="texte" rows="2" required placeholder="Où en est la tâche, un point à signaler…"></textarea></label>
       <p><button class="btn clair">Publier</button></p>
     </form>
   </div>
@@ -49,7 +49,7 @@
     <form class="ligne" method="post" action="/taches/{{ $t->id }}/temps">@csrf
       <label class="etroit">Date<input type="date" name="date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
       <label class="etroit">Heures<input name="heures" inputmode="decimal" placeholder="2,5" required></label>
-      <label>Note<input name="note"></label><button class="btn clair">Enregistrer</button>
+      <label>Note<input name="note" placeholder="Ex. : câblage du 1er étage"></label><button class="btn clair">Enregistrer</button>
     </form>
     @endif
     <table style="margin-top:10px">
@@ -63,7 +63,7 @@
   @if ($modifiable)
   <form method="post" action="/taches/{{ $t->id }}/details">@csrf
     <div class="champs">
-      <label class="large">Titre<input name="titre" value="{{ old('titre', $t->titre) }}" required></label>
+      <label class="large">Titre<input name="titre" value="{{ old('titre', $t->titre) }}" required placeholder="Ex. : Pose des caméras"></label>
       <label>Phase<select name="phase_id"><option value="">—</option>@foreach ($t->projet->phases as $ph)<option value="{{ $ph->id }}" @selected($t->phase_id === $ph->id)>{{ $ph->nom }}</option>@endforeach</select></label>
       <label>Responsable<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs as $x)<option value="{{ $x->id }}" @selected($t->responsable_id === $x->id)>{{ $x->name }}</option>@endforeach</select></label>
       <label>Début<input type="date" name="debut" value="{{ $t->debut?->toDateString() }}"></label>

@@ -17,7 +17,7 @@
 @if ($modifiable)
 <div class="carte no-print"><details><summary>Envoyer le devis au client par e-mail</summary>
   <form method="post" action="/devis/{{ $d->id }}/envoyer">@csrf
-    <div class="champs"><label>Adresse e-mail du client<input type="email" name="email" value="{{ $d->tiers->email }}" required></label>
+    <div class="champs"><label>Adresse e-mail du client<input type="email" name="email" value="{{ $d->tiers->email }}" required placeholder="client@exemple.cd"></label>
     <label class="large">Message (facultatif, un texte standard est utilisé sinon)<textarea name="message" rows="3"></textarea></label></div>
     <p><button class="btn">Envoyer avec le PDF</button></p></form></details></div>
 @endif

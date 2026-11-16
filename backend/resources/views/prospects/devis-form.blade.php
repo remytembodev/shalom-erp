@@ -6,8 +6,8 @@
   <input type="hidden" name="opportunite_id" value="{{ $o->id }}">
   <div class="champs">
     <label>Devise<select name="devise">@foreach (['USD', 'CDF'] as $d)<option @selected(old('devise', $o->devise) === $d)>{{ $d }}</option>@endforeach</select></label>
-    <label>Remise (%)<input name="remise_pct" value="{{ old('remise_pct', 0) }}" inputmode="decimal"></label>
-    <label>Taxe (%)<input name="taxe_pct" value="{{ old('taxe_pct', 0) }}" inputmode="decimal"></label>
+    <label>Remise (%)<input name="remise_pct" value="{{ old('remise_pct', 0) }}" inputmode="decimal" placeholder="0"></label>
+    <label>Taxe (%)<input name="taxe_pct" value="{{ old('taxe_pct', 0) }}" inputmode="decimal" placeholder="16"></label>
   </div>
   <h3>Lignes</h3>
   <p class="note">Choisissez un service du catalogue ou saisissez une désignation libre. Si le prix est laissé vide, celui du catalogue est repris.</p>

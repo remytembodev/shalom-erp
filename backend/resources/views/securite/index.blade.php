@@ -35,7 +35,7 @@
         <div class="note">Impossible de scanner ? Saisissez cette clé : <code style="user-select:all;word-break:break-all">{{ trim(chunk_split($secret, 4, ' ')) }}</code></div></li>
       <li>Saisissez le code à 6 chiffres que l'application affiche :
         <form class="ligne" method="post" action="/securite/activer" style="margin-top:6px">@csrf
-          <label class="etroit">Code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button class="btn">Activer</button></form></li>
+          <label class="etroit">Code<input name="code" inputmode="numeric" autocomplete="one-time-code" required placeholder="123 456"></label><button class="btn">Activer</button></form></li>
     </ol>
   @endif
 </div>
@@ -44,9 +44,9 @@
     <h2>Mot de passe</h2>
     <form method="post" action="/securite/mot-de-passe">@csrf
       <div class="champs">
-        <label class="large">Mot de passe actuel<input type="password" name="actuel" required autocomplete="current-password"></label>
+        <label class="large">Mot de passe actuel<input type="password" name="actuel" required autocomplete="current-password" placeholder="Votre mot de passe actuel"></label>
         <label>Nouveau (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-        <label>Confirmer<input type="password" name="password_confirmation" required autocomplete="new-password"></label>
+        <label>Confirmer<input type="password" name="password_confirmation" required autocomplete="new-password" placeholder="Le même mot de passe"></label>
       </div><p><button class="btn clair">Changer le mot de passe</button></p>
     </form>
   </div>

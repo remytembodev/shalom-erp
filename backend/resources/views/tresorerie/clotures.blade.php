@@ -9,8 +9,8 @@
   <form class="ligne" method="post" action="/tresorerie/clotures">@csrf
     <label>Caisse<select name="compte_id" required>@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected(old('compte_id') == $c->id)>{{ $c->nom }} — solde calculé : {{ fmt($c->solde(), $c->devise) }}</option>@endforeach</select></label>
     <label class="etroit">Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" required></label>
-    <label>Solde compté<input name="compte_reel" value="{{ old('compte_reel') }}" inputmode="decimal" required></label>
-    <label>Justification de l'écart<input name="justification" value="{{ old('justification') }}"></label>
+    <label>Solde compté<input name="compte_reel" value="{{ old('compte_reel') }}" inputmode="decimal" required placeholder="0,00"></label>
+    <label>Justification de l'écart<input name="justification" value="{{ old('justification') }}" placeholder="Ex. : pièce de 500 FC égarée"></label>
     <button class="btn">Clôturer</button>
   </form>
 </div>
