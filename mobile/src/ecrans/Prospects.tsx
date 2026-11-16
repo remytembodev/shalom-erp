@@ -57,7 +57,7 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
       <Choix libelle="Origine du contact" valeur={f.origine} onChange={maj('origine')} options={origines.map((o) => ({ valeur: o, texte: o }))} />
       {doublon
         ? <Bouton titre="Ce n'est pas un doublon, créer quand même" onPress={() => enregistrer(true)} charge={charge} />
-        : <Bouton titre="Enregistrer le prospect" variante="or" onPress={() => enregistrer()} charge={charge} />}
+        : <Bouton titre="Enregistrer le prospect" onPress={() => enregistrer()} charge={charge} />}
     </Carte>
   );
 }

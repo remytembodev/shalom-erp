@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { api, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
 const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
@@ -19,17 +19,7 @@ export function ListeStock({ aller, version }: { aller: Aller; version: number }
   return (
     <View>
       <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Article, référence, emplacement" libelle="Rechercher un article" />
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        {VUES.map((v) => {
-          const actif = v.cle === vue;
-          return (
-            <Pressable key={v.cle} onPress={() => setVue(v.cle)} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={v.libelle}
-              style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
-              <T style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{v.libelle}</T>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Onglets options={VUES.map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees?.articles.length === 0 && <Note>Aucun article.</Note>}
@@ -114,7 +104,7 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
           {type !== 'inventaire' && <Champ libelle="N° de bon (facultatif)" value={bon} onChangeText={setBon} />}
           <Champ libelle={type === 'inventaire' ? "Raison de l'écart" : 'Motif (facultatif)'} value={motif} onChangeText={setMotif} />
           <Message texte={erreurAction} />
-          <Bouton titre={`Enregistrer ${type === 'sortie' ? 'la sortie' : type === 'retour' ? 'le retour' : type === 'entree' ? "l'entrée" : "l'inventaire"}`} variante="or" charge={occupe} onPress={enregistrer} />
+          <Bouton titre={`Enregistrer ${type === 'sortie' ? 'la sortie' : type === 'retour' ? 'le retour' : type === 'entree' ? "l'entrée" : "l'inventaire"}`} charge={occupe} onPress={enregistrer} />
         </Carte>
       )}
 

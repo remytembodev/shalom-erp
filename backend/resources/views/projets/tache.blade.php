@@ -28,7 +28,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:12px">
         @foreach ($t->photos as $p)
           <a href="/documents/{{ $p->id }}?voir=1" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
-            <img src="/documents/{{ $p->id }}?voir=1" alt="{{ $p->nom }}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#eef0f3">
+            <img src="/documents/{{ $p->id }}?voir=1" alt="{{ $p->nom }}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--trait-fin)">
             <span class="note" style="display:block;font-size:.8rem">{{ $p->nom }} · {{ $p->user?->name }}</span>
           </a>
         @endforeach

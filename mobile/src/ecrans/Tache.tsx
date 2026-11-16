@@ -5,14 +5,14 @@ import { api, envoyerOuDifferer, Fichier, fmt, imageProtegee, jour } from '../ap
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, P, Segment, T, Titre, s } from '../ui';
+import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
 
 export function MesTaches({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/mes-taches?vue=${vue}`), [vue, version]);
   return (
     <View>
-      <Segment valeur={vue} onChange={setVue} options={[{ valeur: 'ouvertes', texte: 'À faire' }, { valeur: 'terminees', texte: 'Terminées' }]} />
+      <Onglets valeur={vue} onChange={setVue} options={[{ valeur: 'ouvertes', texte: 'À faire' }, { valeur: 'terminees', texte: 'Terminées' }]} />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees && donnees.groupes.length === 0 && (
@@ -95,7 +95,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.projet_visible && <View style={{ marginTop: 10 }}><Bouton titre="Voir le projet" variante="clair" onPress={() => aller({ nom: 'projet', id: t.projet_id })} /></View>}
       </Carte>
       {t.bloquee && t.precedente && (
-        <Carte onPress={t.precedente.ouvrable ? () => aller({ nom: 'tache', id: t.precedente.id }) : undefined} style={{ backgroundColor: C.alerteFond, borderColor: '#F7D9AE' }}>
+        <Carte onPress={t.precedente.ouvrable ? () => aller({ nom: 'tache', id: t.precedente.id }) : undefined} style={{ backgroundColor: C.alerteFond, borderColor: C.alerteBord }}>
           <T style={{ color: C.alerte }}>En attente de « {t.precedente.titre} », pas encore terminée.</T>
         </Carte>
       )}
@@ -131,7 +131,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
               <View style={{ flex: 1 }}><Bouton titre="Changer" variante="clair" icone="refresh-cw" onPress={() => prendre('camera')} /></View>
             </View>
             <Champ libelle="Légende (facultatif)" value={legende} onChangeText={setLegende} placeholder="Avant travaux, câblage terminé…" />
-            <Bouton titre="Envoyer la photo" variante="or" icone="upload-cloud" charge={occupe === 'photo'}
+            <Bouton titre="Envoyer la photo" icone="upload-cloud" charge={occupe === 'photo'}
               onPress={() => agir('photo', async () => {
                 const r = await envoyerOuDifferer(`/taches/${id}/photos`, legende.trim() ? { legende: legende.trim() } : {}, `Photo : ${t.titre}`, photo);
                 setPhoto(null); setLegende(''); return r;

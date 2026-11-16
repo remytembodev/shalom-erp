@@ -150,19 +150,18 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 14 }}>
           {Platform.OS !== 'web' && (
             <Pressable onPress={() => prendrePhoto('camera')} accessibilityRole="button" accessibilityLabel="Prendre une photo du justificatif"
-              style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+              style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.pointille, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
               <Icone nom="camera" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Prendre une photo</T>
             </Pressable>
           )}
           <Pressable onPress={() => prendrePhoto('galerie')} accessibilityRole="button" accessibilityLabel="Choisir une photo existante"
-            style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+            style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.pointille, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
             <Icone nom="image" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Choisir une photo</T>
           </Pressable>
         </View>
       )}
-      <Note>Jusqu'à {fmt(reference.seuil_validation_usd, 'USD')}, la demande est approuvée d'office. Au-delà, la direction doit la valider.</Note>
       <View style={{ height: 10 }} />
-      <Bouton titre="Envoyer la demande" variante="or" onPress={envoyer} charge={charge} />
+      <Bouton titre="Envoyer la demande" onPress={envoyer} charge={charge} />
     </Carte>
   );
 }

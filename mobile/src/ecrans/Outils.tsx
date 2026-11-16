@@ -122,7 +122,7 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
   const auj = versDate(aujourdhui());
   const xAuj = auj.getTime() >= min && auj.getTime() <= min + jours * jourMs ? x(auj) + JOUR_PX / 2 : null;
   const semaines = Array.from({ length: Math.ceil(jours / 7) }, (_, i) => new Date(min + i * 7 * jourMs));
-  const couleur = (t: any) => (t.statut === 'Terminé' ? '#7cc79f' : t.retard ? C.danger : t.statut === 'En cours' ? C.marque : '#9fb3ad');
+  const couleur = (t: any) => (t.statut === 'Terminé' ? C.ok : t.retard ? C.danger : t.statut === 'En cours' ? C.marque : C.gris);
   const titres: Record<number, string> = Object.fromEntries(p.taches.map((t: any) => [t.id, t.titre]));
 
   return (
@@ -147,18 +147,18 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
                   {t.depend_de && <T numberOfLines={1} style={{ fontSize: 10, color: C.doux }}>après {titres[t.depend_de] ?? '…'}</T>}
                 </View>
                 <View style={{ flex: 1 }}>
-                  {semaines.map((_, i) => <View key={i} style={{ position: 'absolute', left: i * 7 * JOUR_PX, top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: '#edf1ef' }} />)}
+                  {semaines.map((_, i) => <View key={i} style={{ position: 'absolute', left: i * 7 * JOUR_PX, top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: C.traitFin }} />)}
                   {xAuj !== null && <View style={{ position: 'absolute', left: xAuj, top: 0, bottom: 0, borderLeftWidth: 2, borderLeftColor: C.danger }} />}
                   <View style={{ position: 'absolute', left: x(debut), width: Math.max(x(fin) - x(debut) + JOUR_PX, 8), top: 14, height: 16, borderRadius: 4, backgroundColor: couleur(t) }} />
                 </View>
               </Carte>
             ))}
             {jalons.map((j: any) => (
-              <View key={`j${j.id}`} style={{ flexDirection: 'row', minHeight: 40, borderBottomWidth: 1, borderBottomColor: C.trait, backgroundColor: '#f7f9f8' }}>
+              <View key={`j${j.id}`} style={{ flexDirection: 'row', minHeight: 40, borderBottomWidth: 1, borderBottomColor: C.trait, backgroundColor: C.fond }}>
                 <View style={{ width: NOM_PX, padding: 6, justifyContent: 'center' }}><T numberOfLines={2} style={{ fontSize: 11, color: C.doux }}>Jalon : {j.nom}</T></View>
                 <View style={{ flex: 1 }}>
                   {xAuj !== null && <View style={{ position: 'absolute', left: xAuj, top: 0, bottom: 0, borderLeftWidth: 2, borderLeftColor: C.danger }} />}
-                  <View style={{ position: 'absolute', left: x(versDate(j.echeance)), top: 14, width: 12, height: 12, backgroundColor: j.atteint ? C.ok : '#c9862a', transform: [{ rotate: '45deg' }] }} />
+                  <View style={{ position: 'absolute', left: x(versDate(j.echeance)), top: 14, width: 12, height: 12, backgroundColor: j.atteint ? C.ok : C.or, transform: [{ rotate: '45deg' }] }} />
                 </View>
               </View>
             ))}
@@ -188,8 +188,8 @@ export function Charge({ aller }: { aller: Aller }) {
           <Note>{p.role} · {p.ouvertes} tâche(s) ouverte(s){p.sans_date ? `, dont ${p.sans_date} sans date` : ''}</Note>
           <Note>Heures saisies : {String(p.heures_semaine).replace('.', ',')} cette semaine · {String(p.heures_mois).replace('.', ',')} ce mois</Note>
           {p.retard.map((t: any) => (
-            <Carte key={`r${t.id}`} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 6, marginBottom: 0, backgroundColor: '#fbe9e7' }}>
-              <T style={{ color: '#8c1d18' }}>{t.titre} — {t.projet}</T>
+            <Carte key={`r${t.id}`} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 6, marginBottom: 0, backgroundColor: C.dangerFond }}>
+              <T style={{ color: C.danger }}>{t.titre} — {t.projet}</T>
             </Carte>
           ))}
           {donnees.semaines.map((libelle: string, i: number) => p.semaines[i].length > 0 && (

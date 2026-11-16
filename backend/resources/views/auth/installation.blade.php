@@ -10,6 +10,6 @@
   <label>Adresse e-mail<input type="email" name="email" value="{{ old('email') }}" required autocomplete="username"></label>
   <label>Mot de passe (8 caractères minimum)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
   <label>Confirmer le mot de passe<input type="password" name="password_confirmation" required autocomplete="new-password"></label>
-  <button class="btn or" type="submit">Créer le compte administrateur</button>
+  <button class="btn" type="submit">Créer le compte administrateur</button>
 </form>
 @endsection

@@ -4,26 +4,14 @@ import { Pressable, View } from 'react-native';
 import { api, aujourdhui, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
-import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'danger' | 'alerte' | 'neutre'> = { danger: 'danger', alerte: 'alerte' };
 const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
 
 /** Onglets en pastilles (vues d'une liste). */
 function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string }[]; valeur: string; onChange: (v: string) => void }) {
-  return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-      {vues.map((v) => {
-        const actif = v.cle === valeur;
-        return (
-          <Pressable key={v.cle} onPress={() => onChange(v.cle)} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={v.libelle}
-            style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
-            <T style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{v.libelle}</T>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  return <Onglets options={vues.map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={valeur} onChange={onChange} />;
 }
 
 // --- Notifications ---
@@ -177,7 +165,7 @@ export function ModifierProspect({ id, origines, onTermine }: { id: number; orig
       <Champ libelle="Secteur d'activité" value={v.secteur} onChangeText={maj('secteur')} />
       <Choix libelle="Origine du contact" valeur={v.origine} onChange={maj('origine')} options={[{ valeur: null, texte: 'Non précisée' }, ...origines.map((o) => ({ valeur: o, texte: o }))]} />
       <Message texte={erreurAction} />
-      <Bouton titre="Mettre à jour la fiche" variante="or" charge={occupe} onPress={enregistrer} />
+      <Bouton titre="Mettre à jour la fiche" charge={occupe} onPress={enregistrer} />
     </Carte>
   );
 }
@@ -248,7 +236,7 @@ export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: str
           <Champ libelle={`Montant (reste ${fmt(f.reste, f.devise)})`} value={montant} onChangeText={setMontant} keyboardType="decimal-pad" placeholder={String(f.reste).replace('.', ',')} />
           <Choix libelle="Mode de paiement" valeur={mode} onChange={setMode} options={[{ valeur: null, texte: 'Non précisé' }, ...f.modes.map((m: string) => ({ valeur: m, texte: m }))]} />
           <Message texte={erreurAction} />
-          <Bouton titre="Enregistrer le paiement" variante="or" charge={occupe} onPress={encaisser} />
+          <Bouton titre="Enregistrer le paiement" charge={occupe} onPress={encaisser} />
         </Carte>
       )}
       <Carte>

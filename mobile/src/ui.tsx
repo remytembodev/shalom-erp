@@ -11,6 +11,8 @@ export const C = {
   fond: '#F4F6F9', carte: '#FFFFFF', texte: '#0B1F3A', texte2: '#475467', doux: '#5D6B7E', trait: '#E5E5E5', traitFin: '#EEF0F3', champ: '#C3CAD4',
   menuTexte: '#C9D3E1',
   ok: '#157347', okFond: '#E3F4EA', danger: '#B42318', dangerFond: '#FDECEA', alerte: '#8A4600', alerteFond: '#FFF4E5',
+  // Mêmes valeurs que les variables CSS du web (public/css/app.css)
+  okBord: '#BFE3CD', dangerBord: '#E8A39C', alerteBord: '#F8D3A0', piste: '#E9EDF2', orPastille: '#FFE6C4', pointille: '#9FAEC3', gris: '#B9C4D4',
   // anciens noms encore utilisés par quelques écrans
   marque: '#0B1F3A', marqueFonce: '#0B1F3A', marqueClair: '#EEF2F8',
 };
@@ -33,13 +35,16 @@ export function Carte({ children, style, onPress, accessibilityLabel }: { childr
   return <View style={[s.carte, style]}>{children}</View>;
 }
 
-/** plein = bleu profond ; or = action clé de l'écran (texte bleu) ; clair = contour ; danger = contour rouge. */
+/**
+ * Même règle que le web (.btn) : plein (bleu nuit) = valider un formulaire ; or = lancer une action (ouvre un formulaire, crée quelque chose) ;
+ * clair = action secondaire ; danger = action destructrice.
+ */
 export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, icone }: {
   titre: string; onPress: () => void; variante?: 'plein' | 'or' | 'clair' | 'danger'; charge?: boolean; desactive?: boolean; icone?: NomIcone;
 }) {
   const fond = { plein: C.bleu, or: C.or, clair: '#fff', danger: '#fff' }[variante];
   const texte = { plein: '#fff', or: C.bleu, clair: C.bleu, danger: C.danger }[variante];
-  const bord = { plein: C.bleu, or: C.or, clair: C.champ, danger: '#E8A39C' }[variante];
+  const bord = { plein: C.bleu, or: C.or, clair: C.champ, danger: C.dangerBord }[variante];
   return (
     <Pressable onPress={onPress} disabled={charge || desactive} accessibilityRole="button" accessibilityLabel={titre} accessibilityState={{ disabled: !!(charge || desactive), busy: !!charge }}
       style={({ pressed }) => [s.bouton, { backgroundColor: fond, borderColor: bord }, (pressed || charge || desactive) && { opacity: 0.6 }]}>
@@ -86,7 +91,28 @@ export function BarreRecherche({ valeur, onChange, onLancer, placeholder, libell
   );
 }
 
-/** Choix exclusif compact (deux à quatre options), façon iOS/Material. */
+/**
+ * Règles communes au web et au mobile :
+ * - Segment : bascule courte (période, Toutes / Les miennes) — piste grise et pastille blanche (web : .segments)
+ * - Onglets : changer de vue dans une liste — texte souligné d'or (web : .vues, .onglets)
+ * - Choix : option d'un formulaire — pastille bleu nuit quand elle est choisie (web : .choix-segment)
+ */
+export function Onglets<V extends string>({ options, valeur, onChange }: { options: { valeur: V; texte: string }[]; valeur: V; onChange: (v: V) => void }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={s.onglets} contentContainerStyle={{ gap: 4 }}>
+      {options.map((o) => {
+        const actif = o.valeur === valeur;
+        return (
+          <Pressable key={o.valeur} onPress={() => { if (!actif) vibrer(); onChange(o.valeur); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
+            style={[s.onglet, actif && s.ongletActif, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}>
+            <Text style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.texte : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 export function Segment<V extends string>({ options, valeur, onChange }: { options: { valeur: V; texte: string }[]; valeur: V; onChange: (v: V) => void }) {
   return (
     <View accessibilityRole="tablist" style={s.segment}>
@@ -94,7 +120,7 @@ export function Segment<V extends string>({ options, valeur, onChange }: { optio
         const actif = o.valeur === valeur;
         return (
           <Pressable key={o.valeur} onPress={() => { vibrer(); onChange(o.valeur); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
-            style={[s.segmentOption, actif && s.segmentActif]}>
+            style={[s.segmentOption, actif && s.segmentActif, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}>
             <Text style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texteMoyen, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
           </Pressable>
         );
@@ -315,7 +341,7 @@ export function Badge({ texte, ton = 'neutre' }: { texte: string; ton?: 'neutre'
 export function Message({ texte, ton = 'danger' }: { texte: string | null; ton?: 'ok' | 'danger' | 'alerte' }) {
   if (!texte) return null;
   const [fond, coul, bord, icone] = ({
-    ok: [C.okFond, '#14573A', '#BFE3CD', 'check-circle'], danger: [C.dangerFond, '#8C1D18', '#F6C7C2', 'alert-triangle'], alerte: [C.alerteFond, '#6B3700', '#F8D3A0', 'alert-circle'],
+    ok: [C.okFond, '#14573A', C.okBord, 'check-circle'], danger: [C.dangerFond, '#8C1D18', '#F6C7C2', 'alert-triangle'], alerte: [C.alerteFond, '#6B3700', C.alerteBord, 'alert-circle'],
   } as const)[ton];
   return (
     <View accessibilityRole={ton === 'danger' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[s.message, { backgroundColor: fond, borderColor: bord }]}>
@@ -372,8 +398,11 @@ export const s = StyleSheet.create({
   ligne: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   chiffre: { fontSize: 24, fontFamily: P.titre, color: C.texte, fontVariant: ['tabular-nums'] },
   page: { padding: 16, paddingBottom: 40 },
-  recherche: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.champ, borderRadius: 14, paddingLeft: 14, paddingRight: 8, backgroundColor: '#fff', marginBottom: 12 },
-  segment: { flexDirection: 'row', backgroundColor: C.traitFin, borderRadius: 12, padding: 3, marginBottom: 12 },
-  segmentOption: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  recherche: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.champ, borderRadius: 12, paddingLeft: 14, paddingRight: 8, backgroundColor: '#fff', marginBottom: 12 },
+  segment: { flexDirection: 'row', backgroundColor: C.piste, borderRadius: 12, padding: 4, marginBottom: 12 },
+  segmentOption: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  onglets: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: C.trait, marginBottom: 14 },
+  onglet: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent', marginBottom: -1 },
+  ongletActif: { borderBottomColor: C.or },
   segmentActif: { backgroundColor: '#fff', shadowColor: '#0B1F3A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
 });

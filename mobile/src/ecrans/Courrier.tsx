@@ -5,7 +5,7 @@ import { api, aujourdhui, envoyerOuDifferer, Fichier, imageProtegee, jour, peut 
 import { useDonnees } from '../hooks';
 import { Aller, OrigineCourrier } from '../nav';
 import { choisirPhoto } from '../photo';
-import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
+import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
 
 const TON_STATUT: Record<string, 'alerte' | 'marque' | 'ok' | 'neutre'> = { 'À traiter': 'alerte', 'En cours': 'marque', 'Traité': 'ok', 'Classé': 'neutre', 'À envoyer': 'alerte', 'Envoyé': 'ok' };
 const ICONE_ETAPE: Record<string, NomIcone> = { annotation: 'edit-3', imputation: 'user', transfert: 'repeat', statut: 'check' };
@@ -52,17 +52,7 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
   return (
     <View>
       <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        {(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => {
-          const actif = v.cle === vue;
-          return (
-            <Pressable key={v.cle} onPress={() => setVue(v.cle)} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={v.libelle}
-              style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
-              <T style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{v.libelle}</T>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Onglets options={(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
       <Message texte={erreur} />
       {charge && !donnees && <Chargement />}
       {donnees?.courriers.length === 0 && <Note>{vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}</Note>}
@@ -292,12 +282,12 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 14 }}>
           {Platform.OS !== 'web' && (
             <Pressable onPress={() => photographier('camera')} accessibilityRole="button" accessibilityLabel="Photographier le courrier"
-              style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+              style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.pointille, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
               <Icone nom="camera" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Photographier</T>
             </Pressable>
           )}
           <Pressable onPress={() => photographier('galerie')} accessibilityRole="button" accessibilityLabel="Choisir une photo existante"
-            style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9FAEC3', alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
+            style={({ pressed }) => [{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.pointille, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.7 }]}>
             <Icone nom="image" couleur={C.bleu} /><T style={{ fontSize: 13, fontFamily: P.texteMoyen }}>Choisir une photo</T>
           </Pressable>
         </View>
@@ -320,7 +310,7 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
       )}
       <Choix libelle="Confidentialité" valeur={confidentiel ? 'c' : 'n'} onChange={(v) => setConfidentiel(v === 'c')}
         options={[{ valeur: 'n', texte: 'Normal' }, { valeur: 'c', texte: 'Confidentiel' }]} />
-      <Bouton titre={origine ? 'Enregistrer la réponse' : 'Enregistrer le courrier'} variante="or" icone="check" charge={charge} onPress={enregistrer} />
+      <Bouton titre={origine ? 'Enregistrer la réponse' : 'Enregistrer le courrier'} icone="check" charge={charge} onPress={enregistrer} />
     </Carte>
   );
 }

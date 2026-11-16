@@ -12,7 +12,7 @@
   <section class="carte">
     <h2>{{ $titre }} <span class="note">· {{ $taches->count() }}</span></h2>
     @foreach ($taches as $t)
-      <a href="/taches/{{ $t->id }}" class="ligne-tache" style="display:flex;gap:12px;align-items:center;padding:10px 0;text-decoration:none;color:inherit;{{ $loop->first ? '' : 'border-top:1px solid var(--trait-fin, #eef0f3)' }}">
+      <a href="/taches/{{ $t->id }}" class="ligne-tache" style="display:flex;gap:12px;align-items:center;padding:10px 0;text-decoration:none;color:inherit;{{ $loop->first ? '' : 'border-top:1px solid var(--trait-fin)' }}">
         <span style="flex-grow:1;min-width:0">
           <b style="display:block;font-weight:600">{{ $t->titre }}</b>
           <span class="note">{{ $t->projet->nom }}{{ $t->projet->tiers ? ' · '.$t->projet->tiers->nom : '' }}{{ $t->photos_count ? ' · '.$t->photos_count.' photo(s)' : '' }}</span>

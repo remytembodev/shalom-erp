@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { fmt, jour, peut } from '../api';
 import { Aller, Onglet } from '../nav';
-import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
@@ -23,20 +23,10 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
       </View>
       {(t || d.pipeline) && (
-        <View accessibilityRole="radiogroup" accessibilityLabel="Période" style={{ flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: '#E3E8EF', marginBottom: 14 }}>
-          {PERIODES.map((p) => {
-            const actif = p.cle === periode;
-            return (
-              <Pressable key={p.cle} onPress={() => choisirPeriode(p.cle)} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={p.texte}
-                style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: actif ? '#fff' : 'transparent' }}>
-                <T style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.texte : C.texte2 }}>{p.texte}</T>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segment options={PERIODES.map((p) => ({ valeur: p.cle, texte: p.texte }))} valeur={periode} onChange={choisirPeriode} />
       )}
       {d.alertes.length > 0 && (
-        <View accessibilityRole="alert" style={{ backgroundColor: C.alerteFond, borderRadius: 14, borderWidth: 1, borderColor: '#F7D9AE', padding: 12, marginBottom: 12, gap: 8 }}>
+        <View accessibilityRole="alert" style={{ backgroundColor: C.alerteFond, borderRadius: 14, borderWidth: 1, borderColor: C.alerteBord, padding: 12, marginBottom: 12, gap: 8 }}>
           {d.alertes.map((a: string, i: number) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Icone nom="alert-triangle" taille={16} couleur={C.alerte} /><T style={{ flex: 1, fontSize: 14, color: C.alerte }}>{a}</T>

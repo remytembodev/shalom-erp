@@ -57,7 +57,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
       </Carte>
 
       <Pressable onPress={onDeconnexion} accessibilityRole="button" accessibilityLabel="Se déconnecter"
-        style={({ pressed }) => [{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: '#E8A39C', backgroundColor: '#fff' }, pressed && { opacity: 0.6 }]}>
+        style={({ pressed }) => [{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: C.dangerBord, backgroundColor: '#fff' }, pressed && { opacity: 0.6 }]}>
         <Icone nom="log-out" taille={18} couleur={C.danger} /><T style={{ color: C.danger, fontFamily: P.texteGras }}>Se déconnecter</T>
       </Pressable>
     </View>
