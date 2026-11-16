@@ -21,6 +21,7 @@ import FicheTache, { MesTaches } from './src/ecrans/Tache';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
+import BarreOnglets from './src/BarreOnglets';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
@@ -194,24 +195,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
         {!ecran && onglet === 'depenses' && <BoutonFlottant libelle="Nouvelle demande de dépense" onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Toast texte={message} onFin={effacerMessage} />
       </KeyboardAvoidingView>
-      {!ecran && (
-        <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait }}>
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: 4 }}>
-            {onglets.map((o) => {
-              const actif = onglet === o;
-              return (
-                <Pressable key={o} onPress={() => { setMessage(null); setOnglet(o); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={LIBELLES[o]}
-                  style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-                  <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: actif ? '#FFE6C4' : 'transparent' }}>
-                    <Icone nom={ICONES[o]} taille={21} couleur={actif ? C.bleu : C.texte2} />
-                  </View>
-                  <T style={{ fontSize: 11, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{LIBELLES[o]}</T>
-                </Pressable>
-              );
-            })}
-          </View>
-        </SafeAreaView>
-      )}
+      {!ecran && <BarreOnglets onglets={onglets} actif={onglet} icones={ICONES} libelles={LIBELLES} onChoisir={(o) => { setMessage(null); setOnglet(o); }} />}
     </SafeAreaView>
   );
 }
