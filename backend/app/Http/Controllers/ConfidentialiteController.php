@@ -36,7 +36,7 @@ class ConfidentialiteController extends Controller
      */
     public function accepter(Request $r)
     {
-        $r->validate(['lu' => 'accepted'], ['lu.accepted' => 'Cochez la case pour confirmer que vous avez lu la politique.']);
+        $r->validate(['lu' => 'accepted'], ['lu.accepted' => 'Cochez la case pour confirmer votre engagement.']);
         Confidentialite::accepter($r->user(), 'web');
 
         return redirect()->intended('/');
@@ -48,7 +48,7 @@ class ConfidentialiteController extends Controller
      */
     public function texte()
     {
-        return ['version' => Confidentialite::VERSION, 'date' => Confidentialite::DATE,
+        return ['version' => Confidentialite::VERSION, 'date' => Confidentialite::DATE, 'engagement' => Confidentialite::ENGAGEMENT,
             'sections' => collect(Confidentialite::sections())->map(fn ($s) => ['titre' => $s[0], 'paragraphes' => $s[1]])->all()];
     }
 

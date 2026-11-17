@@ -12,10 +12,10 @@ use App\Models\User;
  */
 class Confidentialite
 {
-    public const VERSION = '2026-11';
+    public const VERSION = '2026-11-2';
 
     /** Date affichée de la version en vigueur. */
-    public const DATE = '17 novembre 2026';
+    public const DATE = '18 novembre 2026';
 
     /** Vrai si l'utilisateur a accepté la version en vigueur. */
     public static function acceptee(User $u): bool
@@ -30,45 +30,71 @@ class Confidentialite
         Erp::journal('Acceptation de la politique de confidentialité', 'utilisateur', $u->id, 'Version '.self::VERSION.' · '.$canal);
     }
 
+    /** Phrase d'engagement cochée par l'utilisateur (web et mobile). */
+    public const ENGAGEMENT = "J'ai lu la présente politique, je l'accepte et je m'engage à respecter l'obligation de confidentialité qu'elle prévoit.";
+
     /** Sections du texte : [titre, [paragraphes]]. Les mêmes pour la page web et l'écran mobile. */
     public static function sections(): array
     {
         $e = Erp::params();
         $entreprise = $e['entreprise'] ?: 'Shalom Ekenge Services';
         $contact = trim(implode(' · ', array_filter([$e['email'] ?? '', $e['telephone'] ?? '', $e['adresse'] ?? ''])));
+        $joindre = $contact ? "à l'adresse suivante : $contact" : "auprès de la direction de l'entreprise ou de l'administrateur de l'Application";
+        $app = Erp::APPLICATION;
 
         return [
-            ['Qui est responsable de vos données', [
-                "$entreprise est responsable des données traitées dans ".Erp::APPLICATION.", l'application de gestion interne de l'entreprise (web et mobile).",
-                $contact ? "Contact : $contact." : "Contact : la direction de l'entreprise.",
+            ['1. Objet et champ d\'application', [
+                "La présente politique définit les conditions dans lesquelles $entreprise (ci-après « l'Entreprise ») traite les informations et les données à caractère personnel enregistrées dans $app (ci-après « l'Application »), dans sa version web comme dans sa version mobile.",
+                "Elle s'applique à toute personne disposant d'un accès à l'Application (ci-après « l'Utilisateur ») : salariés, dirigeants, stagiaires, prestataires et tout autre collaborateur autorisé. L'accès à l'Application est subordonné à son acceptation préalable.",
             ]],
-            ['Quelles données sont traitées', [
-                "Vos données d'employé : nom, adresse e-mail professionnelle, profil et service, numéro WhatsApp si vous choisissez de le donner, mot de passe (enregistré sous une forme illisible) et réglages de double authentification.",
-                "Votre activité dans l'application : saisies (demandes de dépense, courriers, tâches, temps passé, commentaires, photos d'intervention, mouvements de stock), et un journal des actions sensibles (qui a fait quoi, et quand).",
-                "Les données techniques de connexion : date, adresse IP et navigateur de votre session, appareil utilisé pour l'application mobile.",
-                "Les données des clients, prospects et fournisseurs de l'entreprise (noms, contacts, échanges, devis, factures), saisies dans le cadre de votre travail.",
+            ['2. Responsable du traitement', [
+                "Le responsable du traitement est $entreprise, qui détermine les finalités et les moyens des traitements réalisés au moyen de l'Application.",
+                "Toute question relative à la présente politique peut être adressée $joindre.",
             ]],
-            ['Pourquoi', [
-                "Gérer l'activité de l'entreprise : relation client, projets et chantiers, trésorerie, courrier, stock.",
-                "Sécuriser l'application et l'argent de l'entreprise : contrôle des accès selon votre profil, double authentification, séparation des tâches sur les dépenses, journal des actions.",
-                "Vous prévenir : rappels et notifications par e-mail, et par WhatsApp si vous l'avez activé.",
+            ['3. Caractère strictement professionnel', [
+                "L'Application est un outil de travail mis à la disposition de l'Utilisateur exclusivement pour l'exercice de ses fonctions. Son usage à des fins personnelles est interdit.",
+                "L'ensemble des informations qui y sont enregistrées ou consultées — données relatives aux clients, prospects et fournisseurs, données financières et comptables, projets, chantiers, courriers, stocks, documents et photographies — présente un caractère professionnel et confidentiel et demeure la propriété exclusive de l'Entreprise.",
+                "Les informations saisies par l'Utilisateur dans le cadre de son activité sont réputées professionnelles et peuvent être consultées par les personnes habilitées de l'Entreprise.",
             ]],
-            ['Qui y a accès', [
-                "Chaque personne ne voit que ce que son profil autorise (principe du moindre privilège). Les droits sont fixés par la direction et l'administrateur.",
-                "Les données ne sont ni vendues ni cédées. Elles sont hébergées par le prestataire d'hébergement de l'entreprise ; les e-mails passent par sa messagerie et, si l'entreprise l'a activé, les messages WhatsApp par le service WhatsApp Business de Meta.",
+            ['4. Données traitées', [
+                "Données relatives à l'Utilisateur : identité (nom et prénom), adresse électronique professionnelle, fonction, profil d'accès et service, numéro WhatsApp lorsque l'Utilisateur choisit de le communiquer, mot de passe (conservé uniquement sous forme chiffrée et irréversible) et paramètres de double authentification.",
+                "Données d'activité : opérations réalisées dans l'Application (saisies, validations, décaissements, mouvements de stock, temps passés, commentaires, photographies d'intervention) et journal des actions sensibles indiquant l'auteur, la nature et la date de chaque action.",
+                'Données techniques de connexion : date et heure, adresse IP, type de navigateur et appareil utilisé.',
+                "Données relatives aux tiers : informations concernant les clients, prospects et fournisseurs de l'Entreprise et leurs représentants, saisies par les Utilisateurs dans le cadre de leurs fonctions.",
             ]],
-            ['Combien de temps', [
-                "Les données de gestion sont conservées tant qu'elles sont utiles à l'entreprise et à ses obligations comptables et légales.",
-                'Les journaux techniques du serveur sont effacés après 14 jours, les sauvegardes après 14 jours (quotidiennes) ou 4 semaines (hebdomadaires), et les connexions mobiles expirent après 30 jours.',
-                "À votre départ, votre compte est désactivé ; vos saisies restent rattachées à votre nom dans l'historique de l'entreprise.",
+            ['5. Finalités et fondements des traitements', [
+                "Les données sont traitées pour : (a) la gestion de l'activité de l'Entreprise (relation commerciale, projets, trésorerie, courrier, stock) ; (b) la sécurité de l'Application et la protection du patrimoine de l'Entreprise (contrôle des accès selon le profil, double authentification, séparation des tâches, traçabilité des opérations, prévention et détection des fraudes) ; (c) l'information des Utilisateurs (rappels et notifications) ; (d) le respect des obligations légales, comptables et fiscales de l'Entreprise.",
+                "Ces traitements reposent, selon le cas, sur l'exécution du contrat qui lie l'Utilisateur à l'Entreprise, sur le respect des obligations légales qui s'imposent à l'Entreprise et sur l'intérêt légitime de l'Entreprise à organiser, sécuriser et contrôler son activité. L'envoi de notifications par WhatsApp repose sur le choix de l'Utilisateur, qui peut y renoncer à tout moment.",
             ]],
-            ['Sécurité', [
-                'Connexion chiffrée (HTTPS), mots de passe protégés, double authentification, saisies hors ligne chiffrées sur le téléphone, sauvegardes régulières, et accès limités selon les profils.',
-                "Ne partagez jamais votre mot de passe ni vos codes de double authentification. Signalez sans attendre la perte d'un téléphone à l'administrateur, qui pourra couper l'accès.",
+            ['6. Destinataires et transferts', [
+                "Les données ne sont accessibles qu'aux personnes habilitées, dans la stricte limite de leurs attributions : chaque Utilisateur n'accède qu'aux informations nécessaires à ses fonctions, selon les droits définis par la direction (principe du moindre privilège).",
+                "Les données ne sont ni vendues, ni louées, ni cédées. Elles peuvent être traitées, pour le seul compte de l'Entreprise, par ses prestataires techniques : l'hébergeur de l'Application, le service de messagerie électronique et, lorsque l'Entreprise l'a activé, le service WhatsApp Business. Ces prestataires peuvent être établis hors de la République Démocratique du Congo ; l'Entreprise veille à ce qu'ils présentent des garanties suffisantes de sécurité et de confidentialité.",
+                "Les données peuvent être communiquées aux autorités administratives ou judiciaires lorsque la loi l'exige.",
             ]],
-            ['Vos droits', [
-                "Vous pouvez demander à consulter, corriger ou faire supprimer vos données personnelles, dans les limites des obligations de l'entreprise, conformément à la législation congolaise sur la protection des données personnelles.",
-                $contact ? "Pour toute demande : $contact." : "Pour toute demande, adressez-vous à la direction ou à l'administrateur de l'application.",
+            ['7. Durées de conservation', [
+                "Les données sont conservées pendant la durée nécessaire aux finalités poursuivies et aux obligations légales de l'Entreprise, notamment en matière comptable et fiscale.",
+                "À titre indicatif : les journaux techniques du serveur sont conservés 14 jours ; les sauvegardes, 14 jours (quotidiennes) et 4 semaines (hebdomadaires) ; les sessions de l'application mobile expirent au bout de 30 jours.",
+                "Au départ de l'Utilisateur, son compte est désactivé et ses accès supprimés ; les opérations qu'il a réalisées demeurent rattachées à son nom dans l'historique de l'Entreprise, aux fins de traçabilité.",
+            ]],
+            ['8. Sécurité', [
+                "L'Entreprise met en œuvre des mesures techniques et organisationnelles appropriées pour protéger les données : chiffrement des échanges, protection des mots de passe, double authentification, chiffrement des saisies conservées hors connexion sur les téléphones, contrôle des accès par profil, journalisation des actions sensibles et sauvegardes régulières.",
+            ]],
+            ['9. Obligation de confidentialité de l\'Utilisateur', [
+                "L'Utilisateur est tenu à une stricte obligation de confidentialité et de discrétion concernant l'ensemble des informations auxquelles il a accès par l'Application. Il s'interdit de les divulguer, communiquer, reproduire, copier, extraire, photographier ou capturer à l'écran, transmettre ou exploiter, en tout ou partie, au profit de toute personne non autorisée, interne ou externe à l'Entreprise, sauf autorisation préalable de la direction ou obligation légale.",
+                "Il s'engage à n'utiliser ces informations que pour les besoins de ses fonctions, à n'accéder qu'aux données nécessaires à sa mission, et à ne tenter en aucun cas de contourner les mesures de sécurité ou d'obtenir des droits qui ne lui ont pas été attribués.",
+                "Ses identifiants, mots de passe et codes de double authentification sont strictement personnels et ne doivent jamais être communiqués. Toute perte ou vol d'un appareil donnant accès à l'Application, ou toute suspicion d'accès non autorisé, doit être signalé sans délai à l'administrateur.",
+                "Cette obligation s'applique pendant toute la durée de la relation avec l'Entreprise et se poursuit après sa cessation, quelle qu'en soit la cause. Tout manquement est susceptible d'entraîner des sanctions disciplinaires, sans préjudice des actions civiles et pénales que l'Entreprise pourrait engager conformément à la législation en vigueur.",
+            ]],
+            ['10. Droits des personnes', [
+                "Conformément à la législation applicable en matière de protection des données à caractère personnel, toute personne concernée dispose d'un droit d'accès, de rectification et, dans les limites des obligations légales de l'Entreprise, d'effacement et d'opposition à l'égard des données la concernant.",
+                "Ces droits s'exercent $joindre. Une réponse est apportée dans un délai raisonnable ; l'Entreprise peut demander un justificatif d'identité.",
+            ]],
+            ['11. Modification de la politique', [
+                "L'Entreprise peut modifier la présente politique, notamment pour tenir compte de l'évolution de l'Application ou de la réglementation. Toute nouvelle version est portée à la connaissance des Utilisateurs dans l'Application et doit être acceptée avant de poursuivre son utilisation.",
+            ]],
+            ['12. Droit applicable', [
+                "La présente politique est régie par le droit de la République Démocratique du Congo, notamment l'ordonnance-loi n° 23/010 du 13 mars 2023 portant Code du numérique et la loi n° 015/2002 du 16 octobre 2002 portant Code du travail, telle que modifiée.",
+                "Elle complète, sans s'y substituer, les obligations résultant du contrat de travail ou du contrat de prestation de l'Utilisateur et du règlement intérieur de l'Entreprise.",
             ]],
         ];
     }

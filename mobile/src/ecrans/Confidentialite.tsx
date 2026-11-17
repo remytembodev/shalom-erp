@@ -6,7 +6,7 @@ import { api } from '../api';
 import { useDonnees } from '../hooks';
 import { Bouton, C, Chargement, Icone, Message, Note, P, T } from '../ui';
 
-type Texte = { version: string; date: string; sections: { titre: string; paragraphes: string[] }[] };
+type Texte = { version: string; date: string; engagement: string; sections: { titre: string; paragraphes: string[] }[] };
 
 /** Écran plein : texte servi par le serveur (le même que sur le web), case à cocher, accepter ou se déconnecter. */
 export default function Confidentialite({ onAcceptee, onDeconnexion }: { onAcceptee: () => void; onDeconnexion: () => void }) {
@@ -27,11 +27,11 @@ export default function Confidentialite({ onAcceptee, onDeconnexion }: { onAccep
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bleu }} edges={['top', 'left', 'right', 'bottom']}>
       <View style={{ paddingHorizontal: 20, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icone nom="shield" taille={22} couleur={C.or} />
-        <T accessibilityRole="header" style={{ color: '#fff', fontFamily: P.titre, fontSize: 19 }}>Politique de confidentialité</T>
+        <T accessibilityRole="header" style={{ color: '#fff', fontFamily: P.titre, fontSize: 18, flex: 1 }}>Politique de confidentialité et d'utilisation</T>
       </View>
       <View style={{ flex: 1, backgroundColor: C.fond, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
-          <T style={{ color: C.texte2, marginBottom: 14 }}>Avant de continuer, lisez et acceptez la façon dont vos données sont utilisées.</T>
+          <T style={{ color: C.texte2, marginBottom: 14 }}>Veuillez prendre connaissance de la présente politique et l'accepter avant d'accéder à l'Application.</T>
           <Message texte={erreur} />
           {charge && !texte && <Chargement lignes={6} />}
           {texte?.sections.map((s) => (
@@ -48,7 +48,7 @@ export default function Confidentialite({ onAcceptee, onDeconnexion }: { onAccep
             <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: lu ? C.bleu : C.champ, backgroundColor: lu ? C.bleu : '#fff', alignItems: 'center', justifyContent: 'center' }}>
               {lu && <Icone nom="check" taille={16} couleur="#fff" />}
             </View>
-            <T style={{ flex: 1, fontFamily: P.texteMoyen }}>J'ai lu la politique de confidentialité et je l'accepte.</T>
+            <T style={{ flex: 1, fontFamily: P.texteMoyen, fontSize: 14 }}>{texte?.engagement ?? "J'ai lu la politique et je l'accepte."}</T>
           </Pressable>
           <Message texte={erreurEnvoi} />
           <Bouton titre="Accepter et continuer" onPress={accepter} charge={envoi} desactive={!lu || !texte} />

@@ -27,7 +27,7 @@ class ConfidentialiteTest extends TestCase
     {
         $u = $this->nouveau();
         // Lisible sans être connecté, depuis la page de connexion
-        $this->get('/confidentialite')->assertOk()->assertSee('Qui est responsable de vos données')->assertDontSee('Accepter et continuer');
+        $this->get('/confidentialite')->assertOk()->assertSee('Responsable du traitement')->assertSee('Obligation de confidentialité')->assertDontSee('Accepter et continuer');
 
         // Tant qu'elle n'est pas acceptée : tout renvoie vers l'acceptation, sauf la déconnexion
         $this->actingAs($u)->get('/mes-taches')->assertRedirect('/confidentialite/accepter');
@@ -56,7 +56,8 @@ class ConfidentialiteTest extends TestCase
         $this->getJson('/api/moi')->assertOk()->assertJsonPath('utilisateur.confidentialite', false);
         $this->getJson('/api/mes-taches')->assertForbidden()->assertJsonPath('code', 'confidentialite_requise');
         $texte = $this->getJson('/api/confidentialite')->assertOk()->assertJsonPath('version', Confidentialite::VERSION)->json();
-        $this->assertSame('Qui est responsable de vos données', $texte['sections'][0]['titre']);
+        $this->assertSame("1. Objet et champ d'application", $texte['sections'][0]['titre']);
+        $this->assertStringContainsString('confidentialité', $texte['engagement']);
         // Accepter une version périmée est refusé (le texte a changé entre-temps)
         $this->postJson('/api/confidentialite/accepter', ['version' => '2000-01'])->assertStatus(422);
         $this->postJson('/api/confidentialite/accepter', ['version' => Confidentialite::VERSION])->assertOk();
