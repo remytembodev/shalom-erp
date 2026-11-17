@@ -87,7 +87,8 @@ Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `a
 - **Application mobile** : sur l'écran de connexion, l'adresse du serveur est `app.shalomekenge.com`.
 - **Sauvegardes intégrées** : la tâche planifiée (appelée chaque heure) crée la nuit une sauvegarde de la base chaque jour (14 conservées) et une sauvegarde complète — base, pièces jointes, clé — chaque semaine (4 conservées). Elles se téléchargent dans *Administration → Sauvegardes*. **Téléchargez une sauvegarde complète au moins une fois par mois et gardez-la hors du serveur.**
 - **Restaurer** : créez une base MySQL vide, importez `base.sql` avec phpMyAdmin (onglet « Importer »), recopiez `fichiers/` dans `erp/storage/app/private/` et `cle/.cle` dans `erp/storage/app/.cle`, mettez les identifiants de la nouvelle base dans `erp/.env`, puis ouvrez l'adresse de déploiement. Procédure testée : contenu identique après restauration.
-- **Sauvegardes LWS** : activez aussi la sauvegarde automatique de l'hébergeur (double sécurité). Le dossier `erp/storage/app` contient les pièces jointes et la clé de chiffrement : sans cette clé, la double authentification des utilisateurs devrait être refaite.
+- **Sauvegardes LWS** : activez aussi la sauvegarde automatique de l'hébergeur (double sécurité).
+- **Surveillance** : créez un contrôle gratuit sur UptimeRobot (ou Better Stack) sur l'adresse `https://app.shalomekenge.com/api/sante`, toutes les 5 minutes : vous êtes prévenu si le site ou la base ne répond plus. Les erreurs graves du serveur sont aussi envoyées par e-mail aux administrateurs (une fois par heure au plus pour la même erreur), dès que l'envoi d'e-mails est configuré. Le dossier `erp/storage/app` contient les pièces jointes et la clé de chiffrement : sans cette clé, la double authentification des utilisateurs devrait être refaite.
 
 ## En cas de problème
 

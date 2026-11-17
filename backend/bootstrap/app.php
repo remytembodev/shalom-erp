@@ -4,6 +4,7 @@ use App\Http\Middleware\CompteActif;
 use App\Http\Middleware\Droit;
 use App\Http\Middleware\EnTetesSecurite;
 use App\Http\Middleware\ExigeDeuxFacteurs;
+use App\Support\AlerteErreur;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,4 +28,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // Erreur grave en production : e-mail aux administrateurs (une fois par heure au plus pour la même erreur)
+        $exceptions->report(fn (Throwable $e) => AlerteErreur::signaler($e));
     })->create();

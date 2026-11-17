@@ -54,7 +54,7 @@ essais de pannes (réseau coupé, serveur en maintenance).
 
 | # | Risque | Gravité | Alternative recommandée |
 |---|---|---|---|
-| S1 | ~~Pas de sauvegarde automatique testée~~ | ✅ Corrigé | Sauvegardes intégrées (`App\\Support\\Sauvegarde`, `php artisan erp:sauvegarde`) : base chaque nuit, complète chaque semaine, téléchargement dans l'administration. Restauration testée (MySQL et SQLite : contenu identique). Reste à faire : copie mensuelle hors du serveur. |
+| S1 | ~~Pas de sauvegarde automatique testée~~ | ✅ Corrigé | Sauvegardes intégrées (`App\Support\Sauvegarde`, `php artisan erp:sauvegarde`) : base chaque nuit, complète chaque semaine, téléchargement dans l'administration. Restauration testée (MySQL et SQLite : contenu identique). Reste à faire : copie mensuelle hors du serveur. |
 | S2 | Le jeton de déploiement passe dans l'adresse (`?jeton=`) pour la tâche planifiée : il apparaît dans les journaux du serveur | Moyenne | Jeton long (40 caractères ou plus), changé tous les 6 mois et dès qu'une personne quitte l'équipe. Si la tâche planifiée LWS accepte une commande, appeler `php artisan erp:rappels` au lieu de l'adresse. |
 | S3 | ~~Mot de passe : 8 caractères minimum~~ | ✅ Corrigé | 10 caractères minimum avec lettres et chiffres (`Password::defaults()` dans `AppServiceProvider`), testé. Les mots de passe existants restent valables jusqu'à leur prochain changement. |
 | S4 | Pas de « mot de passe oublié » | Faible (sécurité) / moyenne (support) | Réinitialisation par l'administrateur (actuelle) suffit au début ; ajouter un lien par e-mail une fois l'envoi d'e-mails configuré. |
@@ -62,7 +62,7 @@ essais de pannes (réseau coupé, serveur en maintenance).
 | S6 | Les saisies hors ligne sont stockées en clair sur le téléphone (AsyncStorage) | Faible à moyenne | Chiffrer la file avec une clé gardée dans SecureStore ; imposer un code de verrouillage sur les téléphones de l'entreprise. |
 | S7 | 2FA facultative pour Commercial, Chef de projet, Technicien, Secrétariat | Moyenne | L'imposer à tous au bout de 1 à 2 mois d'utilisation (une ligne : `DeuxFacteurs::OBLIGATOIRE`). |
 | S8 | Modèles en `$guarded = []` (36) | Faible aujourd'hui | Les contrôleurs n'utilisent que des données validées. Pour une équipe plus large, passer progressivement en `$fillable`. |
-| S9 | Aucune alerte en cas d'attaque ou d'erreur | Moyenne | Surveillance de disponibilité (UptimeRobot, gratuit) ; envoi des erreurs critiques par e-mail (canal de journal `mail`/`slack`) ou un service comme Sentry. |
+| S9 | ~~Aucune alerte en cas de panne ou d'erreur~~ | ✅ Corrigé | Adresse de contrôle `/api/sante` (base et stockage, sans détail) pour UptimeRobot ; e-mail aux administrateurs sur erreur grave en production, limité à une fois par heure par erreur. Reste à faire : créer le contrôle UptimeRobot. |
 | S10 | Un seul environnement (production) | Moyenne | Un sous-domaine de préproduction (ex. `test.shalomekenge.com`) avec une base séparée pour valider chaque version. |
 | S11 | Pas de test d'intrusion externe | Moyenne | Faire passer un scan automatique (OWASP ZAP, gratuit) sur la préproduction, puis un audit externe annuel si le budget le permet. |
 | S12 | Dépendances mobiles : alertes modérées dans les outils de construction Expo | Faible | Passer à la prochaine version majeure d'Expo lors de la prochaine compilation de l'application. |

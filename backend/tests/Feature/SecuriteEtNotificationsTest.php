@@ -10,6 +10,7 @@ use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\AlerteErreur;
 use App\Support\Caisse;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
@@ -214,5 +215,34 @@ class SecuriteEtNotificationsTest extends TestCase
         }
         // Jeton aléatoire de 144 bits (une nouvelle valeur à chaque requête en production)
         $this->assertGreaterThanOrEqual(24, strlen($m[1]));
+    }
+
+    public function test_adresse_de_sante_pour_la_surveillance(): void
+    {
+        $r = $this->getJson('/api/sante')->assertOk()->assertExactJson(['statut' => 'ok']);
+        $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'));
+    }
+
+    public function test_une_erreur_grave_previent_les_administrateurs_une_fois_par_heure(): void
+    {
+        Mail::fake();
+        User::create(['name' => 'Admin', 'email' => 'admin@test.cd', 'password' => 'motdepasse1', 'role' => 'admin']);
+        User::create(['name' => 'Caisse', 'email' => 'caisse@test.cd', 'password' => 'motdepasse1', 'role' => 'financier']);
+        $erreur = new \RuntimeException('Connexion à la base perdue');
+
+        // Hors production : rien n'est envoyé
+        AlerteErreur::signaler($erreur);
+        Mail::assertNothingSent();
+
+        $this->app['env'] = 'production';
+        AlerteErreur::signaler($erreur);
+        AlerteErreur::signaler($erreur); // la même erreur dans l'heure : pas de second e-mail
+        Mail::assertSent(MessageErp::class, 1);
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('admin@test.cd') && $m->sujet === 'Erreur sur le serveur');
+        Mail::assertNotSent(MessageErp::class, fn ($m) => $m->hasTo('caisse@test.cd'));
+        // Une autre erreur est signalée
+        AlerteErreur::signaler(new \LogicException('Autre problème'));
+        Mail::assertSent(MessageErp::class, 2);
+        $this->app['env'] = 'testing';
     }
 }
