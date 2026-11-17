@@ -30,6 +30,13 @@ jobs:
         run: vendor/bin/pint --test
       - name: Failles connues dans les bibliothèques PHP
         run: composer audit --no-interaction
+      # Analyse statique (Larastan, configuration dans backend/phpstan.neon). Informative pour l'instant :
+      # elle ne bloque pas tant qu'une première ligne de base (phpstan-baseline.neon) n'est pas enregistrée.
+      - name: Analyse statique (Larastan)
+        continue-on-error: true
+        run: |
+          composer require --dev "larastan/larastan:^3.0" -W --no-interaction --no-progress
+          vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
 
   mobile:
     name: Application mobile (types et dépendances)
@@ -47,5 +54,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Vérification des types TypeScript
         run: npx tsc --noEmit
+      - name: Vérification du code (ESLint)
+        run: npm run lint
+      - name: Tests automatiques (Jest)
+        run: npm test -- --ci
       - name: Failles graves dans les bibliothèques embarquées
         run: npm audit --omit=dev --audit-level=high

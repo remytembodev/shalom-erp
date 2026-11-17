@@ -1,7 +1,7 @@
 // Prospects et clients : liste, création sur le terrain (même hors ligne), fiche avec échanges et relances.
 import React, { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, peut } from '../api';
+import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';

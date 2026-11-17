@@ -1,10 +1,10 @@
 // Projets : liste des projets visibles et fiche d'un projet (tâches, jalons, chiffres selon les droits).
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { api, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Barre, Bouton, Carte, Chargement, Message, Note, P, T, Titre, s } from '../ui';
+import { Badge, Barre, Bouton, Carte, Chargement, Message, Note, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { 'En cours': 'marque', 'Terminé': 'ok', 'Suspendu': 'alerte' };
 

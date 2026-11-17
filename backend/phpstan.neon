@@ -1,0 +1,9 @@
+# Analyse statique du code PHP (Larastan). Lancer : composer require --dev larastan/larastan:^3.0 puis vendor/bin/phpstan analyse
+# Niveau 5 : types des paramètres et des retours, méthodes et propriétés inexistantes.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+    level: 5

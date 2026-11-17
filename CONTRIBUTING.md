@@ -59,11 +59,13 @@ scripts/   construction du paquet d'installation manuelle LWS
 ```bash
 cd backend && php artisan test                     # SQLite en mémoire
 DB_CONNECTION=mysql DB_DATABASE=erp_test php artisan test   # comme la production
-cd mobile && npm run verifier                      # types
+cd mobile && npm run verifier && npm run lint && npm test   # types, règles, tests
 ```
 - Tests de fonctionnalités dans `backend/tests/Feature` : chaque fonctionnalité a un test qui vérifie **aussi les refus**
   (403 pour un profil non autorisé). C'est la protection principale contre les régressions de sécurité.
 - `TestCase` réinitialise la matrice des droits (`Permissions::oublier()`).
+- Mobile : tests Jest dans `mobile/src/__tests__` (file hors ligne isolée par compte, reprise après panne, formatage).
+- Analyse statique PHP : `backend/phpstan.neon` (Larastan, niveau 5), lancée par GitHub Actions ; à rendre bloquante après une première ligne de base.
 
 ## 4. Gestes courants
 

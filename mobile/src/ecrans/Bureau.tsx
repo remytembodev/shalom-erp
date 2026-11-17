@@ -6,7 +6,6 @@ import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
-const TON: Record<string, 'danger' | 'alerte' | 'neutre'> = { danger: 'danger', alerte: 'alerte' };
 const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
 
 /** Onglets en pastilles (vues d'une liste). */

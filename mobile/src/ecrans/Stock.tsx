@@ -1,6 +1,6 @@
 // Stock : quantités disponibles, et sorties vers un chantier même sans réseau
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { api, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';

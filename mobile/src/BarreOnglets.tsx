@@ -1,6 +1,6 @@
 // Barre d'onglets flottante : pastille dorée qui glisse vers l'onglet actif, icône qui rebondit au toucher
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, Icone, NomIcone, P, T, vibrer } from './ui';
 

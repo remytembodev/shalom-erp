@@ -65,7 +65,7 @@ essais de pannes (réseau coupé, serveur en maintenance).
 | S9 | Aucune alerte en cas d'attaque ou d'erreur | Moyenne | Surveillance de disponibilité (UptimeRobot, gratuit) ; envoi des erreurs critiques par e-mail (canal de journal `mail`/`slack`) ou un service comme Sentry. |
 | S10 | Un seul environnement (production) | Moyenne | Un sous-domaine de préproduction (ex. `test.shalomekenge.com`) avec une base séparée pour valider chaque version. |
 | S11 | Pas de test d'intrusion externe | Moyenne | Faire passer un scan automatique (OWASP ZAP, gratuit) sur la préproduction, puis un audit externe annuel si le budget le permet. |
-| S12 | Dépendances mobiles : 3 alertes modérées dans les outils de construction Expo | Faible | Passer à la prochaine version majeure d'Expo lors de la prochaine compilation de l'application. |
+| S12 | Dépendances mobiles : alertes modérées dans les outils de construction Expo | Faible | Passer à la prochaine version majeure d'Expo lors de la prochaine compilation de l'application. |
 
 ## 4. Maintenabilité
 
@@ -76,15 +76,15 @@ essais de pannes (réseau coupé, serveur en maintenance).
 - Documentation : README, DEPLOIEMENT, CHANGELOG, charte d'interface, guide de maintenance, cet audit.
 
 ### Dettes à résorber (par ordre de priorité)
-1. **Analyse statique PHP** : ajouter Larastan (niveau 5 au départ) pour détecter les erreurs de types avant l'exécution.
-2. **Tests mobiles** : aucun test automatique ; commencer par `api.ts` (file hors ligne) avec Jest, puis un parcours
+1. **Analyse statique PHP** : ✅ Larastan configuré (niveau 5, `backend/phpstan.neon`) et lancé par GitHub Actions, pour l'instant à titre informatif : enregistrer une ligne de base (`phpstan analyse --generate-baseline`) puis le rendre bloquant.
+2. **Tests mobiles** : ✅ 9 tests Jest sur `api.ts` (file hors ligne par compte, panne serveur, droits). Prochaine étape : un parcours
    de bout en bout (Maestro ou Detox) sur les écrans critiques (connexion, dépense, tâche).
 3. **Typage mobile** : 93 `any`. Typer les réponses de l'API (un fichier `types.ts` partagé par les écrans).
 4. **Logique dans les vues** : quelques vues font des requêtes (`layouts/app`, `projets/show`) ; les déplacer dans les
    contrôleurs ou des *view composers*.
 5. **Gros contrôleurs** (`CourrierController`, `TresorerieController`, `MobileController` > 300 lignes) : extraire les
    règles métier dans des classes `Support/` ou des *actions* dédiées.
-6. **ESLint** pour le mobile (`npx expo lint`).
+6. **ESLint** pour le mobile : ✅ configuré (`npm run lint`, 0 erreur), bloquant en intégration continue.
 
 ## 5. Liste de contrôle avant ouverture
 

@@ -1,7 +1,7 @@
 // Calendrier, recherche globale, Gantt et charge par personne
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { api, aujourdhui, jour, peut } from '../api';
+import { api, aujourdhui, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Cible } from '../nav';
 import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
