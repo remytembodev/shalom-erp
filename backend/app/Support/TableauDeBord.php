@@ -10,6 +10,7 @@ use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tache;
+use App\Models\Tiers;
 use App\Models\User;
 
 /** Indicateurs du tableau de bord, filtrés selon le profil (utilisés par le web et le mobile). */
@@ -67,7 +68,7 @@ class TableauDeBord
 
         $m0p = self::bornes($periode)[0];
         if ($u->peut('prospects')) {
-            $q = Opportunite::query()->whereIn('tiers_id', \App\Models\Tiers::visibles($u)->select('id'));
+            $q = Opportunite::query()->whereIn('tiers_id', Tiers::visibles($u)->select('id'));
             $opps = $q->get();
             $gagnees = $opps->where('etape', 'Gagné')->count();
             $perdues = $opps->where('etape', 'Perdu')->count();
@@ -77,7 +78,7 @@ class TableauDeBord
                     'valeur_usd' => round($opps->where('etape', $e)->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise)), 2),
                 ])->all(),
                 'taux_conversion' => $gagnees + $perdues ? (int) round(100 * $gagnees / ($gagnees + $perdues)) : null,
-                'gagne_periode_usd' => round($opps->where('etape', 'Gagné')->filter(fn ($o) => $o->clos_le && $o->clos_le->toDateString() >= $m0p[0] && $o->clos_le->toDateString() <= $m0p[1])->sum(fn ($o) => \App\Support\Erp::versUsd($o->montant, $o->devise)), 2),
+                'gagne_periode_usd' => round($opps->where('etape', 'Gagné')->filter(fn ($o) => $o->clos_le && $o->clos_le->toDateString() >= $m0p[0] && $o->clos_le->toDateString() <= $m0p[1])->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise)), 2),
                 'previsionnel_usd' => round($opps->filter->ouverte()->sum(fn ($o) => Erp::versUsd($o->montant, $o->devise) * $o->probabilite / 100), 2),
             ];
         }

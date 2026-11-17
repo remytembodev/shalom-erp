@@ -8,6 +8,7 @@ use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tache;
 use App\Models\Temps;
+use App\Models\Tiers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -72,7 +73,7 @@ class PlanningController extends Controller
         Jalon::whereIn('projet_id', $miennes ? $dirige : $projets->keys())->whereBetween('echeance', [$du, $au])->get()
             ->each(fn ($j) => $ajouter($j->echeance, 'Jalon', $j->nom.' — '.$projets[$j->projet_id]->nom, "/projets/{$j->projet_id}", $j->atteint ? 'ok' : 'alerte'));
         if ($u->peut('prospects')) {
-            Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])->whereIn('tiers_id', \App\Models\Tiers::visibles($u)->select('id'))
+            Relance::with('tiers')->where('fait', false)->whereBetween('echeance', [$du, $au])->whereIn('tiers_id', Tiers::visibles($u)->select('id'))
                 ->when($miennes, fn ($q) => $q->where('user_id', $u->id))->get()
                 ->each(fn ($x) => $ajouter($x->echeance, 'Relance', $x->tiers->nom.' : '.$x->libelle, "/prospects/{$x->tiers_id}", $x->enRetard() ? 'danger' : ''));
         }
@@ -102,7 +103,7 @@ class PlanningController extends Controller
         $heures = Temps::where('date', '>=', $lundi)->selectRaw('user_id, SUM(heures) h')->groupBy('user_id')->pluck('h', 'user_id');
         $heuresMois = Temps::where('date', '>=', today()->startOfMonth())->selectRaw('user_id, SUM(heures) h')->groupBy('user_id')->pluck('h', 'user_id');
 
-        $lignes = User::where('actif', true)->orderBy('name')->get()->map(function ($u) use ($taches, $semaines, $heures, $heuresMois, $lundi) {
+        $lignes = User::where('actif', true)->orderBy('name')->get()->map(function ($u) use ($taches, $semaines, $heures, $heuresMois) {
             $t = $taches[$u->id] ?? collect();
 
             return ['user' => $u, 'ouvertes' => $t->count(), 'retard' => $t->filter->enRetard(), 'sansDate' => $t->whereNull('echeance')->count(),

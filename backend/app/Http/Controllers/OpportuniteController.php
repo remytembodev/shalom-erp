@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Opportunite;
+use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
@@ -52,7 +53,7 @@ class OpportuniteController extends Controller
 
         return view('prospects.opportunite', [
             'o' => $opportunite, 'modifiable' => $opportunite->tiers->modifiablePar($r->user()),
-            'projet' => \App\Models\Projet::where('opportunite_id', $opportunite->id)->first(),
+            'projet' => Projet::where('opportunite_id', $opportunite->id)->first(),
         ]);
     }
 

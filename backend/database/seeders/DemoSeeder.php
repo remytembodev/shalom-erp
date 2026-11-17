@@ -2,15 +2,22 @@
 
 namespace Database\Seeders;
 
+use App\Http\Controllers\DemandeController;
+use App\Models\Article;
+use App\Models\Categorie;
 use App\Models\Charge;
 use App\Models\Compte;
+use App\Models\Courrier;
+use App\Models\Departement;
 use App\Models\Dette;
 use App\Models\Opportunite;
+use App\Models\Prevision;
 use App\Models\Service;
 use App\Models\Taux;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Caisse;
+use App\Support\Stock;
 use App\Support\Vente;
 use Illuminate\Database\Seeder;
 
@@ -85,9 +92,9 @@ class DemoSeeder extends Seeder
                 $tache->temps()->create(['user_id' => $u['chef_projet']->id, 'date' => today()->addDays(min($j, 0)), 'heures' => 6]);
             }
         }
-        $tache->commentaires()->create(['user_id' => $u['direction']->id, 'texte' => "Le client souhaite une démonstration le jour de la mise en service."]);
+        $tache->commentaires()->create(['user_id' => $u['direction']->id, 'texte' => 'Le client souhaite une démonstration le jour de la mise en service.']);
         foreach (['Loyer' => 600, 'Salaires' => 2400, 'Achats projet' => 2000, 'Prestations de services' => 6000] as $nom => $m) {
-            \App\Models\Prevision::create(['mois' => today()->format('Y-m'), 'categorie_id' => \App\Models\Categorie::where('nom', $nom)->value('id'), 'montant_usd' => $m]);
+            Prevision::create(['mois' => today()->format('Y-m'), 'categorie_id' => Categorie::where('nom', $nom)->value('id'), 'montant_usd' => $m]);
         }
         foreach (['Matériel' => 2600, 'Main-d\'œuvre' => 900, 'Transport' => 200] as $poste => $m) {
             $projet->budgets()->create(['poste' => $poste, 'montant' => $m]);
@@ -96,13 +103,13 @@ class DemoSeeder extends Seeder
         $facture = Vente::facturer(['tiers_id' => $projet->tiers_id, 'projet_id' => $projet->id, 'jalon_id' => $jalon->id, 'devise' => 'USD', 'date' => today()->subDays(9)->toDateString(),
             'echeance' => today()->subDays(2)->toDateString()], [['designation' => $projet->nom.' — '.$jalon->nom, 'quantite' => 1, 'prix' => $jalon->montant]]);
         Caisse::payerFacture($facture, $banque, 1500, today()->subDays(6)->toDateString(), 'Virement');
-        $achats = \App\Models\Categorie::where('nom', 'Achats projet')->value('id');
+        $achats = Categorie::where('nom', 'Achats projet')->value('id');
         Caisse::enregistrer(['compte_id' => $banque->id, 'sens' => 'sortie', 'montant' => 2150, 'date' => today()->subDays(3)->toDateString(), 'categorie_id' => $achats,
             'projet_id' => $projet->id, 'poste' => 'Matériel', 'libelle' => 'Bornes wifi et switchs', 'mode' => 'Virement']);
-        Caisse::enregistrer(['compte_id' => $usd->id, 'sens' => 'sortie', 'montant' => 120, 'date' => today()->subDays(2)->toDateString(), 'categorie_id' => \App\Models\Categorie::where('nom', 'like', 'Carburant%')->value('id'),
+        Caisse::enregistrer(['compte_id' => $usd->id, 'sens' => 'sortie', 'montant' => 120, 'date' => today()->subDays(2)->toDateString(), 'categorie_id' => Categorie::where('nom', 'like', 'Carburant%')->value('id'),
             'projet_id' => $projet->id, 'poste' => 'Transport', 'libelle' => 'Transport du matériel', 'mode' => 'Espèces']);
         Caisse::enregistrer(['compte_id' => $cdf->id, 'sens' => 'sortie', 'montant' => 250000, 'date' => today()->subDays(1)->toDateString(),
-            'categorie_id' => \App\Models\Categorie::where('nom', 'Communication')->value('id'), 'libelle' => 'Abonnement internet', 'mode' => 'Espèces']);
+            'categorie_id' => Categorie::where('nom', 'Communication')->value('id'), 'libelle' => 'Abonnement internet', 'mode' => 'Espèces']);
         Dette::create(['tiers_id' => Tiers::where('type', 'fournisseur')->value('id'), 'libelle' => 'Solde câbles réseau', 'montant' => 480, 'devise' => 'USD', 'echeance' => today()->addDays(12), 'projet_id' => $projet->id]);
 
         // Stock : quelques articles, une entrée fournisseur et des sorties vers le chantier
@@ -118,21 +125,21 @@ class DemoSeeder extends Seeder
         ];
         $art = [];
         foreach ($articles as $i => [$nom, $cat, $unite, $seuil, $place, $qte, $prix]) {
-            $art[$i] = \App\Models\Article::create(['reference' => 'ART-'.str_pad((string) ($i + 1), 4, '0', STR_PAD_LEFT), 'nom' => $nom, 'categorie' => $cat, 'unite' => $unite, 'seuil' => $seuil, 'emplacement' => 'Magasin Matadi · '.$place]);
+            $art[$i] = Article::create(['reference' => 'ART-'.str_pad((string) ($i + 1), 4, '0', STR_PAD_LEFT), 'nom' => $nom, 'categorie' => $cat, 'unite' => $unite, 'seuil' => $seuil, 'emplacement' => 'Magasin Matadi · '.$place]);
             if ($qte > 0) {
-                \App\Support\Stock::mouvement($art[$i], 'entree', ['quantite' => $qte, 'prix_unitaire' => $prix, 'date' => today()->subDays(20)->toDateString(), 'motif' => 'Stock initial']);
+                Stock::mouvement($art[$i], 'entree', ['quantite' => $qte, 'prix_unitaire' => $prix, 'date' => today()->subDays(20)->toDateString(), 'motif' => 'Stock initial']);
             }
         }
-        \App\Support\Stock::mouvement($art[3], 'entree', ['quantite' => 6, 'prix_unitaire' => 80, 'date' => today()->subDays(8)->toDateString(), 'tiers_id' => $fournisseur, 'reference' => 'BL-1182']);
+        Stock::mouvement($art[3], 'entree', ['quantite' => 6, 'prix_unitaire' => 80, 'date' => today()->subDays(8)->toDateString(), 'tiers_id' => $fournisseur, 'reference' => 'BL-1182']);
         auth()->setUser($u['chef_projet']);
-        \App\Support\Stock::mouvement($art[3], 'sortie', ['quantite' => 10, 'date' => today()->subDays(5)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-001', 'motif' => 'Pose 1er étage']);
-        \App\Support\Stock::mouvement($art[2], 'sortie', ['quantite' => 2, 'date' => today()->subDays(5)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-001']);
-        \App\Support\Stock::mouvement($art[4], 'sortie', ['quantite' => 1, 'date' => today()->subDays(4)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-002']);
+        Stock::mouvement($art[3], 'sortie', ['quantite' => 10, 'date' => today()->subDays(5)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-001', 'motif' => 'Pose 1er étage']);
+        Stock::mouvement($art[2], 'sortie', ['quantite' => 2, 'date' => today()->subDays(5)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-001']);
+        Stock::mouvement($art[4], 'sortie', ['quantite' => 1, 'date' => today()->subDays(4)->toDateString(), 'projet_id' => $projet->id, 'reference' => 'BS-002']);
 
         // Organigramme : services et chefs de service
         $services = [];
         foreach (['Direction générale' => 'direction', 'Commercial' => 'commercial', 'Technique' => 'chef_projet', 'Finances' => 'financier', 'Secrétariat' => 'secretariat'] as $nomService => $chef) {
-            $services[$nomService] = \App\Models\Departement::create(['nom' => $nomService, 'responsable_id' => $u[$chef]->id]);
+            $services[$nomService] = Departement::create(['nom' => $nomService, 'responsable_id' => $u[$chef]->id]);
             $u[$chef]->update(['departement_id' => $services[$nomService]->id]);
         }
         $u['admin']->update(['departement_id' => $services['Direction générale']->id]);
@@ -141,31 +148,31 @@ class DemoSeeder extends Seeder
         // Courrier : reçus, dont un confié au commercial, et une réponse envoyée
         auth()->setUser($u['secretariat']);
         $hotel = Tiers::where('type', 'client')->first();
-        $ao = \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0001', 'date' => today()->subDays(6), 'correspondant' => 'Port autonome de Matadi',
+        $ao = Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0001', 'date' => today()->subDays(6), 'correspondant' => 'Port autonome de Matadi',
             'objet' => "Appel d'offres : vidéosurveillance des quais 3 et 4", 'type' => "Appel d'offres", 'mode' => 'Main propre', 'priorite' => 'Urgente', 'statut' => 'En cours',
             'affecte_a' => $u['commercial']->id, 'departement_id' => $services['Commercial']->id, 'echeance' => today()->addDays(4), 'instruction' => "Préparer l'offre technique et financière, me la soumettre avant envoi.", 'user_id' => $u['secretariat']->id]);
-        \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0002', 'date' => today()->subDays(3), 'tiers_id' => $hotel?->id, 'correspondant' => $hotel ? null : 'Hôtel Bel Horizon',
+        Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0002', 'date' => today()->subDays(3), 'tiers_id' => $hotel?->id, 'correspondant' => $hotel ? null : 'Hôtel Bel Horizon',
             'objet' => 'Réclamation : caméra du parking hors service', 'type' => 'Réclamation', 'mode' => 'E-mail', 'priorite' => 'Normale', 'statut' => 'À traiter',
             'affecte_a' => $u['chef_projet']->id, 'departement_id' => $services['Technique']->id, 'echeance' => today()->subDay(), 'user_id' => $u['secretariat']->id]);
-        \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0003', 'date' => today()->subDays(2), 'correspondant' => 'Direction générale des impôts',
+        Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0003', 'date' => today()->subDays(2), 'correspondant' => 'Direction générale des impôts',
             'objet' => 'Avis de contrôle fiscal', 'type' => 'Courrier officiel', 'mode' => 'Coursier', 'priorite' => 'Urgente', 'confidentiel' => true, 'statut' => 'À traiter',
             'affecte_a' => $u['direction']->id, 'user_id' => $u['secretariat']->id]);
         // Circuit : orienté vers la direction, annoté puis transmis au service concerné
         foreach ([[$ao, 'Commercial', 'Pour attribution · Urgent', "Préparer l'offre technique et financière, me la soumettre avant envoi."],
-            [\App\Models\Courrier::where('numero', 'CE-'.today()->year.'-0002')->first(), 'Technique', 'Pour suite à donner · Me rendre compte', 'Envoyer un technicien et proposer un geste commercial.']] as [$cr, $nomService, $mentions, $texte]) {
+            [Courrier::where('numero', 'CE-'.today()->year.'-0002')->first(), 'Technique', 'Pour suite à donner · Me rendre compte', 'Envoyer un technicien et proposer un geste commercial.']] as [$cr, $nomService, $mentions, $texte]) {
             $cr->tracer('imputation', $u['secretariat'], ['affecte_a' => $u['direction']->id, 'statut' => 'À traiter']);
             $cr->tracer('transfert', $u['direction'], ['mentions' => $mentions, 'texte' => $texte, 'departement_id' => $services[$nomService]->id, 'affecte_a' => $cr->affecte_a, 'statut' => $cr->statut]);
             $cr->update(['instruction' => $mentions.' — '.$texte]);
         }
         $ao->tracer('statut', $u['commercial'], ['statut' => 'En cours']);
 
-        $invitation = \App\Models\Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0004', 'date' => today()->subDays(9), 'correspondant' => 'Fédération des entreprises du Congo',
+        $invitation = Courrier::create(['sens' => 'entrant', 'numero' => 'CE-'.today()->year.'-0004', 'date' => today()->subDays(9), 'correspondant' => 'Fédération des entreprises du Congo',
             'objet' => 'Invitation au salon de la sécurité', 'type' => 'Invitation', 'mode' => 'Poste / DHL', 'statut' => 'Traité', 'traite_le' => today()->subDays(7), 'user_id' => $u['secretariat']->id]);
-        \App\Models\Courrier::create(['sens' => 'sortant', 'numero' => 'CS-'.today()->year.'-0001', 'date' => today()->subDays(7), 'correspondant' => 'Fédération des entreprises du Congo',
+        Courrier::create(['sens' => 'sortant', 'numero' => 'CS-'.today()->year.'-0001', 'date' => today()->subDays(7), 'correspondant' => 'Fédération des entreprises du Congo',
             'objet' => 'Réponse : Invitation au salon de la sécurité', 'type' => 'Lettre', 'mode' => 'E-mail', 'statut' => 'Envoyé', 'reponse_a' => $invitation->id, 'traite_le' => today()->subDays(7), 'user_id' => $u['secretariat']->id]);
 
         auth()->setUser($u['chef_projet']);
-        \App\Http\Controllers\DemandeController::creer(['montant' => 650, 'devise' => 'USD', 'motif' => 'Location nacelle pour la pose', 'projet_id' => $projet->id, 'poste' => 'Matériel', 'categorie_id' => $achats], $u['chef_projet']);
+        DemandeController::creer(['montant' => 650, 'devise' => 'USD', 'motif' => 'Location nacelle pour la pose', 'projet_id' => $projet->id, 'poste' => 'Matériel', 'categorie_id' => $achats], $u['chef_projet']);
 
         $this->command?->info('Démonstration prête. Mot de passe de tous les comptes : '.self::MOT_DE_PASSE);
         $this->command?->table(['E-mail', 'Rôle'], collect($u)->map(fn ($x) => [$x->email, $x->libelleRole()])->values()->all());

@@ -4,15 +4,18 @@ use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
+use App\Http\Controllers\DeploiementController;
+use App\Http\Controllers\FichierController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
 
 // Hébergement mutualisé sans terminal : mise à jour de la base et tâches planifiées déclenchées par une adresse protégée
-Route::match(['get', 'post'], '/deploiement', [\App\Http\Controllers\DeploiementController::class, 'installer']);
-Route::match(['get', 'post'], '/planificateur', [\App\Http\Controllers\DeploiementController::class, 'planificateur']);
+Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer']);
+Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
-Route::middleware('auth:sanctum')->group(function () {
+// Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
+Route::middleware(['auth:sanctum', 'compte_actif', 'throttle:300,1'])->group(function () {
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);
     Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);
@@ -55,7 +58,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
     Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
     Route::post('/taches/{tache}/photos', [M::class, 'photoTache'])->middleware('throttle:30,1');
-    Route::get('/documents/{document}', [\App\Http\Controllers\FichierController::class, 'document']);
+    Route::get('/documents/{document}', [FichierController::class, 'document']);
 
     Route::middleware('droit:courrier')->group(function () {
         Route::get('/courriers', [Co::class, 'index']);

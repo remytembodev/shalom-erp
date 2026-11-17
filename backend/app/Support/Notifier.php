@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Mail\MessageErp;
+use App\Models\Demande;
+use App\Models\Jalon;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -77,7 +79,7 @@ class Notifier
 
     // --- Événements ---
 
-    public static function demandeCreee(\App\Models\Demande $d): void
+    public static function demandeCreee(Demande $d): void
     {
         if ($d->statut !== 'En attente') {
             return;
@@ -90,11 +92,11 @@ class Notifier
         ));
     }
 
-    public static function demandeDecidee(\App\Models\Demande $d): void
+    public static function demandeDecidee(Demande $d): void
     {
         $d->loadMissing(['demandeur', 'valideur']);
         self::utilisateurs([$d->demandeur], new MessageErp(
-            "Votre demande de dépense : ".mb_strtolower($d->statut),
+            'Votre demande de dépense : '.mb_strtolower($d->statut),
             'Votre demande de '.Erp::fmt($d->montant, $d->devise)." ({$d->motif}) a été ".mb_strtolower($d->statut).' par '.($d->valideur?->name ?? 'la direction').'.'
                 .($d->statut === 'Approuvée' ? ' Le service financier peut maintenant la décaisser.' : '')
                 .($d->motif_rejet ? ' Motif : '.$d->motif_rejet.'.' : ''),
@@ -109,7 +111,7 @@ class Notifier
         }
     }
 
-    public static function jalonAtteint(\App\Models\Jalon $j): void
+    public static function jalonAtteint(Jalon $j): void
     {
         if ($j->montant <= 0 || $j->facture_id) {
             return;

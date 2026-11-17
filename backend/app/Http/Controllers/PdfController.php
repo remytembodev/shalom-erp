@@ -11,6 +11,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /** Génération des PDF (devis, facture, reçu, rapport de projet) et envoi au client par e-mail. */
 class PdfController extends Controller
@@ -33,6 +34,7 @@ class PdfController extends Controller
     public function devis(Request $r, Devis $devis)
     {
         abort_unless($devis->tiers->visiblePar($r->user()), 403);
+
         return self::telecharger(self::devisPdf($devis), "Devis-{$devis->numero}.pdf");
     }
 
@@ -56,7 +58,7 @@ class PdfController extends Controller
         abort_unless($projet->visiblePar($r->user()), 403);
         $pdf = Pdf::loadView('pdf.rapport', ['p' => $projet, 'fin' => ProjetController::finances($projet), 'interne' => $r->user()->peut('finances_projets')])->setPaper('a4')->output();
 
-        return self::telecharger($pdf, 'Rapport-'.\Illuminate\Support\Str::slug($projet->nom).'.pdf');
+        return self::telecharger($pdf, 'Rapport-'.Str::slug($projet->nom).'.pdf');
     }
 
     private function envoyer(Request $r, string $sujet, string $intro, string $pdf, string $nom, string $entite, int $id)

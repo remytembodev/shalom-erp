@@ -23,7 +23,7 @@ lignes = {
     "LOG_CHANNEL": "daily", "LOG_LEVEL": "warning",
     "DB_CONNECTION": "mysql", "DB_HOST": e("DB_HOST"), "DB_PORT": e("DB_PORT") or "3306",
     "DB_DATABASE": e("DB_DATABASE"), "DB_USERNAME": e("DB_USERNAME"), "DB_PASSWORD": e("DB_PASSWORD"),
-    "SESSION_DRIVER": "database", "SESSION_LIFETIME": "120", "SESSION_SECURE_COOKIE": "true",
+    "SESSION_DRIVER": "database", "SESSION_LIFETIME": "120", "SESSION_SECURE_COOKIE": "true", "SESSION_ENCRYPT": "true",
     "CACHE_STORE": "database", "QUEUE_CONNECTION": "sync", "FILESYSTEM_DISK": "local",
     "DEPLOY_TOKEN": e("DEPLOY_TOKEN"),
     # E-mails : envoyés seulement si le secret MAIL_HOST est renseigné

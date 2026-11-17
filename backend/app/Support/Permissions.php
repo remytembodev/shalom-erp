@@ -23,7 +23,7 @@ class Permissions
         'projets' => ['Projets et tâches', 'Planning, tâches, Gantt, documents et jalons des projets. Une tâche reste toujours accessible à la personne à qui elle est confiée.', 'niveaux', true],
         'finances_projets' => ['Budget et marge des projets', 'Coûts internes, budget, dépenses réelles et marge de chaque projet visible.', 'lecture', false],
         'charge' => ['Charge par personne', "Heures et tâches de chaque membre de l'équipe.", 'lecture', false],
-        'calendrier_equipe' => ["Calendrier de toute l'équipe", "Sans ce droit, le calendrier ne montre que ses propres échéances.", 'oui', false],
+        'calendrier_equipe' => ["Calendrier de toute l'équipe", 'Sans ce droit, le calendrier ne montre que ses propres échéances.', 'oui', false],
         'tresorerie' => ['Trésorerie et factures', 'Soldes des comptes, opérations, factures, échéancier, rapports financiers.', 'niveaux', false],
         'demandes' => ['Demandes de dépense', 'Faire ses propres demandes de dépense.', 'oui', false],
         'valider' => ['Validation des dépenses', 'Voir toutes les demandes et les approuver ou les rejeter.', 'oui', false],

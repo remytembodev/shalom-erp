@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -121,7 +122,7 @@ class CourrierController extends Controller
     }
 
     /** Enregistre un courrier (web et mobile) : numéro, orientation, trace dans le circuit, avertissement du responsable. */
-    public static function enregistrer(array $d, User $u, ?\Illuminate\Http\UploadedFile $fichier = null): Courrier
+    public static function enregistrer(array $d, User $u, ?UploadedFile $fichier = null): Courrier
     {
         $origine = isset($d['reponse_a']) ? Courrier::find($d['reponse_a']) : null;
         abort_if($origine && ! $origine->visiblePar($u), 403);
@@ -293,7 +294,7 @@ class CourrierController extends Controller
         }
         if (! empty($d['affecte_a'])) {
             if (! $service->comprend((int) $d['affecte_a'])) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['affecte_a' => 'Cette personne ne fait pas partie du service '.$service->nom.'.']);
+                throw ValidationException::withMessages(['affecte_a' => 'Cette personne ne fait pas partie du service '.$service->nom.'.']);
             }
         } else {
             $d['affecte_a'] = $service->responsable_id;

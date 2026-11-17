@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Journal;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 /** Vérification des identifiants avec verrouillage après 5 échecs (web et mobile). */
 class Connexion
@@ -26,13 +28,13 @@ class Connexion
         $adresse = mb_strtolower(trim((string) $email));
         // Limite par adresse, y compris pour une adresse inconnue : le comportement ne trahit pas l'existence d'un compte
         $cle = 'connexion:'.sha1($adresse);
-        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($cle, self::MAX_ECHECS)) {
+        if (RateLimiter::tooManyAttempts($cle, self::MAX_ECHECS)) {
             return [null, self::MSG_ATTENDRE];
         }
         $u = User::where('email', $adresse)->first();
         if (! $u || ! $u->actif) {
             Hash::check((string) $mdp, self::LEURRE);
-            \Illuminate\Support\Facades\RateLimiter::hit($cle, self::VERROU_MINUTES * 60);
+            RateLimiter::hit($cle, self::VERROU_MINUTES * 60);
 
             return [null, self::MSG_INCORRECT];
         }
@@ -45,7 +47,7 @@ class Connexion
             $echecs = $u->echecs + 1;
             $verrou = $echecs >= self::MAX_ECHECS;
             $u->update(['echecs' => $verrou ? 0 : $echecs, 'verrou_jusqua' => $verrou ? now()->addMinutes(self::VERROU_MINUTES) : null]);
-            \App\Models\Journal::create(['user_id' => $u->id, 'action' => 'Échec de connexion', 'entite' => 'utilisateur', 'entite_id' => $u->id, 'created_at' => now()]);
+            Journal::create(['user_id' => $u->id, 'action' => 'Échec de connexion', 'entite' => 'utilisateur', 'entite_id' => $u->id, 'created_at' => now()]);
 
             return [null, self::MSG_INCORRECT];
         }

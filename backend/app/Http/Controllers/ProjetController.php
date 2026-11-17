@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Budget;
 use App\Models\Document;
 use App\Models\Jalon;
-use App\Models\Phase;
+use App\Models\Modele;
 use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
+use App\Support\Notifier;
 use Illuminate\Http\Request;
 
 class ProjetController extends Controller
@@ -48,7 +49,7 @@ class ProjetController extends Controller
 
     public function create()
     {
-        return view('projets.form', $this->listes() + ['p' => new Projet(['devise' => 'USD', 'statut' => 'En préparation']), 'modeles' => \App\Models\Modele::orderBy('nom')->get()]);
+        return view('projets.form', $this->listes() + ['p' => new Projet(['devise' => 'USD', 'statut' => 'En préparation']), 'modeles' => Modele::orderBy('nom')->get()]);
     }
 
     public function store(Request $r)
@@ -57,7 +58,7 @@ class ProjetController extends Controller
         $p = \DB::transaction(function () use ($r) {
             $p = Projet::create($this->donnees($r));
             if ($r->filled('modele_id')) {
-                self::appliquerModele($p, \App\Models\Modele::find($r->modele_id));
+                self::appliquerModele($p, Modele::find($r->modele_id));
             }
 
             return $p;
@@ -76,7 +77,7 @@ class ProjetController extends Controller
         $origine = $projet->debut ?? $projet->taches->map(fn ($t) => $t->debut ?? $t->echeance)->filter()->min() ?? today();
         $jour = fn ($date) => $date ? (int) $origine->diffInDays($date, false) : null;
         $index = $projet->taches->pluck('id')->flip();
-        \App\Models\Modele::create(['nom' => $d['nom'], 'contenu' => [
+        Modele::create(['nom' => $d['nom'], 'contenu' => [
             'phases' => $projet->phases->pluck('nom')->all(),
             'taches' => $projet->taches->map(fn ($t) => ['titre' => $t->titre, 'phase' => $projet->phases->firstWhere('id', $t->phase_id)?->nom, 'priorite' => $t->priorite,
                 'debut' => $jour($t->debut), 'echeance' => $jour($t->echeance), 'depend' => $t->depend_de ? ($index[$t->depend_de] ?? null) : null])->values()->all(),
@@ -89,14 +90,14 @@ class ProjetController extends Controller
         return back()->with('ok', "Modèle « {$d['nom']} » enregistré. Il est proposé à la création d'un projet.");
     }
 
-    public function supprimerModele(\App\Models\Modele $modele)
+    public function supprimerModele(Modele $modele)
     {
         $modele->delete();
 
         return back()->with('ok', 'Modèle supprimé.');
     }
 
-    public static function appliquerModele(Projet $p, \App\Models\Modele $m): void
+    public static function appliquerModele(Projet $p, Modele $m): void
     {
         $c = $m->contenu;
         $origine = $p->debut ?? today();
@@ -223,7 +224,7 @@ class ProjetController extends Controller
         abort_unless($jalon->projet->modifiablePar($r->user()), 403);
         $jalon->update(['atteint' => true]);
         Erp::journal('Jalon atteint', 'jalon', $jalon->id, $jalon->nom);
-        \App\Support\Notifier::jalonAtteint($jalon);
+        Notifier::jalonAtteint($jalon);
 
         return back()->with('ok', $jalon->montant > 0 ? 'Jalon atteint : la facture correspondante peut maintenant être émise par le service financier.' : 'Jalon atteint.');
     }

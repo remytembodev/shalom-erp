@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -17,8 +18,7 @@ class User extends Authenticatable
     ];
 
     /** Droits par défaut : voir App\Support\Permissions (modifiables par l'administrateur). */
-    public const DROITS = \App\Support\Permissions::DEFAUTS;
-
+    public const DROITS = Permissions::DEFAUTS;
 
     protected $guarded = [];
 
@@ -33,7 +33,7 @@ class User extends Authenticatable
 
     public function peut(string $module, string $niveau = 'r'): bool
     {
-        $d = \App\Support\Permissions::droit($this->role, $module);
+        $d = Permissions::droit($this->role, $module);
 
         return $d !== null && ($d === true || $niveau === 'r' || $d === 'rw');
     }
@@ -41,13 +41,13 @@ class User extends Authenticatable
     /** Portée d'un module pour ce profil : miens, service ou tout. */
     public function portee(string $module): string
     {
-        return \App\Support\Permissions::portee($this->role, $module);
+        return Permissions::portee($this->role, $module);
     }
 
     /** Personnes dont l'utilisateur voit les dossiers (null = tout le monde). */
     public function perimetre(string $module): ?array
     {
-        return \App\Support\Permissions::perimetre($this, $module);
+        return Permissions::perimetre($this, $module);
     }
 
     public function departement()

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Erp;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -50,8 +51,8 @@ class DeploiementController extends Controller
         // L'hébergeur appelle cette adresse à intervalle régulier (une fois par heure suffit) :
         // le récapitulatif part au premier appel après 7 h, une seule fois par jour.
         $fait = [];
-        if (now()->hour >= 7 && \App\Support\Erp::param('rappels_envoyes_le') !== today()->toDateString()) {
-            \App\Support\Erp::definir('rappels_envoyes_le', today()->toDateString());
+        if (now()->hour >= 7 && Erp::param('rappels_envoyes_le') !== today()->toDateString()) {
+            Erp::definir('rappels_envoyes_le', today()->toDateString());
             Artisan::call('erp:rappels');
             Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
             $fait[] = 'récapitulatif quotidien';

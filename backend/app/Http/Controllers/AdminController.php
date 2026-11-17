@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\MessageErp;
 use App\Models\Categorie;
+use App\Models\Departement;
 use App\Models\Journal;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use App\Support\Erp;
+use App\Support\Notifier;
+use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,7 +22,7 @@ class AdminController extends Controller
     public function index()
     {
         return view('admin.index', ['utilisateurs' => User::orderBy('name')->get(), 'params' => Erp::params(),
-            'departements' => \App\Models\Departement::with('responsable')->withCount('membres')->orderBy('nom')->get(),
+            'departements' => Departement::with('responsable')->withCount('membres')->orderBy('nom')->get(),
             'services' => Service::orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get()]);
     }
 
@@ -59,7 +64,7 @@ class AdminController extends Controller
     public function reinitialiserDeuxFacteurs(Request $r, User $user)
     {
         abort_if($user->id === $r->user()->id, 422, 'Un administrateur ne peut pas réinitialiser sa propre double authentification.');
-        \App\Support\DeuxFacteurs::desactiver($user);
+        DeuxFacteurs::desactiver($user);
         $user->tokens()->delete();
         DB::table('sessions')->where('user_id', $user->id)->delete();
         Erp::journal('Réinitialisation de la double authentification', 'utilisateur', $user->id, $user->email);
@@ -69,8 +74,8 @@ class AdminController extends Controller
 
     public function emailTest(Request $r)
     {
-        $ok = \App\Support\Notifier::envoyer($r->user()->email, new \App\Mail\MessageErp(
-            'E-mail de test', "Si vous lisez ce message, l'envoi d'e-mails d'Ekenge Pilote fonctionne.", [], \App\Support\Notifier::url('/')));
+        $ok = Notifier::envoyer($r->user()->email, new MessageErp(
+            'E-mail de test', "Si vous lisez ce message, l'envoi d'e-mails d'Ekenge Pilote fonctionne.", [], Notifier::url('/')));
         if (! $ok) {
             return back()->withErrors(['email' => "L'envoi a échoué. Vérifiez les réglages MAIL_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
         }
@@ -134,7 +139,7 @@ class AdminController extends Controller
     public function departement(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:120|unique:departements,nom', 'responsable_id' => 'nullable|exists:users,id']);
-        $dep = \App\Models\Departement::create($d);
+        $dep = Departement::create($d);
         if ($dep->responsable_id) {
             User::whereKey($dep->responsable_id)->whereNull('departement_id')->update(['departement_id' => $dep->id]);
         }
@@ -143,7 +148,7 @@ class AdminController extends Controller
         return back()->with('ok', 'Service « '.$dep->nom.' » créé.');
     }
 
-    public function majDepartement(Request $r, \App\Models\Departement $departement)
+    public function majDepartement(Request $r, Departement $departement)
     {
         $d = $r->validate(['nom' => ['required', 'string', 'max:120', Rule::unique('departements', 'nom')->ignore($departement->id)],
             'responsable_id' => 'nullable|exists:users,id', 'actif' => 'nullable|boolean']);
@@ -160,22 +165,22 @@ class AdminController extends Controller
     /** Matrice des droits : qui voit quoi, et sur quel périmètre. */
     public function droits()
     {
-        return view('admin.droits', ['matrice' => \App\Support\Permissions::matrice(), 'modifie' => DB::table('permissions')->exists()]);
+        return view('admin.droits', ['matrice' => Permissions::matrice(), 'modifie' => DB::table('permissions')->exists()]);
     }
 
     public function enregistrerDroits(Request $r)
     {
         $r->validate(['droits' => 'required|array']);
-        $avant = \App\Support\Permissions::matrice();
-        \App\Support\Permissions::enregistrer($r->input('droits'));
-        $apres = \App\Support\Permissions::matrice();
+        $avant = Permissions::matrice();
+        Permissions::enregistrer($r->input('droits'));
+        $apres = Permissions::matrice();
         $changes = [];
         foreach ($apres as $role => $modules) {
             foreach ($modules as $module => $v) {
                 $a = $avant[$role][$module] ?? [];
                 if (($a['niveau'] ?? null) !== ($v['niveau'] ?? null) || ($a['portee'] ?? null) !== ($v['portee'] ?? null)) {
-                    $changes[] = User::ROLES[$role].' / '.\App\Support\Permissions::MODULES[$module][0].' : '.(\App\Support\Permissions::NIVEAUX[$v['niveau']] ?? $v['niveau'])
-                        .(! empty($v['portee']) && $v['niveau'] !== 'aucun' ? ' ('.\App\Support\Permissions::PORTEES[$v['portee']].')' : '');
+                    $changes[] = User::ROLES[$role].' / '.Permissions::MODULES[$module][0].' : '.(Permissions::NIVEAUX[$v['niveau']] ?? $v['niveau'])
+                        .(! empty($v['portee']) && $v['niveau'] !== 'aucun' ? ' ('.Permissions::PORTEES[$v['portee']].')' : '');
                 }
             }
         }
@@ -186,7 +191,7 @@ class AdminController extends Controller
 
     public function reinitialiserDroits()
     {
-        \App\Support\Permissions::reinitialiser();
+        Permissions::reinitialiser();
         Erp::journal('Réinitialisation des droits', 'permissions', null, 'Retour aux valeurs par défaut');
 
         return back()->with('ok', 'Droits remis aux valeurs par défaut.');

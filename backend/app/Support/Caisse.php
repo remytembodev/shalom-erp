@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Categorie;
 use App\Models\Compte;
 use App\Models\Demande;
 use App\Models\Dette;
@@ -90,7 +91,7 @@ class Caisse
             'compte_id' => $compte->id, 'sens' => 'entree', 'date' => $date, 'mode' => $mode,
             'montant' => Erp::convertir($montant, $f->devise, $compte->devise, $date),
             'facture_id' => $f->id, 'montant_facture' => $montant, 'tiers_id' => $f->tiers_id, 'projet_id' => $f->projet_id,
-            'categorie_id' => \App\Models\Categorie::where('sens', 'recette')->value('id'),
+            'categorie_id' => Categorie::where('sens', 'recette')->value('id'),
             'libelle' => "Paiement facture {$f->numero}",
         ]);
     }

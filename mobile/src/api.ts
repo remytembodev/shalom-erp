@@ -165,11 +165,14 @@ export async function fileAttente(): Promise<EnAttente[]> {
 const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, JSON.stringify(f)); };
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
+/** Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard. */
+const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && (e.statut === 429 || e.statut >= 500));
+
 export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
   try {
     return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps) };
   } catch (e) {
-    if (!(e instanceof ErreurReseau)) throw e;
+    if (!passagere(e)) throw e;
     if (!cleFile()) throw e;
     const f = await fileAttente();
     f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString(), ...(fichier ? { fichier } : {}) });
@@ -188,7 +191,7 @@ export async function synchroniser(): Promise<{ envoyees: number; restantes: num
     if (coupure || e.erreur) { restantes.push(e); continue; }
     try { await api.post(e.chemin, e.fichier ? await formulaire(e.corps, e.fichier) : e.corps); envoyees++; }
     catch (err) {
-      if (err instanceof ErreurReseau) { coupure = true; restantes.push(e); }
+      if (passagere(err)) { coupure = true; restantes.push(e); }
       else restantes.push({ ...e, erreur: err instanceof Error ? err.message : 'Refusée par le serveur' });
     }
   }

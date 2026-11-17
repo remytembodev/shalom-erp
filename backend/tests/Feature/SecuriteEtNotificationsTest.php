@@ -10,6 +10,8 @@ use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\Caisse;
+use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
 use App\Support\Vente;
 use Database\Seeders\ReferenceSeeder;
@@ -84,9 +86,9 @@ class SecuriteEtNotificationsTest extends TestCase
             $this->post('/connexion/code', ['code' => '000000']);
         }
         $this->assertTrue(User::first()->verrou_jusqua->isFuture());
-        [$u, $erreur] = \App\Support\Connexion::tenter('admin@test.cd', 'motdepasse1');
+        [$u, $erreur] = Connexion::tenter('admin@test.cd', 'motdepasse1');
         $this->assertNull($u);
-        $this->assertSame(\App\Support\Connexion::MSG_ATTENDRE, $erreur); // message neutre, sans durée ni nombre d'essais
+        $this->assertSame(Connexion::MSG_ATTENDRE, $erreur); // message neutre, sans durée ni nombre d'essais
         // Et la 11e tentative de la minute est de toute façon bloquée par la limite anti-attaque
         $this->post('/connexion', ['email' => 'admin@test.cd', 'password' => 'motdepasse1'])->assertStatus(429);
         $this->assertGuest();
@@ -160,7 +162,7 @@ class SecuriteEtNotificationsTest extends TestCase
         $compte = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD']);
         $this->actingAs($financier);
         $f = Vente::facturer(['tiers_id' => $t->id, 'devise' => 'USD'], [['designation' => 'Câblage réseau', 'quantite' => 2, 'prix' => 150]]);
-        $op = \App\Support\Caisse::payerFacture($f, $compte, 100, today()->toDateString(), 'Espèces');
+        $op = Caisse::payerFacture($f, $compte, 100, today()->toDateString(), 'Espèces');
 
         foreach (["/factures/{$f->id}/pdf", "/recus/{$op->id}/pdf"] as $url) {
             $r = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -177,17 +179,17 @@ class SecuriteEtNotificationsTest extends TestCase
     public function test_la_connexion_ne_revele_pas_si_un_compte_existe(): void
     {
         $this->user('commercial');
-        [, $inconnu] = \App\Support\Connexion::tenter('personne@test.cd', 'nimporte');
-        [, $faux] = \App\Support\Connexion::tenter('commercial@test.cd', 'nimporte');
+        [, $inconnu] = Connexion::tenter('personne@test.cd', 'nimporte');
+        [, $faux] = Connexion::tenter('commercial@test.cd', 'nimporte');
         $this->assertSame($inconnu, $faux);
         // Après 5 essais, même réponse pour une adresse inconnue que pour un compte réel verrouillé
         for ($i = 0; $i < 5; $i++) {
-            \App\Support\Connexion::tenter('personne@test.cd', 'x');
-            \App\Support\Connexion::tenter('commercial@test.cd', 'x');
+            Connexion::tenter('personne@test.cd', 'x');
+            Connexion::tenter('commercial@test.cd', 'x');
         }
-        [, $a] = \App\Support\Connexion::tenter('personne@test.cd', 'x');
-        [, $b] = \App\Support\Connexion::tenter('commercial@test.cd', 'motdepasse1');
-        $this->assertSame(\App\Support\Connexion::MSG_ATTENDRE, $a);
+        [, $a] = Connexion::tenter('personne@test.cd', 'x');
+        [, $b] = Connexion::tenter('commercial@test.cd', 'motdepasse1');
+        $this->assertSame(Connexion::MSG_ATTENDRE, $a);
         $this->assertSame($a, $b);
         // Pages : rien sur la politique de sécurité, en-têtes de protection, pas de version du serveur
         $page = $this->get('/connexion');

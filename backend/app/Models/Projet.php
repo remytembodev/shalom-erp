@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
 class Projet extends Model
@@ -105,7 +106,7 @@ class Projet extends Model
             $q->where('poste', $poste);
         }
 
-        return round($q->get()->sum(fn ($o) => $o->compte->devise === $this->devise ? $o->montant : \App\Support\Erp::convertir($o->montant_usd, 'USD', $this->devise, $o->date->toDateString())), 2);
+        return round($q->get()->sum(fn ($o) => $o->compte->devise === $this->devise ? $o->montant : Erp::convertir($o->montant_usd, 'USD', $this->devise, $o->date->toDateString())), 2);
     }
 
     public function depenses(?string $poste = null): float
@@ -120,7 +121,7 @@ class Projet extends Model
 
     public function facture(): float
     {
-        return round($this->factures->sum(fn ($f) => \App\Support\Erp::convertir($f->total, $f->devise, $this->devise)), 2);
+        return round($this->factures->sum(fn ($f) => Erp::convertir($f->total, $f->devise, $this->devise)), 2);
     }
 
     public function budgetTotal(): float

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Categorie;
+use App\Models\Cloture;
 use App\Models\Compte;
 use App\Models\Demande;
 use App\Models\Devis;
@@ -12,6 +14,7 @@ use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -26,7 +29,7 @@ class ScenarioCompletTest extends TestCase
     private function utilisateur(string $role): User
     {
         $u = User::create(['name' => ucfirst($role), 'email' => "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt(self::SECRET), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -50,7 +53,7 @@ class ScenarioCompletTest extends TestCase
         $this->get('/securite')->assertOk()->assertSee('Google Authenticator');
         $secret = session('deux_facteurs_provisoire');
         $this->post('/securite/activer', ['code' => '000000'])->assertSessionHasErrors('code');
-        $this->post('/securite/activer', ['code' => \App\Support\DeuxFacteurs::code($secret, intdiv(time(), 30))])->assertRedirect('/securite');
+        $this->post('/securite/activer', ['code' => DeuxFacteurs::code($secret, intdiv(time(), 30))])->assertRedirect('/securite');
         $this->get('/securite')->assertSee('Vos codes de secours');
         $this->get('/')->assertOk()->assertSee('Tableau de bord');
         $this->get('/installation')->assertNotFound();
@@ -65,12 +68,12 @@ class ScenarioCompletTest extends TestCase
         $this->post('/connexion/code', ['code' => '123456'])->assertSessionHasErrors('code');
         $this->assertGuest();
         // Le code de l'activation ne peut pas être rejoué ; on prend le suivant (tolérance de ± 30 s)
-        $this->post('/connexion/code', ['code' => \App\Support\DeuxFacteurs::code($secret, intdiv(time(), 30))])->assertSessionHasErrors('code');
-        $this->post('/connexion/code', ['code' => \App\Support\DeuxFacteurs::code($secret, intdiv(time(), 30) + 1)])->assertRedirect('/');
+        $this->post('/connexion/code', ['code' => DeuxFacteurs::code($secret, intdiv(time(), 30))])->assertSessionHasErrors('code');
+        $this->post('/connexion/code', ['code' => DeuxFacteurs::code($secret, intdiv(time(), 30) + 1)])->assertRedirect('/');
         $this->assertAuthenticated();
         $this->post('/deconnexion');
 
-        \App\Models\User::query()->update(['echecs' => 0]);
+        User::query()->update(['echecs' => 0]);
         $this->app['cache']->flush(); // remet à zéro la limite de 10 tentatives par minute
         for ($i = 0; $i < 5; $i++) {
             $this->post('/connexion', ['email' => 'admin@test.cd', 'password' => 'faux'])->assertSessionHasErrors('email');
@@ -160,7 +163,7 @@ class ScenarioCompletTest extends TestCase
         $this->get('/recus/'.Operation::where('facture_id', $facture->id)->first()->id)->assertOk()->assertSee('REÇU');
 
         // 7. Décaissements : seuil de validation, puis dépenses rattachées au projet
-        $cat = \App\Models\Categorie::where('sens', 'depense')->first()->id;
+        $cat = Categorie::where('sens', 'depense')->first()->id;
         $this->post('/tresorerie/operations', ['date' => today()->toDateString(), 'compte_id' => $caisse->id, 'sens' => 'sortie', 'montant' => 500, 'categorie_id' => $cat, 'libelle' => 'Hors circuit'])->assertSessionHasErrors('montant');
         $this->post("/demandes/{$petite->id}/payer", ['compte_id' => $caisse->id])->assertRedirect();
         $this->actingAs($direction)->post("/demandes/{$grosse->id}/decision", ['decision' => 'Approuvée'])->assertRedirect();
@@ -187,7 +190,7 @@ class ScenarioCompletTest extends TestCase
         $this->assertEquals(566 * 2500 + 250000, $caisseCdf->solde());
         $this->post('/tresorerie/clotures', ['compte_id' => $caisse->id, 'date' => today()->toDateString(), 'compte_reel' => 1740])->assertSessionHasErrors('justification');
         $this->post('/tresorerie/clotures', ['compte_id' => $caisse->id, 'date' => today()->toDateString(), 'compte_reel' => 1750])->assertSessionHasNoErrors();
-        $this->assertEquals(1750, \App\Models\Cloture::firstOrFail()->theorique); // les opérations du jour sont comptées
+        $this->assertEquals(1750, Cloture::firstOrFail()->theorique); // les opérations du jour sont comptées
         $this->get('/tresorerie/operations?au='.today()->toDateString())->assertSee('Paiement facture');
         $this->get('/tresorerie/rapports?du='.today()->toDateString().'&au='.today()->toDateString())->assertSee('Prestations de services');
         foreach (['/tresorerie', '/tresorerie/operations', '/tresorerie/operations?format=csv', '/factures', "/factures/{$facture->id}", '/tresorerie/echeancier',

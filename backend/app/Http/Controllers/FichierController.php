@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Document;
 use App\Models\Operation;
 use App\Models\Projet;
+use App\Models\Tache;
+use App\Models\Tiers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,8 +16,8 @@ class FichierController extends Controller
     public function document(Request $r, Document $document)
     {
         $u = $r->user();
-        $ok = $document->tache_id && \App\Models\Tache::find($document->tache_id)?->visiblePar($u)
-            ?: ($document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : \App\Models\Tiers::find($document->tiers_id)?->visiblePar($u));
+        $ok = $document->tache_id && Tache::find($document->tache_id)?->visiblePar($u)
+            ?: ($document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : Tiers::find($document->tiers_id)?->visiblePar($u));
         abort_unless($ok, 403);
 
         return $r->boolean('voir') ? Storage::response($document->fichier) : Storage::download($document->fichier, $document->nom);

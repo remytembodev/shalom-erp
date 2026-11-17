@@ -8,6 +8,8 @@ use App\Models\Departement;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
+use App\Support\Stock;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,7 +30,7 @@ class ApiCourrierStockTest extends TestCase
     private function user(string $role, string $suffixe = ''): User
     {
         $u = User::create(['name' => ucfirst($role).' '.$suffixe, 'email' => "$role$suffixe@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -120,7 +122,7 @@ class ApiCourrierStockTest extends TestCase
         $commercial = $this->user('commercial');
         $projet = Projet::create(['nom' => 'Wifi hôtel', 'tiers_id' => Tiers::create(['type' => 'client', 'nom' => 'Hôtel'])->id, 'chef_id' => $chef->id, 'statut' => 'En cours', 'devise' => 'USD', 'montant' => 1000]);
         $a = Article::create(['reference' => 'ART-0001', 'nom' => 'Borne wifi', 'categorie' => 'Réseau et wifi', 'unite' => 'pièce', 'seuil' => 2]);
-        \App\Support\Stock::mouvement($a, 'entree', ['quantite' => 5, 'prix_unitaire' => 80]);
+        Stock::mouvement($a, 'entree', ['quantite' => 5, 'prix_unitaire' => 80]);
 
         Sanctum::actingAs($chef);
         // Le chef de projet sort le matériel, sans voir les prix ni saisir d'achat

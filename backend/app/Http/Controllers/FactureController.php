@@ -7,6 +7,7 @@ use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Jalon;
 use App\Models\Operation;
+use App\Models\Projet;
 use App\Models\Tiers;
 use App\Support\Caisse;
 use App\Support\Erp;
@@ -36,7 +37,7 @@ class FactureController extends Controller
             $d = Devis::with('lignes')->findOrFail($r->devis);
             $coef = 1 - $d->remise_pct / 100;
             $pre = array_merge($pre, ['tiers_id' => $d->tiers_id, 'devise' => $d->devise, 'taxe_pct' => $d->taxe_pct, 'devis_id' => $d->id,
-                'projet_id' => \App\Models\Projet::where('devis_id', $d->id)->value('id'),
+                'projet_id' => Projet::where('devis_id', $d->id)->value('id'),
                 'lignes' => $d->lignes->map(fn ($l) => ['designation' => $l->designation, 'quantite' => $l->quantite, 'prix' => round($l->prix * $coef, 2)])->all()]);
         }
 

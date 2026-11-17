@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
+use Database\Seeders\ReferenceSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
@@ -28,7 +29,7 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
         $u = User::create(['name' => $d['name'], 'email' => mb_strtolower($d['email']), 'password' => $d['password'], 'role' => 'admin']);
-        \Database\Seeders\ReferenceSeeder::semer();
+        ReferenceSeeder::semer();
         Auth::login($u);
         $r->session()->regenerate();
         Erp::journal('Installation : création du compte administrateur', 'utilisateur', $u->id);

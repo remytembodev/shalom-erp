@@ -132,7 +132,9 @@ class BureauApiController extends Controller
     {
         $vue = $r->query('vue', 'impayees');
         $factures = Facture::with('tiers')->orderByDesc('id')->limit(300)->get()
-            ->filter(fn ($f) => match ($vue) { 'impayees' => $f->reste() > 0.005, 'retard' => $f->enRetard(), default => true })
+            ->filter(fn ($f) => match ($vue) {
+                'impayees' => $f->reste() > 0.005, 'retard' => $f->enRetard(), default => true
+            })
             ->when($r->filled('q'), fn ($c) => $c->filter(fn ($f) => mb_stripos($f->numero.' '.$f->tiers?->nom, trim($r->q)) !== false));
 
         return $factures->take(100)->map(fn ($f) => self::facture($f))->values();

@@ -11,12 +11,14 @@ use App\Models\Dette;
 use App\Models\Facture;
 use App\Models\Operation;
 use App\Models\Opportunite;
+use App\Models\Prevision;
 use App\Models\Projet;
 use App\Models\Taux;
 use App\Models\Tiers;
 use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class TresorerieController extends Controller
 {
@@ -281,10 +283,10 @@ class TresorerieController extends Controller
     public function prevuRealise(Request $r)
     {
         $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? $r->query('mois') : today()->format('Y-m');
-        $debut = \Illuminate\Support\Carbon::parse($mois.'-01');
+        $debut = Carbon::parse($mois.'-01');
         $reel = Operation::reelles()->whereDate('date', '>=', $debut->toDateString())->whereDate('date', '<=', $debut->copy()->endOfMonth()->toDateString())
             ->selectRaw('categorie_id, SUM(montant_usd) m')->groupBy('categorie_id')->pluck('m', 'categorie_id');
-        $prevu = \App\Models\Prevision::where('mois', $mois)->pluck('montant_usd', 'categorie_id');
+        $prevu = Prevision::where('mois', $mois)->pluck('montant_usd', 'categorie_id');
         $lignes = Categorie::orderBy('sens')->orderBy('nom')->get()->map(fn ($c) => ['categorie' => $c, 'prevu' => (float) ($prevu[$c->id] ?? 0), 'reel' => round((float) ($reel[$c->id] ?? 0), 2)]);
 
         return view('tresorerie.prevu-realise', ['mois' => $mois, 'debut' => $debut, 'recettes' => $lignes->where('categorie.sens', 'recette'), 'depenses' => $lignes->where('categorie.sens', 'depense')]);
@@ -299,15 +301,15 @@ class TresorerieController extends Controller
             }
             $m = max(Erp::nombre($montant), 0);
             if ($m > 0) {
-                \App\Models\Prevision::updateOrCreate(['mois' => $d['mois'], 'categorie_id' => $categorie], ['montant_usd' => $m]);
+                Prevision::updateOrCreate(['mois' => $d['mois'], 'categorie_id' => $categorie], ['montant_usd' => $m]);
             } else {
-                \App\Models\Prevision::where(['mois' => $d['mois'], 'categorie_id' => $categorie])->delete();
+                Prevision::where(['mois' => $d['mois'], 'categorie_id' => $categorie])->delete();
             }
         }
         if ($r->boolean('reconduire')) {
-            $suivant = \Illuminate\Support\Carbon::parse($d['mois'].'-01')->addMonthNoOverflow()->format('Y-m');
-            foreach (\App\Models\Prevision::where('mois', $d['mois'])->get() as $p) {
-                \App\Models\Prevision::firstOrCreate(['mois' => $suivant, 'categorie_id' => $p->categorie_id], ['montant_usd' => $p->montant_usd]);
+            $suivant = Carbon::parse($d['mois'].'-01')->addMonthNoOverflow()->format('Y-m');
+            foreach (Prevision::where('mois', $d['mois'])->get() as $p) {
+                Prevision::firstOrCreate(['mois' => $suivant, 'categorie_id' => $p->categorie_id], ['montant_usd' => $p->montant_usd]);
             }
         }
 

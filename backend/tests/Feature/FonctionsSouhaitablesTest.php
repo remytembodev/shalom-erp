@@ -6,13 +6,13 @@ use App\Mail\MessageErp;
 use App\Models\Categorie;
 use App\Models\Compte;
 use App\Models\Modele;
-use App\Models\Operation;
 use App\Models\Projet;
 use App\Models\ReleveLigne;
-use App\Models\Tache;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Caisse;
+use App\Support\DeuxFacteurs;
+use App\Support\Vente;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -29,10 +29,10 @@ class FonctionsSouhaitablesTest extends TestCase
         ReferenceSeeder::semer();
     }
 
-    private function user(string $role, string $email = null): User
+    private function user(string $role, ?string $email = null): User
     {
         $u = User::create(['name' => ucfirst($role), 'email' => $email ?? "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -159,7 +159,7 @@ class FonctionsSouhaitablesTest extends TestCase
         Projet::create(['nom' => 'Zénith wifi', 'tiers_id' => $t->id]);
         Projet::create(['nom' => 'Zénith secret', 'tiers_id' => Tiers::create(['nom' => 'Autre', 'type' => 'client'])->id]);
         $this->actingAs($financier);
-        \App\Support\Vente::facturer(['tiers_id' => $t->id, 'devise' => 'USD'], [['designation' => 'x', 'quantite' => 1, 'prix' => 10]]);
+        Vente::facturer(['tiers_id' => $t->id, 'devise' => 'USD'], [['designation' => 'x', 'quantite' => 1, 'prix' => 10]]);
 
         $this->get('/recherche?q=zénith')->assertOk()->assertSee('Zénith Hôtel')->assertSee('Factures')->assertSee('Zénith secret');
         // Le commercial ne voit ni les factures ni les projets des clients des autres

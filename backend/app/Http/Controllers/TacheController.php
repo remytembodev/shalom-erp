@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /** Fiche d'une tâche : planification, dépendance, commentaires et temps passé. */
 class TacheController extends Controller
@@ -130,7 +131,7 @@ class TacheController extends Controller
         $d = $r->validate(['date' => 'nullable|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
         $h = Erp::nombre($d['heures']);
         if ($h <= 0 || $h > 24) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['heures' => 'Le nombre d\'heures doit être compris entre 0 et 24.']);
+            throw ValidationException::withMessages(['heures' => 'Le nombre d\'heures doit être compris entre 0 et 24.']);
         }
         $tache->temps()->create(['date' => $d['date'] ?? today()->toDateString(), 'heures' => $h, 'note' => $d['note'] ?? null, 'user_id' => $r->user()->id]);
     }

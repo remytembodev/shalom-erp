@@ -3,16 +3,21 @@
 namespace Tests\Feature;
 
 use App\Mail\MessageErp;
+use App\Models\Categorie;
 use App\Models\Compte;
 use App\Models\Demande;
+use App\Models\Operation;
 use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Caisse;
+use App\Support\DeuxFacteurs;
+use App\Support\TableauDeBord;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -27,10 +32,10 @@ class SuggestionsTest extends TestCase
         ReferenceSeeder::semer();
     }
 
-    private function user(string $role, string $email = null): User
+    private function user(string $role, ?string $email = null): User
     {
         $u = User::create(['name' => ucfirst($role), 'email' => $email ?? "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -39,24 +44,24 @@ class SuggestionsTest extends TestCase
 
     public function test_filtre_de_periode_du_tableau_de_bord(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-14 10:00'));
+        $this->travelTo(Carbon::parse('2026-11-14 10:00'));
         $financier = $this->user('financier');
         $this->actingAs($financier);
         $caisse = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 0]);
-        $cat = \App\Models\Categorie::first()->id;
+        $cat = Categorie::first()->id;
         Caisse::enregistrer(['compte_id' => $caisse->id, 'sens' => 'entree', 'montant' => 100, 'date' => '2026-11-03', 'categorie_id' => $cat, 'libelle' => 'Novembre']);
         Caisse::enregistrer(['compte_id' => $caisse->id, 'sens' => 'entree', 'montant' => 40, 'date' => '2026-10-20', 'categorie_id' => $cat, 'libelle' => 'Octobre']);
         Caisse::enregistrer(['compte_id' => $caisse->id, 'sens' => 'entree', 'montant' => 7, 'date' => '2026-02-10', 'categorie_id' => $cat, 'libelle' => 'Février']);
 
-        $mois = \App\Support\TableauDeBord::pour($financier, 'mois')['tresorerie'];
+        $mois = TableauDeBord::pour($financier, 'mois')['tresorerie'];
         $this->assertEquals(100, $mois['entrees_mois']);
         $this->assertEquals(40, $mois['entrees_mois_prec']);
-        $this->assertEquals(140, \App\Support\TableauDeBord::pour($financier, 'trimestre')['tresorerie']['entrees_mois']);
-        $this->assertEquals(147, \App\Support\TableauDeBord::pour($financier, 'annee')['tresorerie']['entrees_mois']);
-        $this->assertEquals(100, \App\Support\TableauDeBord::pour($financier, 'nimportequoi')['tresorerie']['entrees_mois']);
+        $this->assertEquals(140, TableauDeBord::pour($financier, 'trimestre')['tresorerie']['entrees_mois']);
+        $this->assertEquals(147, TableauDeBord::pour($financier, 'annee')['tresorerie']['entrees_mois']);
+        $this->assertEquals(100, TableauDeBord::pour($financier, 'nimportequoi')['tresorerie']['entrees_mois']);
 
         $this->get('/?periode=annee')->assertOk()->assertSee('Encaissé · année')->assertSee('147,00');
-        $token = $this->postJson('/api/connexion', ['email' => 'financier@test.cd', 'password' => 'motdepasse1', 'code' => \App\Support\DeuxFacteurs::code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', intdiv(time(), 30))])->json('token');
+        $token = $this->postJson('/api/connexion', ['email' => 'financier@test.cd', 'password' => 'motdepasse1', 'code' => DeuxFacteurs::code('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', intdiv(time(), 30))])->json('token');
         $this->getJson('/api/tableau-de-bord?periode=trimestre', ['Authorization' => "Bearer $token"])->assertOk()->assertJsonPath('periode', 'trimestre')->assertJsonPath('tresorerie.entrees_mois', 140);
     }
 
@@ -117,6 +122,6 @@ class SuggestionsTest extends TestCase
         $this->assertSame('Approuvée', $d2->statut);
         $compte = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 500]);
         $this->actingAs($financier)->post("/demandes/{$d2->id}/payer", ['compte_id' => $compte->id])->assertRedirect();
-        $this->assertSame($d2->justificatif, \App\Models\Operation::find($d2->fresh()->operation_id)->justificatif);
+        $this->assertSame($d2->justificatif, Operation::find($d2->fresh()->operation_id)->justificatif);
     }
 }

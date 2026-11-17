@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Les pièces jointes ne sont servies que par les contrôleurs, après contrôle des droits
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

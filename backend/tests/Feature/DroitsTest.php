@@ -2,15 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\EnvoyerRappels;
 use App\Models\Article;
+use App\Models\Categorie;
+use App\Models\Compte;
+use App\Models\Demande;
 use App\Models\Departement;
 use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
+use App\Support\Erp;
 use App\Support\Permissions;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DroitsTest extends TestCase
@@ -26,7 +35,7 @@ class DroitsTest extends TestCase
     private function user(string $role, string $suffixe = ''): User
     {
         $u = User::create(['name' => ucfirst($role).' '.$suffixe, 'email' => "$role$suffixe@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -122,11 +131,11 @@ class DroitsTest extends TestCase
         $direction = $this->user('direction');
         $admin = $this->user('admin');
         $chef = $this->user('chef_projet');
-        $caisse = \App\Models\Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 5000]);
+        $caisse = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 5000]);
 
         // 1. Le caissier demande une petite somme : plus d'approbation d'office, et il ne peut pas la décaisser
         $this->actingAs($financier)->post('/demandes', ['montant' => 50, 'devise' => 'USD', 'motif' => 'Fournitures'])->assertRedirect();
-        $d = \App\Models\Demande::firstOrFail();
+        $d = Demande::firstOrFail();
         $this->assertSame('En attente', $d->statut);
         $this->post("/demandes/{$d->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasErrors('compte_id');
 
@@ -143,7 +152,7 @@ class DroitsTest extends TestCase
 
         // 3. Personne ne valide sa propre demande ; celui qui approuve ne décaisse pas
         $this->actingAs($direction)->post('/demandes', ['montant' => 900, 'devise' => 'USD', 'motif' => 'Mission']);
-        $d2 = \App\Models\Demande::orderByDesc('id')->first();
+        $d2 = Demande::orderByDesc('id')->first();
         $this->post("/demandes/{$d2->id}/decision", ['decision' => 'Approuvée'])->assertSessionHasErrors('decision');
         $this->assertSame('En attente', $d2->fresh()->statut);
         $this->actingAs($admin)->post("/demandes/{$d2->id}/decision", ['decision' => 'Approuvée'])->assertSessionHasNoErrors();
@@ -152,47 +161,47 @@ class DroitsTest extends TestCase
 
         // 4. Un autre profil sous le seuil : toujours approuvé d'office (il ne tient pas la caisse)
         $this->actingAs($chef)->post('/demandes', ['montant' => 50, 'devise' => 'USD', 'motif' => 'Vis']);
-        $this->assertSame('Approuvée', \App\Models\Demande::orderByDesc('id')->first()->statut);
+        $this->assertSame('Approuvée', Demande::orderByDesc('id')->first()->statut);
 
         // 5. Assouplissement pour une entreprise à un seul caissier : sa demande approuvée par un autre, il peut la décaisser
         $this->actingAs($financier)->post('/demandes', ['montant' => 30, 'devise' => 'USD', 'motif' => 'Carburant']);
-        $d3 = \App\Models\Demande::orderByDesc('id')->first();
+        $d3 = Demande::orderByDesc('id')->first();
         $this->actingAs($direction)->post("/demandes/{$d3->id}/decision", ['decision' => 'Approuvée']);
-        \App\Support\Erp::definir('caissier_decaisse_sa_demande', '1');
+        Erp::definir('caissier_decaisse_sa_demande', '1');
         $this->actingAs($financier)->post("/demandes/{$d3->id}/payer", ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
         $this->assertSame('Payée', $d3->fresh()->statut);
 
         // L'API mobile applique la même règle
         $this->actingAs($direction)->post('/demandes', ['montant' => 800, 'devise' => 'USD', 'motif' => 'Autre mission']);
-        $d4 = \App\Models\Demande::orderByDesc('id')->first();
+        $d4 = Demande::orderByDesc('id')->first();
         $this->postJson("/api/demandes/{$d4->id}/decision", ['decision' => 'Approuvée'])->assertStatus(422);
         $this->assertFalse(collect($this->getJson('/api/demandes')->json())->firstWhere('id', $d4->id)['validable']);
     }
 
     public function test_controle_des_decaissements_directs(): void
     {
-        \Illuminate\Support\Facades\Storage::fake();
+        Storage::fake();
         $financier = $this->user('financier');
         $financier2 = $this->user('financier', '2');
         $direction = $this->user('direction');
-        $caisse = \App\Models\Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 1000]);
-        $cat = \App\Models\Categorie::where('sens', 'depense')->value('id');
+        $caisse = Compte::create(['nom' => 'Caisse', 'type' => 'caisse', 'devise' => 'USD', 'solde_initial' => 1000]);
+        $cat = Categorie::where('sens', 'depense')->value('id');
         $base = ['date' => today()->toDateString(), 'compte_id' => $caisse->id, 'sens' => 'sortie', 'categorie_id' => $cat];
 
         // Sans pièce : refusé ; avec pièce : accepté ; un encaissement n'exige rien
         $this->actingAs($financier)->post('/tresorerie/operations', $base + ['montant' => 40, 'libelle' => 'Carburant'])->assertSessionHasErrors('justificatif');
-        $this->post('/tresorerie/operations', $base + ['montant' => 40, 'libelle' => 'Carburant', 'justificatif' => \Illuminate\Http\UploadedFile::fake()->image('recu.jpg')])->assertSessionHasNoErrors();
+        $this->post('/tresorerie/operations', $base + ['montant' => 40, 'libelle' => 'Carburant', 'justificatif' => UploadedFile::fake()->image('recu.jpg')])->assertSessionHasNoErrors();
         $this->post('/tresorerie/operations', ['sens' => 'entree', 'montant' => 100, 'libelle' => 'Vente comptoir'] + $base)->assertSessionHasNoErrors();
 
         // Paramètre désactivé : la sortie sans pièce passe, mais sera signalée à la direction
-        \App\Support\Erp::definir('justificatif_sorties_directes', '0');
+        Erp::definir('justificatif_sorties_directes', '0');
         $this->post('/tresorerie/operations', ['montant' => 25, 'libelle' => 'Taxi', 'date' => today()->subDays(5)->toDateString()] + $base)->assertSessionHasNoErrors();
 
         // Une demande décaissée n'est pas un décaissement direct
         $this->actingAs($this->user('chef_projet'))->post('/demandes', ['montant' => 60, 'devise' => 'USD', 'motif' => 'Vis']);
-        $this->actingAs($financier2)->post('/demandes/'.\App\Models\Demande::firstOrFail()->id.'/payer', ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
+        $this->actingAs($financier2)->post('/demandes/'.Demande::firstOrFail()->id.'/payer', ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
 
-        $lignes = \App\Console\Commands\EnvoyerRappels::sortiesDirectes();
+        $lignes = EnvoyerRappels::sortiesDirectes();
         $this->assertSame('2 décaissement(s) pour 65,00 USD, dont 1 sans pièce justificative', $lignes[0]);
         $this->assertStringContainsString('Carburant', $lignes[1]);
         $this->assertStringContainsString('saisi par '.$financier->name, $lignes[1]);
@@ -203,8 +212,8 @@ class DroitsTest extends TestCase
         $this->artisan('erp:rappels', ['--apercu' => true])
             ->expectsOutputToContain('Décaissements directs depuis hier')
             ->assertSuccessful();
-        $sortie = \Illuminate\Support\Facades\Artisan::call('erp:rappels', ['--apercu' => true]);
-        $texte = \Illuminate\Support\Facades\Artisan::output();
+        $sortie = Artisan::call('erp:rappels', ['--apercu' => true]);
+        $texte = Artisan::output();
         $blocDirection = substr($texte, strpos($texte, '== '.$direction->email));
         $this->assertStringContainsString('Décaissements directs depuis hier', explode("\n== ", $blocDirection)[0]);
         $blocFinancier = strpos($texte, '== '.$financier->email) !== false ? explode("\n== ", substr($texte, strpos($texte, '== '.$financier->email)))[0] : '';
@@ -236,5 +245,20 @@ class DroitsTest extends TestCase
         // La direction voit toute l'équipe et peut filtrer sur les siennes
         $this->actingAs($direction)->get('/calendrier')->assertSee('Tirage câbles')->assertSee('Pose caméras')->assertSee('Réglage NVR')->assertSee('Seulement les miennes');
         $this->get('/calendrier?miennes=1')->assertDontSee('Pose caméras');
+    }
+
+    public function test_un_compte_desactive_perd_l_acces_immediatement(): void
+    {
+        $chef = $this->user('chef_projet');
+        $jeton = $chef->createToken('mobile')->plainTextToken;
+        $this->actingAs($chef)->get('/calendrier')->assertOk();
+        $this->getJson('/api/calendrier', ['Authorization' => "Bearer $jeton"])->assertOk();
+
+        // Désactivé directement en base (sans passer par l'écran d'administration qui coupe déjà sessions et jetons)
+        $chef->forceFill(['actif' => false])->save();
+        $this->actingAs($chef->fresh())->get('/calendrier')->assertRedirect('/connexion');
+        auth()->forgetGuards();
+        $this->getJson('/api/calendrier', ['Authorization' => "Bearer $jeton"])->assertUnauthorized();
+        $this->assertSame(0, $chef->tokens()->count());
     }
 }

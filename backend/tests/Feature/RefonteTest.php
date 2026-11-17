@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Demande;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use App\Support\Notifications;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,7 +24,7 @@ class RefonteTest extends TestCase
     private function user(string $role): User
     {
         $u = User::create(['name' => ucfirst($role).' Test', 'email' => "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -75,14 +76,14 @@ class RefonteTest extends TestCase
     {
         $admin = User::create(['name' => 'Admin Démo', 'email' => 'admin@demo.local', 'password' => 'Demo-2026!', 'role' => 'admin']);
         $vrai = User::create(['name' => 'Vrai Admin', 'email' => 'admin@shalom.cd', 'password' => 'Demo-2026!', 'role' => 'admin']);
-        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($admin)); // environnement de test : comme en ligne
+        $this->assertTrue(DeuxFacteurs::obligatoire($admin)); // environnement de test : comme en ligne
 
         $this->app['env'] = 'local';
-        $this->assertFalse(\App\Support\DeuxFacteurs::obligatoire($admin));
-        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($vrai));
+        $this->assertFalse(DeuxFacteurs::obligatoire($admin));
+        $this->assertTrue(DeuxFacteurs::obligatoire($vrai));
         $this->actingAs($admin)->get('/admin')->assertOk();
 
         $this->app['env'] = 'production';
-        $this->assertTrue(\App\Support\DeuxFacteurs::obligatoire($admin));
+        $this->assertTrue(DeuxFacteurs::obligatoire($admin));
     }
 }

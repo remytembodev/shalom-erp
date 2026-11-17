@@ -4,9 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\DemandeController;
+use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProjetController;
+use App\Http\Controllers\RechercheController;
+use App\Http\Controllers\TacheController;
 use App\Models\Categorie;
+use App\Models\Courrier;
+use App\Models\CourrierAnnotation;
 use App\Models\Demande;
+use App\Models\Departement;
 use App\Models\Interaction;
 use App\Models\Projet;
 use App\Models\Relance;
@@ -16,8 +22,11 @@ use App\Models\User;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
+use App\Support\Notifier;
+use App\Support\Permissions;
 use App\Support\TableauDeBord;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /** API de l'application mobile (authentification par jeton Sanctum). */
 class MobileController extends Controller
@@ -25,7 +34,7 @@ class MobileController extends Controller
     private static function profil(User $u): array
     {
         return ['id' => $u->id, 'nom' => $u->name, 'email' => $u->email, 'role' => $u->role, 'role_libelle' => $u->libelleRole(),
-            'droits' => \App\Support\Permissions::droits($u->role),
+            'droits' => Permissions::droits($u->role),
             // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
             'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists()];
     }
@@ -86,8 +95,8 @@ class MobileController extends Controller
             // Courrier : listes pour l'enregistrement et l'annotation, organigramme pour la réaffectation
             'courrier' => $u->peut('courrier') ? [
                 // L'organigramme (services et membres) ne sert qu'à qui peut orienter ou réaffecter un courrier
-                'types' => \App\Models\Courrier::TYPES, 'modes' => \App\Models\Courrier::MODES, 'mentions' => \App\Models\CourrierAnnotation::MENTIONS,
-                'services' => ! ($u->peut('courrier', 'w') || in_array($u->role, \App\Models\Courrier::VOIENT_CONFIDENTIEL, true) || \App\Models\Departement::where('responsable_id', $u->id)->exists()) ? [] : \App\Models\Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get()
+                'types' => Courrier::TYPES, 'modes' => Courrier::MODES, 'mentions' => CourrierAnnotation::MENTIONS,
+                'services' => ! ($u->peut('courrier', 'w') || in_array($u->role, Courrier::VOIENT_CONFIDENTIEL, true) || Departement::where('responsable_id', $u->id)->exists()) ? [] : Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get()
                     ->map(fn ($d) => ['id' => $d->id, 'nom' => $d->nom, 'chef' => $d->responsable?->name,
                         'personnes' => collect([$d->responsable])->filter()->merge($d->membres)->unique('id')->map(fn ($x) => ['id' => $x->id, 'nom' => $x->name])->values()])->values(),
             ] : null,
@@ -202,7 +211,7 @@ class MobileController extends Controller
         $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
         $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense (mobile)', 'demande', $demande->id, $d['decision']);
-        \App\Support\Notifier::demandeDecidee($demande);
+        Notifier::demandeDecidee($demande);
 
         return self::demande($demande->load(['projet', 'demandeur']));
     }
@@ -277,28 +286,28 @@ class MobileController extends Controller
     {
         $tache->load(['projet.tiers', 'commentaires']);
         abort_unless($tache->visiblePar($r->user()), 403);
-        \App\Http\Controllers\TacheController::ajouterCommentaire($r, $tache);
+        TacheController::ajouterCommentaire($r, $tache);
 
         return response()->json(['ok' => true], 201);
     }
 
     public function tempsTache(Request $r, Tache $tache)
     {
-        \App\Http\Controllers\TacheController::ajouterTemps($r, $tache);
+        TacheController::ajouterTemps($r, $tache);
 
         return response()->json(['ok' => true], 201);
     }
 
     public function photoTache(Request $r, Tache $tache)
     {
-        $p = \App\Http\Controllers\TacheController::ajouterPhoto($r, $tache);
+        $p = TacheController::ajouterPhoto($r, $tache);
 
         return response()->json(['ok' => true, 'id' => $p->id, 'message' => 'Photo ajoutée.'], 201);
     }
 
     public function mesTaches(Request $r)
     {
-        $d = \App\Http\Controllers\TacheController::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes'));
+        $d = TacheController::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes'));
 
         return ['vue' => $d['vue'], 'nb_ouvertes' => $d['nb_ouvertes'], 'groupes' => collect($d['groupes'])->map(fn ($ts, $titre) => ['titre' => $titre,
             'taches' => $ts->map(fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'statut' => $t->statut, 'priorite' => $t->priorite, 'projet' => $t->projet->nom,
@@ -315,8 +324,8 @@ class MobileController extends Controller
 
     public function calendrier(Request $r)
     {
-        $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? \Illuminate\Support\Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
-        $ev = \App\Http\Controllers\PlanningController::evenements($r->user(), $mois->copy(), $mois->copy()->endOfMonth(), $r->boolean('miennes'));
+        $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
+        $ev = PlanningController::evenements($r->user(), $mois->copy(), $mois->copy()->endOfMonth(), $r->boolean('miennes'));
 
         return ['mois' => $mois->format('Y-m'), 'libelle' => ucfirst($mois->translatedFormat('F Y')),
             'evenements' => $ev->sortBy('jour')->values()->map(fn ($e) => ['jour' => $e['jour'], 'type' => $e['type'], 'texte' => $e['texte'], 'ton' => $e['ton'], 'cible' => self::cible($e['lien'])])];
@@ -324,7 +333,7 @@ class MobileController extends Controller
 
     public function recherche(Request $r)
     {
-        $groupes = \App\Http\Controllers\RechercheController::chercher($r->user(), trim((string) $r->query('q')));
+        $groupes = RechercheController::chercher($r->user(), trim((string) $r->query('q')));
 
         return collect($groupes)->map(fn ($lignes, $titre) => ['titre' => $titre,
             'resultats' => $lignes->map(fn ($l) => ['titre' => $l['titre'], 'detail' => $l['detail'], 'cible' => self::cible($l['lien'])])->values()])->values();
@@ -333,7 +342,7 @@ class MobileController extends Controller
     public function charge(Request $r)
     {
         abort_unless($r->user()->peut('charge'), 403);
-        $d = \App\Http\Controllers\PlanningController::chargeDonnees();
+        $d = PlanningController::chargeDonnees();
         $tache = fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'projet' => $t->projet->nom];
 
         return ['semaines' => $d['semaines']->map(fn ($s, $i) => $i === 0 ? 'Cette semaine' : 'Semaine du '.$s[0]->format('d/m'))->all(),

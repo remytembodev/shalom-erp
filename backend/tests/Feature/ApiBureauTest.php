@@ -7,6 +7,7 @@ use App\Models\Demande;
 use App\Models\Opportunite;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use App\Support\Vente;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,7 +27,7 @@ class ApiBureauTest extends TestCase
     private function user(string $role, string $suffixe = ''): User
     {
         $u = User::create(['name' => ucfirst($role).' '.$suffixe, 'email' => "$role$suffixe@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 

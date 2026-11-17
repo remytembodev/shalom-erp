@@ -8,6 +8,7 @@ use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use App\Support\WhatsApp;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +32,7 @@ class WhatsAppTest extends TestCase
     private function user(string $role, array $plus = []): User
     {
         $u = User::create(['name' => ucfirst($role), 'email' => "$role@test.cd", 'password' => 'motdepasse1', 'role' => $role] + $plus);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 

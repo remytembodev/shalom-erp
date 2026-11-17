@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Article;
 use App\Models\Courrier;
+use App\Models\Departement;
 use App\Models\Projet;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\DeuxFacteurs;
 use App\Support\Notifications;
 use App\Support\Stock;
 use Database\Seeders\ReferenceSeeder;
@@ -29,7 +31,7 @@ class CourrierEtStockTest extends TestCase
     private function user(string $role, string $suffixe = ''): User
     {
         $u = User::create(['name' => ucfirst($role).' Test'.$suffixe, 'email' => "$role$suffixe@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
-        if (\App\Support\DeuxFacteurs::obligatoire($u)) {
+        if (DeuxFacteurs::obligatoire($u)) {
             $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
         }
 
@@ -173,8 +175,8 @@ class CourrierEtStockTest extends TestCase
         $chefTech = $this->user('chef_projet');
         $technicien = $this->user('chef_projet', '2');
         $commercial = $this->user('commercial');
-        $tech = \App\Models\Departement::create(['nom' => 'Technique', 'responsable_id' => $chefTech->id]);
-        $com = \App\Models\Departement::create(['nom' => 'Commercial', 'responsable_id' => $commercial->id]);
+        $tech = Departement::create(['nom' => 'Technique', 'responsable_id' => $chefTech->id]);
+        $com = Departement::create(['nom' => 'Commercial', 'responsable_id' => $commercial->id]);
         $technicien->update(['departement_id' => $tech->id]);
         $chefTech->update(['departement_id' => $tech->id]);
 
@@ -233,7 +235,7 @@ class CourrierEtStockTest extends TestCase
         $chef = $this->user('chef_projet');
         $this->actingAs($admin)->withSession(['deux_facteurs_ok' => true])
             ->post('/admin/departements', ['nom' => 'Technique', 'responsable_id' => $chef->id])->assertRedirect();
-        $dep = \App\Models\Departement::firstOrFail();
+        $dep = Departement::firstOrFail();
         $this->assertSame($dep->id, $chef->fresh()->departement_id);
         $this->get('/admin')->assertOk()->assertSee("Services de l'entreprise", false)->assertSee('Technique');
         $this->post('/admin/departements', ['nom' => 'Technique'])->assertSessionHasErrors('nom');

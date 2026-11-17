@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Caisse;
+use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
 class Demande extends Model
@@ -44,7 +46,7 @@ class Demande extends Model
     /** Sous le seuil, la demande est approuvée d'office — sauf pour une personne qui tient la caisse, dont toute demande doit être validée. */
     public static function approuveeDoffice(User $demandeur, float $montant, string $devise): bool
     {
-        return ! \App\Support\Caisse::depasseSeuil($montant, $devise) && ! $demandeur->peut('tresorerie', 'w');
+        return ! Caisse::depasseSeuil($montant, $devise) && ! $demandeur->peut('tresorerie', 'w');
     }
 
     /** Raison pour laquelle l'utilisateur ne peut pas valider cette demande, ou null s'il le peut. */
@@ -74,13 +76,13 @@ class Demande extends Model
         }
         if ($this->demandeur_id === $u->id) {
             // Exception réglable (entreprise à un seul caissier) : sa demande doit alors avoir été approuvée par quelqu'un d'autre
-            $tolere = \App\Support\Erp::param('caissier_decaisse_sa_demande') === '1' && $this->valideur_id && $this->valideur_id !== $u->id;
+            $tolere = Erp::param('caissier_decaisse_sa_demande') === '1' && $this->valideur_id && $this->valideur_id !== $u->id;
             if (! $tolere) {
                 return 'Vous ne pouvez pas décaisser votre propre demande : une autre personne habilitée doit le faire.';
             }
         }
-        if ($this->valideur_id === $u->id && $this->demandeur_id !== $u->id && \App\Support\Erp::param('valideur_peut_decaisser') !== '1') {
-            return "Vous avez approuvé cette demande : le décaissement doit être fait par une autre personne.";
+        if ($this->valideur_id === $u->id && $this->demandeur_id !== $u->id && Erp::param('valideur_peut_decaisser') !== '1') {
+            return 'Vous avez approuvé cette demande : le décaissement doit être fait par une autre personne.';
         }
 
         return null;

@@ -6,17 +6,21 @@ use App\Models\Categorie;
 use App\Models\Compte;
 use App\Models\Demande;
 use App\Models\Projet;
+use App\Models\User;
 use App\Support\Caisse;
 use App\Support\Erp;
+use App\Support\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class DemandeController extends Controller
 {
     /** Pièce jointe à une demande : photo du devis, du reçu… (10 Mo au plus). */
     public const REGLE_JUSTIFICATIF = ['justificatif' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,webp,heic,pdf'];
 
-    public static function creer(array $d, $user, ?\Illuminate\Http\UploadedFile $fichier = null): Demande
+    public static function creer(array $d, $user, ?UploadedFile $fichier = null): Demande
     {
         unset($d['justificatif']);
         if ($fichier) {
@@ -31,7 +35,7 @@ class DemandeController extends Controller
         $auto = Demande::approuveeDoffice($user, $d['montant'], $d['devise']);
         $dem = Demande::create($d + ['date' => today(), 'demandeur_id' => $user->id, 'statut' => $auto ? 'Approuvée' : 'En attente']);
         Erp::journal('Demande de dépense', 'demande', $dem->id, Erp::fmt($dem->montant, $dem->devise).' — '.$dem->motif);
-        \App\Support\Notifier::demandeCreee($dem);
+        Notifier::demandeCreee($dem);
 
         return $dem;
     }
@@ -68,7 +72,7 @@ class DemandeController extends Controller
         $d = $r->validate(['decision' => 'required|in:Approuvée,Rejetée', 'motif_rejet' => 'nullable|string|max:250']);
         $demande->update(['statut' => $d['decision'], 'valideur_id' => $r->user()->id, 'motif_rejet' => $d['decision'] === 'Rejetée' ? ($d['motif_rejet'] ?? null) : null]);
         Erp::journal('Décision sur demande de dépense', 'demande', $demande->id, $d['decision']);
-        \App\Support\Notifier::demandeDecidee($demande);
+        Notifier::demandeDecidee($demande);
 
         return back()->with('ok', "Demande {$d['decision']}.");
     }
@@ -84,7 +88,7 @@ class DemandeController extends Controller
     }
 
     /** Décaisse une demande approuvée (web et mobile). Renvoie le motif du refus, ou null si c'est fait. */
-    public static function decaisser(Demande $demande, Compte $compte, \App\Models\User $u): ?string
+    public static function decaisser(Demande $demande, Compte $compte, User $u): ?string
     {
         if ($refus = $demande->refusDecaissement($u)) {
             Erp::journal('Décaissement refusé', 'demande', $demande->id, $refus);
@@ -108,6 +112,6 @@ class DemandeController extends Controller
         $u = $r->user();
         abort_unless($demande->justificatif && ($demande->demandeur_id === $u->id || $u->peut('valider') || $u->peut('tresorerie')), 404);
 
-        return \Illuminate\Support\Facades\Storage::response($demande->justificatif);
+        return Storage::response($demande->justificatif);
     }
 }

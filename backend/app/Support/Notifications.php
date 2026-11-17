@@ -55,17 +55,15 @@ class Notifications
             }
         }
 
-        {
-            // Ses tâches en retard, qu'on ait ou non accès aux projets
-            $taches = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')
-                ->whereNotNull('echeance')->whereDate('echeance', '<', today())->orderBy('echeance')->limit(4)->get();
-            foreach ($taches as $t) {
-                $liste[] = [
-                    'groupe' => 'Retards', 'ton' => 'danger', 'icone' => 'mallette', 'url' => '/taches/'.$t->id,
-                    'titre' => 'Tâche « '.$t->titre.' » en retard',
-                    'sous' => ($t->projet?->nom ? $t->projet->nom.' · ' : '').'prévue le '.jour($t->echeance),
-                ];
-            }
+        // Ses tâches en retard, qu'on ait ou non accès aux projets
+        $taches = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')
+            ->whereNotNull('echeance')->whereDate('echeance', '<', today())->orderBy('echeance')->limit(4)->get();
+        foreach ($taches as $t) {
+            $liste[] = [
+                'groupe' => 'Retards', 'ton' => 'danger', 'icone' => 'mallette', 'url' => '/taches/'.$t->id,
+                'titre' => 'Tâche « '.$t->titre.' » en retard',
+                'sous' => ($t->projet?->nom ? $t->projet->nom.' · ' : '').'prévue le '.jour($t->echeance),
+            ];
         }
 
         if ($u->peut('courrier')) {
@@ -86,7 +84,7 @@ class Notifications
                 $liste[] = [
                     'groupe' => 'Stock', 'ton' => $a->enRupture() ? 'danger' : 'alerte', 'icone' => 'boite', 'url' => '/stock/'.$a->id,
                     'titre' => ($a->enRupture() ? 'Rupture : ' : 'Stock bas : ').$a->nom,
-                    'sous' => 'Reste '.\App\Support\Stock::qte($a->quantite).' '.$a->unite.' · seuil '.\App\Support\Stock::qte($a->seuil),
+                    'sous' => 'Reste '.Stock::qte($a->quantite).' '.$a->unite.' · seuil '.Stock::qte($a->seuil),
                 ];
             }
         }

@@ -1,0 +1,51 @@
+name: Qualité du code
+
+# Contrôles rapides à chaque envoi et à chaque demande de fusion : style PHP, failles connues
+# dans les dépendances, types TypeScript de l'application mobile. Les tests et la mise en ligne
+# sont dans deploiement.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Serveur (style et dépendances)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Style du code (Laravel Pint)
+        run: vendor/bin/pint --test
+      - name: Failles connues dans les bibliothèques PHP
+        run: composer audit --no-interaction
+
+  mobile:
+    name: Application mobile (types et dépendances)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Vérification des types TypeScript
+        run: npx tsc --noEmit
+      - name: Failles graves dans les bibliothèques embarquées
+        run: npm audit --omit=dev --audit-level=high

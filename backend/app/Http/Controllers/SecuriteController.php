@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
+use App\Support\WhatsApp;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 /** Page « Ma sécurité » : double authentification, mot de passe, préférences de notification. */
@@ -82,7 +82,7 @@ class SecuriteController extends Controller
     public function notifications(Request $r)
     {
         $r->validate(['telephone' => 'nullable|string|max:30']);
-        $numero = \App\Support\WhatsApp::numero($r->input('telephone'));
+        $numero = WhatsApp::numero($r->input('telephone'));
         if ($r->filled('telephone') && ! $numero) {
             return back()->withInput()->withErrors(['telephone' => 'Numéro invalide. Saisissez-le au format international, par exemple +243 81 000 0000.']);
         }
@@ -100,11 +100,11 @@ class SecuriteController extends Controller
         if (! $u->telephone) {
             return back()->withErrors(['telephone' => "Enregistrez d'abord votre numéro WhatsApp."]);
         }
-        if (! \App\Support\WhatsApp::envoyer($u->telephone, 'Message de test', "Si vous lisez ce message, les notifications WhatsApp d'Ekenge Pilote fonctionnent.")) {
+        if (! WhatsApp::envoyer($u->telephone, 'Message de test', "Si vous lisez ce message, les notifications WhatsApp d'Ekenge Pilote fonctionnent.")) {
             return back()->withErrors(['telephone' => "L'envoi a échoué. Vérifiez les réglages WHATSAPP_ du fichier .env (voir le README) et le journal storage/logs/laravel.log."]);
         }
 
-        return back()->with('ok', \App\Support\WhatsApp::mode() === 'meta' ? "Message de test envoyé au +{$u->telephone}."
+        return back()->with('ok', WhatsApp::mode() === 'meta' ? "Message de test envoyé au +{$u->telephone}."
             : "Message généré, mais WhatsApp est en mode « log » : il est écrit dans storage/logs/laravel.log au lieu d'être envoyé. Voir le README pour brancher le compte WhatsApp.");
     }
 }

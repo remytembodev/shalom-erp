@@ -11,13 +11,13 @@ use App\Http\Controllers\FichierController;
 use App\Http\Controllers\OpportuniteController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\PlanningController;
-use App\Http\Controllers\RapprochementController;
-use App\Http\Controllers\RechercheController;
-use App\Http\Controllers\TacheController;
 use App\Http\Controllers\ProjetController;
 use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\RapprochementController;
+use App\Http\Controllers\RechercheController;
 use App\Http\Controllers\SecuriteController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\TacheController;
 use App\Http\Controllers\TresorerieController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,7 +28,7 @@ Route::post('/connexion', [AuthController::class, 'connecter'])->middleware('thr
 Route::get('/connexion/code', [AuthController::class, 'formulaireCode']);
 Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middleware('throttle:10,1');
 
-Route::middleware(['auth', 'deux_facteurs'])->group(function () {
+Route::middleware(['auth', 'compte_actif', 'deux_facteurs'])->group(function () {
     Route::post('/deconnexion', [AuthController::class, 'deconnecter']);
     Route::get('/securite', [SecuriteController::class, 'index']);
     Route::post('/securite/activer', [SecuriteController::class, 'activer']);

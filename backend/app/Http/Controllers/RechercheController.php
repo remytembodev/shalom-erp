@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Article;
+use App\Models\Courrier;
 use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Operation;
@@ -9,7 +11,10 @@ use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\Tiers;
+use App\Models\User;
+use App\Support\Stock;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /** Recherche globale, limitée à ce que le profil a le droit de voir. */
 class RechercheController extends Controller
@@ -21,8 +26,8 @@ class RechercheController extends Controller
         return view('recherche', ['q' => $q, 'groupes' => self::chercher($r->user(), $q)]);
     }
 
-    /** @return array<string, \Illuminate\Support\Collection> résultats groupés par type */
-    public static function chercher(\App\Models\User $u, string $q): array
+    /** @return array<string, Collection> résultats groupés par type */
+    public static function chercher(User $u, string $q): array
     {
         $groupes = [];
         if (mb_strlen($q) >= 2) {
@@ -56,16 +61,16 @@ class RechercheController extends Controller
                     ->map(fn ($o) => $l($o->libelle, jour($o->date).' · '.$o->compte->nom.' · '.($o->sens === 'entree' ? '+' : '−').fmt($o->montant, $o->compte->devise), '/tresorerie/operations?compte='.$o->compte_id.'&du='.$o->date->toDateString().'&au='.$o->date->toDateString()));
             }
             if ($u->peut('courrier')) {
-                $groupes['Courrier'] = \App\Models\Courrier::visibles($u)->with('tiers')
+                $groupes['Courrier'] = Courrier::visibles($u)->with('tiers')
                     ->where(fn ($w) => $w->where('numero', 'like', $comme)->orWhere('objet', 'like', $comme)->orWhere('reference_externe', 'like', $comme)
                         ->orWhere('correspondant', 'like', $comme)->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', $comme)))
                     ->orderByDesc('date')->limit(15)->get()
                     ->map(fn ($c) => $l($c->numero.' · '.$c->objet, ($c->sens === 'entrant' ? 'Reçu de ' : 'Envoyé à ').$c->nomCorrespondant().' · '.jour($c->date).' · '.$c->statut, "/courriers/{$c->id}"));
             }
             if ($u->peut('stock')) {
-                $groupes['Articles en stock'] = \App\Models\Article::where(fn ($w) => $w->where('nom', 'like', $comme)->orWhere('reference', 'like', $comme))
+                $groupes['Articles en stock'] = Article::where(fn ($w) => $w->where('nom', 'like', $comme)->orWhere('reference', 'like', $comme))
                     ->orderBy('nom')->limit(15)->get()
-                    ->map(fn ($a) => $l($a->nom, $a->reference.' · '.\App\Support\Stock::qte($a->quantite).' '.$a->unite.' en stock', "/stock/{$a->id}"));
+                    ->map(fn ($a) => $l($a->nom, $a->reference.' · '.Stock::qte($a->quantite).' '.$a->unite.' en stock', "/stock/{$a->id}"));
             }
             $groupes = array_filter(array_map(fn ($g) => collect($g), $groupes), fn ($g) => $g->isNotEmpty());
         }
