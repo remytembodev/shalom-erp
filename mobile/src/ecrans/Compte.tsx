@@ -1,4 +1,4 @@
-// Mon compte : identité, serveur, saisies hors ligne en attente, déconnexion.
+// Mon compte : identité, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
@@ -34,8 +34,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
 
       <Carte style={{ paddingVertical: 4 }}>
         <Ligne icone="mail" libelle="E-mail" valeur={u.email} />
-        <Ligne icone="briefcase" libelle="Entreprise" valeur={session.entreprise} />
-        <Ligne icone="server" libelle="Serveur" valeur={session.serveur.replace(/^https?:\/\//, '')} dernier />
+        <Ligne icone="briefcase" libelle="Entreprise" valeur={session.entreprise} dernier />
       </Carte>
 
       <Carte>
@@ -67,7 +66,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   );
 }
 
-/** Ligne d'information avec icône (e-mail, entreprise, serveur). */
+/** Ligne d'information avec icône (e-mail, entreprise). */
 function Ligne({ icone, libelle, valeur, dernier }: { icone: NomIcone; libelle: string; valeur: string; dernier?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: dernier ? 0 : 1, borderBottomColor: C.traitFin }}>

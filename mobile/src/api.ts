@@ -16,8 +16,13 @@ export type Utilisateur = {
 };
 export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
 
+/**
+ * Serveur d'Ekenge Pilote : fixe pour tous les utilisateurs. Pour un essai sur un poste de développement,
+ * lancer Expo avec EXPO_PUBLIC_SERVEUR=http://ADRESSE:8000 (la valeur est intégrée à la compilation).
+ */
+export const SERVEUR = (process.env.EXPO_PUBLIC_SERVEUR || 'https://app.shalomekenge.com').replace(/\/+$/, '');
+
 const CLE_SESSION = 'shalom_session';
-const CLE_SERVEUR = 'shalom_serveur';
 const CLE_FILE = 'shalom_file_attente';
 const CLE_CHIFFREMENT = 'shalom_cle_file';
 
@@ -54,16 +59,6 @@ let surConfidentialite: (() => void) | null = null;
 /** Fonction appelée quand le serveur exige l'acceptation de la politique de confidentialité (nouvelle version). */
 export const definirConfidentialiteRequise = (f: () => void) => { surConfidentialite = f; };
 
-/** Adresse du serveur sans / final ; https:// ajouté si aucun protocole n'est indiqué. */
-export function normaliserServeur(url: string) {
-  let u = url.trim().replace(/\/+$/, '');
-  if (u && !/^https?:\/\//i.test(u)) {
-    // Ordinateur du réseau local (serveur de test « php artisan serve ») : il ne parle pas https
-    const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u);
-    u = (local ? 'http://' : 'https://') + u;
-  }
-  return u;
-}
 
 /** Ancienne file commune à tous les comptes (versions précédentes) : son auteur est inconnu, elle est supprimée. */
 const purgerAncienneFile = () => AsyncStorage.removeItem(CLE_FILE).catch(() => {});
@@ -74,11 +69,11 @@ export async function chargerSession(): Promise<Session | null> {
   try {
     const brut = await coffre.lire(CLE_SESSION);
     session = brut ? JSON.parse(brut) : null;
+    // Session ouverte sur un autre serveur (ancienne version où l'adresse se choisissait) : reconnexion demandée
+    if (session && session.serveur !== SERVEUR) { session = null; await coffre.effacer(CLE_SESSION); }
   } catch { session = null; }
   return session;
 }
-/** Dernière adresse de serveur utilisée (pré-remplie à la connexion). */
-export const dernierServeur = () => AsyncStorage.getItem(CLE_SERVEUR);
 
 /** Fichier joint à une saisie (photo prise sur le téléphone). */
 export type Fichier = { uri: string; nom: string; type: string };
@@ -123,16 +118,15 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
 }
 
 /** Si le compte a la double authentification, le serveur répond « code_requis » : on rappelle alors avec le code. */
-export async function connecter(serveurSaisi: string, email: string, password: string, code?: string): Promise<Session> {
-  const serveur = normaliserServeur(serveurSaisi);
+export async function connecter(email: string, password: string, code?: string): Promise<Session> {
+  const serveur = SERVEUR;
   const r = await requete(serveur, '/connexion', { methode: 'POST', corps: { email, password, appareil: `Mobile ${Platform.OS}`, ...(code ? { code } : {}) } });
   // Le serveur a répondu sans jeton : l'adresse ne correspond pas au serveur d'Ekenge Pilote
   if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
-    throw new ErreurApi("Adresse du serveur incorrecte. Vérifiez-la auprès de l'administrateur.", 0);
+    throw new ErreurApi('Service momentanément indisponible. Réessayez plus tard.', 0);
   }
   session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
-  await AsyncStorage.setItem(CLE_SERVEUR, serveur);
   return session;
 }
 

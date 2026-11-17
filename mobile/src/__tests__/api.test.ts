@@ -4,14 +4,13 @@
 import type AsyncStorageType from '@react-native-async-storage/async-storage';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-jest.mock('expo-secure-store', () => {
-  const coffre = new Map<string, string>();
-  return {
-    getItemAsync: jest.fn(async (k: string) => coffre.get(k) ?? null),
-    setItemAsync: jest.fn(async (k: string, v: string) => { coffre.set(k, v); }),
-    deleteItemAsync: jest.fn(async (k: string) => { coffre.delete(k); }),
-  };
-});
+// Coffre sécurisé simulé, conservé d'un rechargement de module à l'autre (comme sur un vrai téléphone)
+const mockCoffre = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async (k: string) => mockCoffre.get(k) ?? null),
+  setItemAsync: jest.fn(async (k: string, v: string) => { mockCoffre.set(k, v); }),
+  deleteItemAsync: jest.fn(async (k: string) => { mockCoffre.delete(k); }),
+}));
 
 jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => Uint8Array.from(require('crypto').randomBytes(n)), randomUUID: () => require('crypto').randomUUID() }));
 
@@ -25,6 +24,8 @@ let AsyncStorage: typeof AsyncStorageType;
 
 beforeEach(async () => {
   jest.resetModules();
+  process.env.EXPO_PUBLIC_SERVEUR = 'https://erp.test';
+  mockCoffre.clear();
   AsyncStorage = require('@react-native-async-storage/async-storage').default ?? require('@react-native-async-storage/async-storage');
   await AsyncStorage.clear();
   global.fetch = jest.fn();
@@ -34,7 +35,7 @@ beforeEach(async () => {
 /** Connecte l'utilisateur n° id sur le serveur de test. */
 async function connecter(id: number) {
   (global.fetch as jest.Mock).mockImplementationOnce(() => reponse(200, { token: `jeton-${id}`, utilisateur: profil(id), entreprise: 'Test' }));
-  return api.connecter('https://erp.test', `u${id}@test.cd`, 'motdepasse1');
+  return api.connecter(`u${id}@test.cd`, 'motdepasse1');
 }
 
 describe('formatage', () => {
@@ -43,14 +44,11 @@ describe('formatage', () => {
     expect(api.fmt(1234567.891, 'USD')).toBe('1 234 567,89 USD');
     expect(api.fmt(null)).toBe('0,00');
   });
-  test('adresse du serveur : https ajouté, / final retiré', () => {
-    expect(api.normaliserServeur('app.exemple.cd/')).toBe('https://app.exemple.cd');
-    expect(api.normaliserServeur(' http://192.168.1.25:8000 ')).toBe('http://192.168.1.25:8000');
-    // Adresse du réseau local saisie sans protocole : http (le serveur de test ne parle pas https)
-    expect(api.normaliserServeur('10.78.22.129:8000')).toBe('http://10.78.22.129:8000');
-    expect(api.normaliserServeur('192.168.1.25:8000/')).toBe('http://192.168.1.25:8000');
-    expect(api.normaliserServeur('172.20.0.5:8000')).toBe('http://172.20.0.5:8000');
-    expect(api.normaliserServeur('172.40.0.5')).toBe('https://172.40.0.5');
+  test("le serveur est fixe : https://app.shalomekenge.com, sauf poste de développement", () => {
+    expect(api.SERVEUR).toBe('https://erp.test');
+    jest.resetModules();
+    delete process.env.EXPO_PUBLIC_SERVEUR;
+    expect(require('../api').SERVEUR).toBe('https://app.shalomekenge.com');
   });
 });
 
@@ -64,7 +62,18 @@ describe('session et droits', () => {
   });
   test("une adresse qui n'est pas un serveur Ekenge Pilote est refusée", async () => {
     (global.fetch as jest.Mock).mockImplementationOnce(() => reponse(200, '<html>autre site</html>'));
-    await expect(api.connecter('https://autre.test', 'a@b.cd', 'x')).rejects.toThrow('Adresse du serveur incorrecte');
+    await expect(api.connecter('a@b.cd', 'x')).rejects.toThrow('Service momentanément indisponible');
+  });
+  test('une session ouverte sur un autre serveur (ancienne version) demande une reconnexion', async () => {
+    await connecter(1);
+    // Même serveur : la session est retrouvée au redémarrage de l'application
+    jest.resetModules();
+    expect(await require('../api').chargerSession()).not.toBeNull();
+    // Serveur différent : la session est écartée
+    jest.resetModules();
+    process.env.EXPO_PUBLIC_SERVEUR = 'https://app.shalomekenge.com';
+    const nouvelle: typeof import('../api') = require('../api');
+    expect(await nouvelle.chargerSession()).toBeNull();
   });
 });
 

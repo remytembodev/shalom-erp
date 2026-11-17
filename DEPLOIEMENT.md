@@ -84,7 +84,7 @@ Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `a
 - **Mises à jour** : chaque modification envoyée sur `main` est testée puis mise en ligne toute seule, base de données comprise.
 - **E-mails** : ajoutez les secrets `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` et `MAIL_FROM_ADDRESS` (ceux de votre messagerie LWS), puis relancez la mise en ligne. Sans eux, les e-mails sont seulement écrits dans le journal du serveur.
 - **WhatsApp** : ajoutez les secrets `WHATSAPP_TOKEN` et `WHATSAPP_NUMERO_ID` (voir le README).
-- **Application mobile** : sur l'écran de connexion, l'adresse du serveur est `app.shalomekenge.com`.
+- **Application mobile** : elle est reliée d'office à `https://app.shalomekenge.com` (aucune adresse à saisir). Après une mise à jour de l'application, recompilez l'APK (`eas build -p android --profile production`).
 - **Sauvegardes intégrées** : la tâche planifiée (appelée chaque heure) crée la nuit une sauvegarde de la base chaque jour (14 conservées) et une sauvegarde complète — base, pièces jointes, clé — chaque semaine (4 conservées). Elles se téléchargent dans *Administration → Sauvegardes*. **Téléchargez une sauvegarde complète au moins une fois par mois et gardez-la hors du serveur.**
 - **Restaurer** : créez une base MySQL vide, importez `base.sql` avec phpMyAdmin (onglet « Importer »), recopiez `fichiers/` dans `erp/storage/app/private/` et `cle/.cle` dans `erp/storage/app/.cle`, mettez les identifiants de la nouvelle base dans `erp/.env`, puis ouvrez l'adresse de déploiement. Procédure testée : contenu identique après restauration.
 - **Sauvegardes LWS** : activez aussi la sauvegarde automatique de l'hébergeur (double sécurité).

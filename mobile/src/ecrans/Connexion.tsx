@@ -1,16 +1,13 @@
-// Écran de connexion : identifiant, mot de passe, code 2FA si demandé, choix du serveur.
+// Écran de connexion : identifiant, mot de passe et code 2FA si demandé (le serveur est fixe).
 import React, { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { connecter, dernierServeur, ErreurApi, normaliserServeur, Session } from '../api';
+import { connecter, ErreurApi, SERVEUR, Session } from '../api';
 import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
 
-const SERVEUR_PAR_DEFAUT = 'app.shalomekenge.com';
 
 /** Écran de connexion ; le code 2FA est demandé seulement si le serveur l'exige. */
 export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => void }) {
-  const [serveur, setServeur] = useState(SERVEUR_PAR_DEFAUT);
-  const [modifierServeur, setModifierServeur] = useState(false);
   const [email, setEmail] = useState('');
   const [mdp, setMdp] = useState('');
   const [voirMdp, setVoirMdp] = useState(false);
@@ -19,13 +16,11 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
   const [code, setCode] = useState('');
   const [codeRequis, setCodeRequis] = useState(false);
 
-  useEffect(() => { dernierServeur().then((s) => s && setServeur(s.replace(/^https:\/\//, ''))); }, []);
-
   async function valider() {
-    if (!serveur.trim() || !email.trim() || !mdp) { setErreur('Renseignez votre adresse e-mail et votre mot de passe.'); return; }
+    if (!email.trim() || !mdp) { setErreur('Renseignez votre adresse e-mail et votre mot de passe.'); return; }
     if (codeRequis && !code.trim()) { setErreur("Saisissez le code de votre application d'authentification."); return; }
     setCharge(true); setErreur(null);
-    try { onConnecte(await connecter(serveur, email.trim(), mdp, codeRequis ? code.trim() : undefined)); }
+    try { onConnecte(await connecter(email.trim(), mdp, codeRequis ? code.trim() : undefined)); }
     catch (e) {
       if (e instanceof ErreurApi && e.donnees?.code_requis) {
         // Le premier refus « code requis » n'est pas une erreur : on affiche simplement le champ
@@ -33,9 +28,8 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
         setCodeRequis(true);
         setCode('');
       } else if (e instanceof ErreurApi && (e.statut === 404 || e.statut === 405)) {
-        // Le serveur répond, mais ce n'est pas l'ERP (site web, ancien CRM, adresse incomplète)
-        setErreur("Adresse du serveur incorrecte. Vérifiez-la auprès de l'administrateur.");
-        setModifierServeur(true);
+        // Le serveur répond, mais pas l'ERP (maintenance, mise à jour en cours)
+        setErreur('Service momentanément indisponible. Réessayez plus tard.');
         setCodeRequis(false);
       } else {
         setErreur(e instanceof Error ? e.message : 'Connexion impossible.');
@@ -87,25 +81,9 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
               </Pressable>
             )}
 
-            <View style={{ marginTop: 18, padding: 14, borderRadius: 12, backgroundColor: C.fond }}>
-              {modifierServeur ? (
-                <Champ libelle="Adresse du serveur" icone="server" value={serveur} onChangeText={setServeur} placeholder={SERVEUR_PAR_DEFAUT} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1 }}>
-                    <T style={{ fontSize: 12, color: C.doux }}>Serveur</T>
-                    <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }} numberOfLines={1}>{serveur}</T>
-                  </View>
-                  <Pressable onPress={() => setModifierServeur(true)} accessibilityRole="button" accessibilityLabel="Changer de serveur" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-                    <T style={{ fontFamily: P.texteMoyen, fontSize: 14, textDecorationLine: 'underline' }}>Changer</T>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-
-            {/* La politique est publique : elle s'ouvre sur le site du serveur choisi, avant même la connexion */}
-            <Pressable onPress={() => Linking.openURL(`${normaliserServeur(serveur)}/confidentialite`)} accessibilityRole="link"
-              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+            {/* La politique est publique : elle s'ouvre sur le site, avant même la connexion */}
+            <Pressable onPress={() => Linking.openURL(`${SERVEUR}/confidentialite`)} accessibilityRole="link"
+              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>
               <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Politique de confidentialité</T>
             </Pressable>
           </View>

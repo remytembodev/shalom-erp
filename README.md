@@ -48,7 +48,7 @@ npm install
 npx expo start
 ```
 
-Scannez le QR code avec l'application Expo Go. Sur l'écran de connexion, saisissez l'adresse du serveur (par exemple `http://192.168.1.10:8000` en essai, en lançant le serveur avec `php artisan serve --host=0.0.0.0`), puis votre e-mail et votre mot de passe.
+Scannez le QR code avec l'application Expo Go. L'application se connecte à `https://app.shalomekenge.com`. Pour un essai sur un serveur local, lancez le serveur avec `php artisan serve --host=0.0.0.0` puis Expo avec `EXPO_PUBLIC_SERVEUR=http://192.168.1.10:8000 npx expo start` (adresse de votre ordinateur) ; ne faites jamais d'essais sur le serveur réel.
 
 Pour produire le fichier d'installation Android (APK/AAB) ou iOS, il faut un compte Expo et la commande `eas build`.
 
