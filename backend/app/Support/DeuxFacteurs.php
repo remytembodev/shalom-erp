@@ -20,7 +20,7 @@ class DeuxFacteurs
 
     private const PERIODE = 30;
 
-    /** Vrai si le profil doit activer la 2FA (direction, financier, administrateur). */
+    /** Vrai si le profil doit activer la 2FA : direction, financier, administrateur, ou tous si l'administrateur l'a décidé. */
     public static function obligatoire(User $u): bool
     {
         // Comptes de démonstration : dispensés seulement sur un poste de développement (APP_ENV=local), jamais en ligne
@@ -28,7 +28,7 @@ class DeuxFacteurs
             return false;
         }
 
-        return in_array($u->role, self::OBLIGATOIRE, true);
+        return in_array($u->role, self::OBLIGATOIRE, true) || Erp::param('deux_facteurs_tous') === '1';
     }
 
     /** Vrai si l'utilisateur a activé la 2FA. */

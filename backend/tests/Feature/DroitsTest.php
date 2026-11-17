@@ -291,4 +291,22 @@ class DroitsTest extends TestCase
         $this->post('/admin/utilisateurs', $base + ['email' => 'ok@test.cd', 'password' => 'chantier2026'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('users', ['email' => 'ok@test.cd']);
     }
+
+    public function test_double_authentification_obligatoire_pour_tous_en_option(): void
+    {
+        $tech = $this->user('technicien');
+        $jeton = $tech->createToken('mobile')->plainTextToken;
+        $this->actingAs($tech)->get('/mes-taches')->assertOk(); // par défaut : facultative pour le technicien
+
+        $this->actingAs($this->user('admin'))->post('/admin/parametres', ['entreprise' => 'Shalom', 'seuil_validation_usd' => 200, 'taux_defaut' => 2800,
+            'delai_paiement_jours' => 30, 'deux_facteurs_tous' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('1', Erp::param('deux_facteurs_tous'));
+
+        // Web : redirigé vers « Ma sécurité » ; mobile : jeton révoqué et connexion refusée tant que la 2FA n'est pas active
+        $this->actingAs($tech->fresh())->get('/mes-taches')->assertRedirect('/securite');
+        $this->assertSame(0, $tech->tokens()->count());
+        auth()->forgetGuards();
+        $this->getJson('/api/mes-taches', ['Authorization' => "Bearer $jeton"])->assertUnauthorized();
+        $this->postJson('/api/connexion', ['email' => $tech->email, 'password' => 'motdepasse1'])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'double authentification'));
+    }
 }

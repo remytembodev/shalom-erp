@@ -21,6 +21,8 @@ class Erp
         'caissier_decaisse_sa_demande' => '0', 'valideur_peut_decaisser' => '0',
         // Contrôle des décaissements directs (hors demandes) : pièce justificative exigée
         'justificatif_sorties_directes' => '1',
+        // Double authentification obligatoire pour tous les profils (sinon seulement direction, financier, admin)
+        'deux_facteurs_tous' => '0',
     ];
 
     private static ?array $cache = null;

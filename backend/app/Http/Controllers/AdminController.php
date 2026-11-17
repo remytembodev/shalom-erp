@@ -118,8 +118,15 @@ class AdminController extends Controller
         $d['caissier_decaisse_sa_demande'] = $r->boolean('caissier_decaisse_sa_demande') ? '1' : '0';
         $d['valideur_peut_decaisser'] = $r->boolean('valideur_peut_decaisser') ? '1' : '0';
         $d['justificatif_sorties_directes'] = $r->boolean('justificatif_sorties_directes') ? '1' : '0';
+        $d['deux_facteurs_tous'] = $r->boolean('deux_facteurs_tous') ? '1' : '0';
+        $activation2fa = $d['deux_facteurs_tous'] === '1' && Erp::param('deux_facteurs_tous') !== '1';
         foreach ($d as $cle => $valeur) {
             Erp::definir($cle, (string) $valeur);
+        }
+        // 2FA désormais exigée de tous : les téléphones connectés sans 2FA devront se reconnecter (et l'activer d'abord)
+        if ($activation2fa) {
+            User::whereNull('deux_facteurs_actif_le')->each(fn ($u) => $u->tokens()->delete());
+            Erp::journal('Double authentification obligatoire pour tous');
         }
         Erp::journal('Modification des paramètres');
 
