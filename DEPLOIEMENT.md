@@ -61,7 +61,7 @@ Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une s
 
 ## Autre méthode : installation manuelle, sans GitHub Actions
 
-À utiliser si GitHub refuse de lancer la mise en ligne (par exemple pour un problème de facturation du compte). Il faut le paquet `erp-lws.zip`, qui contient l'ERP et ses bibliothèques.
+À utiliser si GitHub refuse de lancer la mise en ligne (par exemple pour un problème de facturation du compte). Il faut le paquet `erp-lws.zip`, qui contient l'ERP et ses bibliothèques. Pour le reconstruire à partir du dernier commit : `scripts/construire-paquet-lws.sh` (PHP et Composer requis).
 
 1. **LWS Panel** : PHP 8.3 ou plus, une base MySQL vide, et une sauvegarde du CRM actuel.
 2. **Déposer le paquet** : avec le gestionnaire de fichiers du LWS Panel, envoyez `erp-lws.zip` dans le dossier web (`htdocs`) et décompressez-le. Vous obtenez un dossier `erp`. Supprimez ensuite le fichier zip du serveur. Si le gestionnaire ne décompresse pas les archives, décompressez le zip sur votre ordinateur et envoyez le dossier `erp` avec FileZilla (comptez 30 à 60 minutes).
@@ -74,6 +74,8 @@ Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une s
    ```
 
 6. Ouvrez https://app.shalomekenge.com et créez le compte administrateur, puis programmez la tâche planifiée (étape 5 plus haut).
+
+Sur une installation déjà en place, ajoutez la ligne `SESSION_ENCRYPT='true'` dans `erp/.env` (les utilisateurs devront se reconnecter une fois).
 
 Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `app`, `bootstrap`, `config`, `database`, `lang`, `public`, `resources`, `routes` et `vendor` par ceux du nouveau paquet, **sans toucher à `.env` ni à `storage`**, puis rouvrez l'adresse de l'étape 5.
 

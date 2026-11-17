@@ -7,6 +7,8 @@ Gestion des prospects, de la trésorerie et des projets.
 - `backend/` — serveur et interface web, en **Laravel 13** (PHP 8.3). Il fournit aussi l'API de l'application mobile.
 - `mobile/` — application Android et iOS, en **React Native (Expo)**.
 
+Documentation : [guide de maintenance](CONTRIBUTING.md) · [mise en ligne](DEPLOIEMENT.md) · [audit de production](docs/AUDIT-PRODUCTION.md) · [charte d'interface](docs/charte-interface.md)
+
 ## Démarrer le serveur (essai sur un ordinateur)
 
 ```bash
