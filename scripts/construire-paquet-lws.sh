@@ -21,7 +21,7 @@ composer install --no-dev --optimize-autoloader --no-interaction --no-progress -
 find vendor -name .git -type d -prune -exec rm -rf {} +
 
 echo "→ Retrait des fichiers inutiles en production"
-rm -rf tests phpunit.xml CLAUDE.md AGENTS.md .env.production.example storage/logs/*.log
+rm -rf tests phpunit.xml phpstan.neon CLAUDE.md AGENTS.md .env.production.example storage/logs/*.log
 rm -f database/database.sqlite
 
 echo "→ Archive"
