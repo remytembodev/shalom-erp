@@ -7,3 +7,7 @@ Schedule::command('erp:rappels')->dailyAt('07:00');
 
 // Nettoyage des jetons mobiles expirés
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Sauvegardes : la base chaque nuit, la base et les pièces jointes chaque dimanche
+Schedule::command('erp:sauvegarde')->dailyAt('02:30');
+Schedule::command('erp:sauvegarde --complete')->weeklyOn(0, '03:00');

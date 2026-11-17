@@ -54,7 +54,7 @@ essais de pannes (réseau coupé, serveur en maintenance).
 
 | # | Risque | Gravité | Alternative recommandée |
 |---|---|---|---|
-| S1 | Pas de sauvegarde automatique **testée** de la base MySQL et des pièces jointes | Élevée | Sauvegardes quotidiennes LWS (base + `storage/app`) **et** une copie hebdomadaire hors LWS (export téléchargé ou stockage externe chiffré). Faire un essai de restauration avant l'ouverture, puis chaque trimestre. |
+| S1 | ~~Pas de sauvegarde automatique testée~~ | ✅ Corrigé | Sauvegardes intégrées (`App\\Support\\Sauvegarde`, `php artisan erp:sauvegarde`) : base chaque nuit, complète chaque semaine, téléchargement dans l'administration. Restauration testée (MySQL et SQLite : contenu identique). Reste à faire : copie mensuelle hors du serveur. |
 | S2 | Le jeton de déploiement passe dans l'adresse (`?jeton=`) pour la tâche planifiée : il apparaît dans les journaux du serveur | Moyenne | Jeton long (40 caractères ou plus), changé tous les 6 mois et dès qu'une personne quitte l'équipe. Si la tâche planifiée LWS accepte une commande, appeler `php artisan erp:rappels` au lieu de l'adresse. |
 | S3 | ~~Mot de passe : 8 caractères minimum~~ | ✅ Corrigé | 10 caractères minimum avec lettres et chiffres (`Password::defaults()` dans `AppServiceProvider`), testé. Les mots de passe existants restent valables jusqu'à leur prochain changement. |
 | S4 | Pas de « mot de passe oublié » | Faible (sécurité) / moyenne (support) | Réinitialisation par l'administrateur (actuelle) suffit au début ; ajouter un lien par e-mail une fois l'envoi d'e-mails configuré. |

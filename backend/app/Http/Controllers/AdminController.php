@@ -12,6 +12,7 @@ use App\Support\DeuxFacteurs;
 use App\Support\Erp;
 use App\Support\Notifier;
 use App\Support\Permissions;
+use App\Support\Sauvegarde;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -159,15 +160,32 @@ class AdminController extends Controller
             ->orderByDesc('id')->paginate(50)->withQueryString()]);
     }
 
-    /** Téléchargement d'une copie de la base (SQLite uniquement). */
-    public function sauvegarde()
+    /**
+     * Sauvegardes : liste des archives, création immédiate.
+     * GET /admin/sauvegardes ; POST /admin/sauvegardes
+     */
+    public function sauvegardes(Request $r)
     {
-        abort_unless(config('database.default') === 'sqlite', 404, 'Sauvegarde intégrée disponible uniquement avec SQLite.');
-        $copie = storage_path('app/sauvegarde-'.now()->format('Ymd-His').'.sqlite');
-        DB::statement("VACUUM INTO '".str_replace("'", "''", $copie)."'");
-        Erp::journal('Téléchargement d\'une sauvegarde');
+        if ($r->isMethod('post')) {
+            $nom = Sauvegarde::creer($r->boolean('complete'));
 
-        return response()->download($copie)->deleteFileAfterSend();
+            return back()->with('ok', "Sauvegarde créée : $nom.");
+        }
+
+        return view('admin.sauvegardes', ['archives' => Sauvegarde::liste()]);
+    }
+
+    /**
+     * Téléchargement d'une archive de sauvegarde (nom contrôlé strictement), tracé dans le journal.
+     * GET /admin/sauvegardes/{nom}
+     */
+    public function telechargerSauvegarde(string $nom)
+    {
+        $chemin = Sauvegarde::chemin($nom);
+        abort_unless($chemin, 404);
+        Erp::journal('Téléchargement d\'une sauvegarde', null, null, $nom);
+
+        return response()->download($chemin);
     }
 
     /** Services internes (organigramme) : nom et chef de service. */

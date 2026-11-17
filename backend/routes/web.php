@@ -193,6 +193,7 @@ Route::middleware(['auth', 'compte_actif', 'deux_facteurs'])->group(function () 
         Route::get('/droits', [AdminController::class, 'droits']);
         Route::post('/droits', [AdminController::class, 'enregistrerDroits']);
         Route::post('/droits/reinitialiser', [AdminController::class, 'reinitialiserDroits']);
-        Route::get('/sauvegarde', [AdminController::class, 'sauvegarde']);
+        Route::match(['get', 'post'], '/sauvegardes', [AdminController::class, 'sauvegardes']);
+        Route::get('/sauvegardes/{nom}', [AdminController::class, 'telechargerSauvegarde']);
     });
 });

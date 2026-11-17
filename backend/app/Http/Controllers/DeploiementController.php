@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Erp;
+use App\Support\Sauvegarde;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -65,6 +66,17 @@ class DeploiementController extends Controller
             Artisan::call('erp:rappels');
             Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
             $fait[] = 'récapitulatif quotidien';
+        }
+
+        // Sauvegardes la nuit (entre 1 h et 6 h) : base chaque jour, complète chaque semaine
+        if (now()->hour >= 1 && now()->hour < 6) {
+            foreach (['complete' => 7, 'base' => 1] as $type => $jours) {
+                if (Sauvegarde::aFaire($type, $jours)) {
+                    Sauvegarde::creer($type === 'complete');
+                    $fait[] = "sauvegarde $type";
+                    break; // une seule par appel, pour rester sous la limite de temps de l'hébergeur
+                }
+            }
         }
 
         return ['ok' => true, 'fait' => $fait];
