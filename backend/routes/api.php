@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
 
-// Surveillance de disponibilité (sans session ni connexion)
-Route::get('/sante', SanteController::class)->middleware('throttle:60,1');
+// Surveillance de disponibilité (sans session ni connexion). Pas de limiteur : ses compteurs sont en base
+// et l'adresse doit répondre proprement même quand la base est en panne.
+Route::get('/sante', SanteController::class);
 
 // Hébergement mutualisé sans terminal : mise à jour de la base et tâches planifiées déclenchées par une adresse protégée
 Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer']);
