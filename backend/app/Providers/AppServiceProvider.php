@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 /** Configuration au démarrage de l'application. */
 class AppServiceProvider extends ServiceProvider
@@ -13,7 +15,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Jeton aléatoire propre à chaque page : seuls les scripts qui le portent sont exécutés (politique CSP)
+        $this->app->scoped('csp-nonce', fn () => rtrim(strtr(base64_encode(random_bytes(18)), '+/', '-_'), '='));
     }
 
     /**
@@ -26,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        //
+        // Règle unique des mots de passe : 10 caractères au moins, avec des lettres et des chiffres
+        Password::defaults(fn () => Password::min(10)->letters()->numbers());
+
+        // Dans une vue : <script @nonce> … </script>
+        Blade::directive('nonce', fn () => "<?php echo 'nonce=\"'.app('csp-nonce').'\"'; ?>");
     }
 }

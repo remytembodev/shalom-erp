@@ -31,7 +31,7 @@ class AuthController extends Controller
         abort_if(User::exists(), 404);
         $d = $r->validate([
             'name' => 'required|string|max:120', 'email' => 'required|email|max:190',
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::defaults()],
         ]);
         $u = User::create(['name' => $d['name'], 'email' => mb_strtolower($d['email']), 'password' => $d['password'], 'role' => 'admin']);
         ReferenceSeeder::semer();

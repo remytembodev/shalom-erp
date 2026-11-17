@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=18">
-<script>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
+<script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
 <body>
 <x-lancement />
@@ -33,6 +33,6 @@
     </div>
   </section>
 </div>
-<script src="/js/app.js?v=8"></script>
+<script src="/js/app.js?v=9"></script>
 </body>
 </html>

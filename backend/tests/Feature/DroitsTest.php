@@ -280,4 +280,15 @@ class DroitsTest extends TestCase
         $this->actingAs($this->user('technicien'))->getJson('/listes/tiers')->assertForbidden();
         $this->getJson('/listes/inconnue')->assertNotFound();
     }
+
+    public function test_mot_de_passe_de_10_caracteres_avec_lettres_et_chiffres(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $base = ['name' => 'Nouvel employé', 'role' => 'technicien'];
+        foreach (['court12' => 'trop court', 'motdepasselong' => 'sans chiffre', '1234567890' => 'sans lettre'] as $mdp => $raison) {
+            $this->post('/admin/utilisateurs', $base + ['email' => "x$mdp@test.cd", 'password' => $mdp])->assertSessionHasErrors('password', $raison);
+        }
+        $this->post('/admin/utilisateurs', $base + ['email' => 'ok@test.cd', 'password' => 'chantier2026'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => 'ok@test.cd']);
+    }
 }

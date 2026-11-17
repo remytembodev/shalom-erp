@@ -60,6 +60,11 @@
     }, true);
   });
 
+  // Listes qui appliquent le filtre dès qu'on change de valeur
+  document.addEventListener('change', function (e) {
+    if (e.target.matches('[data-envoi-auto]') && e.target.form) e.target.form.submit();
+  });
+
   // Afficher / masquer le mot de passe
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-voir-mdp]');

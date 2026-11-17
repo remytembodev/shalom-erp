@@ -85,6 +85,8 @@ cd mobile && npm run verifier                      # types
 ## 5. Règles de sécurité à ne pas casser
 - Pas de secret dans git : `.env` est ignoré ; `.env.production.example` ne contient que des modèles.
 - Pas de `{!! !!}` dans une vue avec une donnée saisie par un utilisateur.
+- Script en ligne dans une vue : toujours `<script @nonce>` (sinon le navigateur le bloque) ; pas d'attribut `onclick=` / `onchange=` : utiliser un attribut `data-…` géré dans `public/js/app.js`.
+- Mots de passe : toujours `Password::defaults()` (règle unique définie dans `AppServiceProvider`).
 - Pas de `DB::raw` / `whereRaw` avec une variable non liée (`?`).
 - Fichiers joints : disque privé (`storage/app/private`), servis uniquement par un contrôleur qui vérifie les droits.
 - Messages de connexion identiques que le compte existe ou non (`App\Support\Connexion`).

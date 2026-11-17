@@ -46,7 +46,7 @@
     <form method="post" action="/securite/mot-de-passe">@csrf
       <div class="champs">
         <label class="large">Mot de passe actuel<input type="password" name="actuel" required autocomplete="current-password" placeholder="Votre mot de passe actuel"></label>
-        <label>Nouveau (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+        <label>Nouveau (10 caractères min., lettres et chiffres)<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
         <label>Confirmer<input type="password" name="password_confirmation" required autocomplete="new-password" placeholder="Le même mot de passe"></label>
       </div><p><button class="btn clair">Changer le mot de passe</button></p>
     </form>

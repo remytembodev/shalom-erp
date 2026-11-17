@@ -40,7 +40,7 @@ class AdminController extends Controller
     public function utilisateur(Request $r)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email|max:190|unique:users,email',
-            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::min(8)],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::defaults()],
             'departement_id' => 'nullable|exists:departements,id']);
         $d['email'] = mb_strtolower($d['email']);
         $u = User::create($d);
@@ -56,7 +56,7 @@ class AdminController extends Controller
     public function majUtilisateur(Request $r, User $user)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'role' => ['required', Rule::in(array_keys(User::ROLES))],
-            'actif' => 'nullable|boolean', 'password' => ['nullable', Password::min(8)], 'departement_id' => 'nullable|exists:departements,id']);
+            'actif' => 'nullable|boolean', 'password' => ['nullable', Password::defaults()], 'departement_id' => 'nullable|exists:departements,id']);
         $d['actif'] = $r->boolean('actif');
         // Il doit toujours rester au moins un administrateur actif
         if (($d['role'] !== 'admin' || ! $d['actif']) && $user->role === 'admin' && User::where('role', 'admin')->where('actif', true)->where('id', '!=', $user->id)->doesntExist()) {

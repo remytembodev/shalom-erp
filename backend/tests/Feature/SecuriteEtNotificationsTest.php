@@ -197,4 +197,22 @@ class SecuriteEtNotificationsTest extends TestCase
         $this->assertFalse($page->headers->has('X-Powered-By'));
         $this->get('/page-inexistante')->assertNotFound()->assertSee('Page introuvable')->assertDontSee('Laravel')->assertDontSee('Symfony');
     }
+
+    public function test_les_scripts_en_ligne_exigent_le_jeton_de_la_page(): void
+    {
+        User::create(['name' => 'Admin', 'email' => 'admin@test.cd', 'password' => 'motdepasse1', 'role' => 'admin']);
+        $r = $this->get('/connexion')->assertOk();
+        preg_match("/script-src 'self' 'nonce-([A-Za-z0-9_-]+)'/", $r->headers->get('Content-Security-Policy'), $m);
+        $this->assertNotEmpty($m, 'La politique CSP doit exiger un jeton pour les scripts en ligne.');
+        preg_match('/script-src[^;]*/', $r->headers->get('Content-Security-Policy'), $directive);
+        $this->assertStringNotContainsString('unsafe-inline', $directive[0]);
+        // Chaque script en ligne de la page porte le jeton de cette réponse, et lui seul
+        preg_match_all('/<script(?![^>]*\bsrc=)([^>]*)>/', $r->getContent(), $scripts);
+        $this->assertNotEmpty($scripts[1]);
+        foreach ($scripts[1] as $attributs) {
+            $this->assertStringContainsString('nonce="'.$m[1].'"', $attributs);
+        }
+        // Jeton aléatoire de 144 bits (une nouvelle valeur à chaque requête en production)
+        $this->assertGreaterThanOrEqual(24, strlen($m[1]));
+    }
 }

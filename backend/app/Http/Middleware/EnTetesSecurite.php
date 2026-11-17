@@ -24,7 +24,7 @@ class EnTetesSecurite
         $h->set('Permissions-Policy', 'geolocation=(), microphone=(), payment=(), usb=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         if (! $h->has('Content-Security-Policy') && str_contains((string) $h->get('Content-Type'), 'text/html')) {
-            $h->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            $h->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-".app('csp-nonce')."'; "
                 ."font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
         }
         if ($request->isSecure()) {

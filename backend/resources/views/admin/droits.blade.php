@@ -67,7 +67,7 @@
   </div>
 </div>
 </form>
-<script>
+<script @nonce>
   // La portée n'a de sens que si le profil a accès au module
   document.querySelectorAll('[data-cellule]').forEach(function (td) {
     var n = td.querySelector('[data-niveau]'), p = td.querySelector('[data-portee]');

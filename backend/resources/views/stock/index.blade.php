@@ -40,7 +40,7 @@
   <form class="outils" method="get" role="search">
     @if ($vue)<input type="hidden" name="vue" value="{{ $vue }}">@endif
     <label class="champ-rech"><x-icone nom="recherche" taille="17" /><span class="visuellement-cache">Rechercher</span><input name="q" type="search" value="{{ request('q') }}" placeholder="Désignation, référence, emplacement"></label>
-    <label style="flex:0 1 240px"><span class="visuellement-cache">Catégorie</span><select name="categorie" style="margin:0" onchange="this.form.submit()"><option value="">Toutes les catégories</option>@foreach (\App\Models\Article::CATEGORIES as $c)<option @selected(request('categorie') === $c)>{{ $c }}</option>@endforeach</select></label>
+    <label style="flex:0 1 240px"><span class="visuellement-cache">Catégorie</span><select name="categorie" style="margin:0" data-envoi-auto><option value="">Toutes les catégories</option>@foreach (\App\Models\Article::CATEGORIES as $c)<option @selected(request('categorie') === $c)>{{ $c }}</option>@endforeach</select></label>
     <button class="btn clair visuellement-cache">Rechercher</button>
   </form>
   @if (request('q') || request('categorie'))

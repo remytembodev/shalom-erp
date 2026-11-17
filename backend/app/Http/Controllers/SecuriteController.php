@@ -89,7 +89,7 @@ class SecuriteController extends Controller
      */
     public function motDePasse(Request $r)
     {
-        $r->validate(['actuel' => 'required|current_password', 'password' => ['required', 'confirmed', Password::min(8)]], ['actuel.current_password' => 'Le mot de passe actuel est incorrect.']);
+        $r->validate(['actuel' => 'required|current_password', 'password' => ['required', 'confirmed', Password::defaults()]], ['actuel.current_password' => 'Le mot de passe actuel est incorrect.']);
         $u = $r->user();
         $u->update(['password' => $r->password]);
         $u->tokens()->delete();

@@ -16,7 +16,7 @@
     <td><select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></td>
     <td><select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></td>
     <td><input type="checkbox" name="actif" value="1" @checked($x->actif)></td>
-    <td><input type="password" name="password" placeholder="Inchangé" autocomplete="new-password" minlength="8"></td>
+    <td><input type="password" name="password" placeholder="Inchangé" autocomplete="new-password" minlength="10"></td>
     <td><button class="btn clair petit">Enregistrer</button></td></form>
     <td>@if ($x->deux_facteurs_actif_le)<span class="badge ok">Active</span>
       @if ($x->id !== auth()->id())<form method="post" action="/admin/utilisateurs/{{ $x->id }}/reinitialiser-2fa" data-confirmer="Réinitialiser la double authentification de {{ $x->name }} (téléphone perdu) ?">@csrf<button class="btn danger petit">Réinitialiser</button></form>@endif
@@ -28,7 +28,7 @@
     <label>Nom<input name="name" required placeholder="Prénom et nom"></label><label>E-mail<input type="email" name="email" required placeholder="prenom.nom@exemple.cd"></label>
     <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></label>
     <label>Service<select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
-    <label>Mot de passe (8 caractères min.)<input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum"></label><button class="btn clair">Créer</button>
+    <label>Mot de passe (10 caractères min., lettres et chiffres)<input type="password" name="password" required minlength="10" autocomplete="new-password" placeholder="10 caractères, lettres et chiffres"></label><button class="btn clair">Créer</button>
   </form>
 </div>
 <div class="carte">
