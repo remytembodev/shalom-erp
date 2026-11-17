@@ -5,6 +5,7 @@ import { OpenSans_600SemiBold } from '@expo-google-fonts/open-sans/600SemiBold';
 import { OpenSans_700Bold } from '@expo-google-fonts/open-sans/700Bold';
 import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -22,6 +23,7 @@ import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Cou
 import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
 import BarreOnglets from './src/BarreOnglets';
+import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
@@ -36,22 +38,34 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   demandes: 'Dépenses',
 };
 
+// L'écran natif reste affiché jusqu'à ce que l'animation d'ouverture prenne le relais, sans clignotement
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() {
   const [pret, setPret] = useState(false);
+  const [intro, setIntro] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
-  const [policesPretes] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
+  // En cas d'échec du chargement des polices, l'application s'ouvre quand même avec celles du système
+  const [policesChargees, erreurPolices] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
 
   useEffect(() => {
     definirExpiration(() => setSession(null));
-    chargerSession().then((x) => { setSession(x); setPret(true); });
+    chargerSession().then((x) => { setSession(x); setPret(true); }).catch(() => setPret(true));
+    // Filet de sécurité : l'animation ne reste jamais plus de 8 secondes
+    const t = setTimeout(() => setIntro(false), 8000);
+    return () => clearTimeout(t);
   }, []);
+  const policesPretes = policesChargees || !!erreurPolices;
 
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {!pret || !policesPretes ? <View style={{ flex: 1, backgroundColor: C.bleu }} />
-        : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
-        : <Connexion onConnecte={setSession} />}
+      <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
+        {!pret || !policesPretes ? null
+          : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
+          : <Connexion onConnecte={setSession} />}
+        {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
+      </View>
     </SafeAreaProvider>
   );
 }

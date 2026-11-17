@@ -631,3 +631,28 @@ dialog.palette form { margin: 0; }
 .menu .logo.marque-pilote img, .menu-reduit .menu .logo.marque-pilote img { display: block; width: 44px; height: 44px; }
 .menu-reduit .menu .logo.marque-pilote img { width: 38px; height: 38px; }
 @media (max-width: 900px) { .menu .logo.marque-pilote img, .menu-reduit .menu .logo.marque-pilote img { width: 34px; height: 34px; } .menu-reduit .menu .marque-pilote .mot { display: flex; } }
+
+/* ---------- Animation d'ouverture (une fois par session, désactivée si « réduire les animations ») ---------- */
+.lancement { display: none; }
+.avec-lancement .lancement { display: flex; position: fixed; inset: 0; z-index: 10000; background: var(--bleu); flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  animation: lancement-secours .4s ease-in 5s forwards; }
+.avec-lancement.lancement-fin .lancement { animation: lancement-sortie .45s cubic-bezier(.55,0,.75,.2) forwards; }
+.lancement-logo { position: relative; width: 132px; height: 132px; }
+.lancement-logo svg { position: relative; display: block; }
+.lancement-bouclier { stroke-dasharray: 260; stroke-dashoffset: 260; animation: lancement-trace .7s cubic-bezier(.65,0,.35,1) .1s forwards; }
+.lancement-chevron { opacity: 0; transform: translateY(14px) scale(.85); transform-origin: 50px 50px; transform-box: view-box; animation: lancement-chevron .55s cubic-bezier(.34,1.56,.64,1) forwards; }
+.lancement-chevron.c1 { animation-delay: .75s; } .lancement-chevron.c2 { animation-delay: .92s; } .lancement-chevron.c3 { animation-delay: 1.09s; }
+.lancement-onde { position: absolute; inset: 0; border: 2px solid var(--or); border-radius: 50%; opacity: 0; animation: lancement-onde 1s cubic-bezier(.22,1,.36,1) 1.45s forwards; }
+.lancement-onde.deux { animation-delay: 1.6s; }
+.lancement-nom { display: flex; flex-direction: column; align-items: center; opacity: 0; transform: translateY(10px); animation: lancement-nom .6s cubic-bezier(.22,1,.36,1) 1.25s forwards; }
+.lancement-nom b { font-family: var(--titres); font-weight: 800; font-size: 1.6rem; letter-spacing: .38em; padding-left: .38em; color: #fff; }
+.lancement-nom i { font-family: var(--titres); font-style: normal; font-weight: 700; font-size: .8rem; letter-spacing: .72em; padding-left: .72em; color: var(--or); margin-top: 2px; }
+.lancement-piste { width: 120px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; opacity: 0; animation: lancement-nom .4s ease 1.25s forwards; }
+.lancement-piste span { display: block; width: 48px; height: 100%; border-radius: 2px; background: var(--or); animation: lancement-barre 1.1s ease-in-out infinite; }
+@keyframes lancement-trace { to { stroke-dashoffset: 0; } }
+@keyframes lancement-chevron { 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes lancement-onde { 0% { opacity: 0; transform: scale(.75); } 20% { opacity: .8; } to { opacity: 0; transform: scale(2.1); } }
+@keyframes lancement-nom { to { opacity: 1; transform: none; } }
+@keyframes lancement-barre { from { transform: translateX(-48px); } to { transform: translateX(120px); } }
+@keyframes lancement-sortie { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }
+@keyframes lancement-secours { to { opacity: 0; visibility: hidden; } }

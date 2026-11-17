@@ -6,6 +6,17 @@
   var stocker = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   var interactif = 'a, button, input, select, textarea, label, summary, details, [role=button]';
 
+  // Animation d'ouverture : retirée une fois la page chargée, après 1,9 s au minimum
+  if (document.documentElement.classList.contains('avec-lancement')) {
+    var finir = function () {
+      setTimeout(function () {
+        document.documentElement.classList.add('lancement-fin');
+        setTimeout(function () { var l = $('.lancement'); if (l) l.remove(); document.documentElement.classList.remove('avec-lancement', 'lancement-fin'); }, 500);
+      }, Math.max(0, 1900 - performance.now()));
+    };
+    if (document.readyState === 'complete') finir(); else window.addEventListener('load', finir);
+  }
+
   // Afficher / masquer le mot de passe
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-voir-mdp]');
