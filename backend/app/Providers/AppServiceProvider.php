@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
+/** Configuration au démarrage de l'application. */
 class AppServiceProvider extends ServiceProvider
 {
     /**

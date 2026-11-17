@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Tâche d'un projet : responsable, échéance, dépendance, commentaires, temps passé, photos. Toujours accessible à son responsable (visiblePar).
+ */
 class Tache extends Model
 {
     protected $table = 'taches';
@@ -16,6 +19,7 @@ class Tache extends Model
 
     protected $casts = ['echeance' => 'date', 'debut' => 'date'];
 
+    // --- Relations ---
     public function projet()
     {
         return $this->belongsTo(Projet::class);
@@ -31,6 +35,7 @@ class Tache extends Model
         return $this->belongsTo(User::class, 'responsable_id');
     }
 
+    /** Tâche qui doit être terminée avant celle-ci (colonne depend_de). */
     public function precedente()
     {
         return $this->belongsTo(Tache::class, 'depend_de');
@@ -41,6 +46,7 @@ class Tache extends Model
         return $this->hasMany(Commentaire::class)->orderBy('id');
     }
 
+    /** Photos d'intervention (documents rattachés à la tâche). */
     public function photos()
     {
         return $this->hasMany(Document::class)->orderByDesc('id');
@@ -69,6 +75,7 @@ class Tache extends Model
         return $this->statut !== 'Terminé' && $this->precedente && $this->precedente->statut !== 'Terminé';
     }
 
+    /** Non terminée et échéance dépassée. */
     public function enRetard(): bool
     {
         return $this->statut !== 'Terminé' && $this->echeance && $this->echeance->lt(today());

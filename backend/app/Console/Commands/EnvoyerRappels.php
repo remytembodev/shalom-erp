@@ -23,6 +23,7 @@ class EnvoyerRappels extends Command
 
     protected $description = 'Envoie le récapitulatif quotidien par e-mail et WhatsApp (relances, tâches, factures, budgets)';
 
+    /** Envoie à chacun son récapitulatif du jour : relances, tâches, alertes, et pour la direction les décaissements directs. */
     public function handle(): int
     {
         $jour = today();
@@ -83,6 +84,7 @@ class EnvoyerRappels extends Command
         return self::SUCCESS;
     }
 
+    /** Blocs du récapitulatif pour la finance : factures en retard, dettes fournisseurs à payer, dépenses approuvées à décaisser. */
     private function blocsFinance(): array
     {
         $b = [];

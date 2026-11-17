@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Prochaine action à faire auprès d'un client ou prospect. */
 class Relance extends Model
 {
     protected $table = 'relances';
@@ -12,6 +13,7 @@ class Relance extends Model
 
     protected $casts = ['echeance' => 'date', 'fait' => 'boolean'];
 
+    // --- Relations ---
     public function tiers()
     {
         return $this->belongsTo(Tiers::class);
@@ -22,6 +24,7 @@ class Relance extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Non faite et échéance dépassée. */
     public function enRetard(): bool
     {
         return ! $this->fait && $this->echeance->lt(today());

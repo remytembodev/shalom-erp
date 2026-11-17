@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Fiche d'une tâche : planification, dépendance, commentaires et temps passé. */
 class TacheController extends Controller
 {
+    /** Charge une tâche et ses relations après contrôle : visible par son responsable ou par qui voit le projet. */
     private function charger(Request $r, Tache $tache): Tache
     {
         $tache->load(['projet.tiers', 'projet.phases', 'projet.taches', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'phase', 'photos.user']);
@@ -22,6 +23,10 @@ class TacheController extends Controller
         return $tache;
     }
 
+    /**
+     * Fiche d'une tâche : état, commentaires, temps passé, photos d'intervention, planification.
+     * GET /taches/{tache}
+     */
     public function show(Request $r, Tache $tache)
     {
         $t = $this->charger($r, $tache);
@@ -32,6 +37,10 @@ class TacheController extends Controller
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get()]);
     }
 
+    /**
+     * Modifie la planification d'une tâche (titre, dates, responsable, dépendance) ; réservé à qui modifie le projet.
+     * POST /taches/{tache}/details
+     */
     public function update(Request $r, Tache $tache)
     {
         abort_unless($tache->projet->modifiablePar($r->user()), 403);
@@ -55,6 +64,10 @@ class TacheController extends Controller
         return back()->with('ok', 'Tâche mise à jour.');
     }
 
+    /**
+     * Ajoute un commentaire.
+     * POST /taches/{tache}/commentaires
+     */
     public function commenter(Request $r, Tache $tache)
     {
         self::ajouterCommentaire($r, $this->charger($r, $tache));
@@ -62,6 +75,7 @@ class TacheController extends Controller
         return back()->with('ok', 'Commentaire ajouté.');
     }
 
+    /** Enregistre un commentaire et prévient le responsable, le chef de projet et les autres participants (partagé avec l'API). */
     public static function ajouterCommentaire(Request $r, Tache $t): void
     {
         $d = $r->validate(['texte' => 'required|string|max:3000']);
@@ -79,6 +93,7 @@ class TacheController extends Controller
         return view('projets.mes-taches', self::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes')));
     }
 
+    /** Données de « Mes tâches » groupées par urgence, 40 au plus par groupe (partagé avec l'API). */
     public static function mesTachesDonnees(User $u, string $vue): array
     {
         $vue = in_array($vue, ['ouvertes', 'terminees'], true) ? $vue : 'ouvertes';
@@ -110,6 +125,7 @@ class TacheController extends Controller
         return back()->with('ok', 'Photo ajoutée.');
     }
 
+    /** Enregistre une photo d'intervention sur la tâche et dans les documents du projet (partagé avec l'API). */
     public static function ajouterPhoto(Request $r, Tache $tache): Document
     {
         abort_unless($tache->saisissablePar($r->user()), 403);
@@ -122,6 +138,10 @@ class TacheController extends Controller
             'fichier' => $f->store('documents'), 'user_id' => $r->user()->id]);
     }
 
+    /**
+     * Saisit du temps passé.
+     * POST /taches/{tache}/temps
+     */
     public function temps(Request $r, Tache $tache)
     {
         self::ajouterTemps($r, $tache);
@@ -129,6 +149,7 @@ class TacheController extends Controller
         return back()->with('ok', 'Temps enregistré.');
     }
 
+    /** Enregistre du temps passé (entre 0 et 24 h) pour le responsable ou qui modifie le projet (partagé avec l'API). */
     public static function ajouterTemps(Request $r, Tache $tache): void
     {
         abort_unless($tache->saisissablePar($r->user()), 403);

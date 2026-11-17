@@ -67,6 +67,7 @@ class Stock
         });
     }
 
+    /** Quantité lisible : 12, 3,5 (sans zéros inutiles). */
     public static function qte(float $q): string
     {
         return rtrim(rtrim(number_format($q, 3, ',', "\u{202F}"), '0'), ',');

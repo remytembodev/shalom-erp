@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
 /** API de l'application mobile (authentification par jeton Sanctum). */
 class MobileController extends Controller
 {
+    /** Profil envoyé au mobile : identité, droits, et indicateur de l'onglet « Mes tâches ». */
     private static function profil(User $u): array
     {
         return ['id' => $u->id, 'nom' => $u->name, 'email' => $u->email, 'role' => $u->role, 'role_libelle' => $u->libelleRole(),
@@ -39,6 +40,10 @@ class MobileController extends Controller
             'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists()];
     }
 
+    /**
+     * Connexion du mobile : renvoie un jeton Sanctum (code 2FA demandé si elle est active).
+     * POST /api/connexion
+     */
     public function connexion(Request $r)
     {
         [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'));
@@ -65,6 +70,10 @@ class MobileController extends Controller
             'utilisateur' => self::profil($u), 'entreprise' => Erp::param('entreprise')];
     }
 
+    /**
+     * Supprime le jeton du téléphone.
+     * POST /api/deconnexion
+     */
     public function deconnexion(Request $r)
     {
         $r->user()->currentAccessToken()->delete();
@@ -72,16 +81,28 @@ class MobileController extends Controller
         return ['ok' => true];
     }
 
+    /**
+     * Profil et droits à jour (relus à chaque ouverture de l'application).
+     * GET /api/moi
+     */
     public function moi(Request $r)
     {
         return ['utilisateur' => self::profil($r->user()), 'entreprise' => Erp::param('entreprise')];
     }
 
+    /**
+     * Tableau de bord du mobile (mêmes données que le web).
+     * GET /api/tableau-de-bord
+     */
     public function tableauDeBord(Request $r)
     {
         return TableauDeBord::pour($r->user(), (string) $r->query('periode', 'mois'));
     }
 
+    /**
+     * Listes de référence pour les formulaires du mobile, limitées aux droits de l'utilisateur.
+     * GET /api/reference
+     */
     public function reference(Request $r)
     {
         $u = $r->user();
@@ -110,6 +131,10 @@ class MobileController extends Controller
             'adresse' => $t->adresse, 'secteur' => $t->secteur, 'origine' => $t->origine, 'commercial' => $t->commercial?->name];
     }
 
+    /**
+     * Liste des prospects et clients visibles (100 au plus), avec recherche.
+     * GET /api/prospects
+     */
     public function prospects(Request $r)
     {
         return Tiers::visibles($r->user())->with('commercial')->whereIn('type', ['prospect', 'client'])
@@ -118,6 +143,10 @@ class MobileController extends Controller
             ->orderByDesc('id')->limit(100)->get()->map(fn ($t) => self::tiers($t));
     }
 
+    /**
+     * Crée une fiche depuis le terrain (avec détection des doublons).
+     * POST /api/prospects
+     */
     public function creerProspect(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:190', 'contact' => 'nullable|string|max:190', 'telephone' => 'nullable|string|max:40',
@@ -142,6 +171,10 @@ class MobileController extends Controller
         return response()->json(self::tiers($t), 201);
     }
 
+    /**
+     * Détail d'une fiche : échanges, relances, opportunités.
+     * GET /api/prospects/{tiers}
+     */
     public function prospect(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->visiblePar($r->user()), 403);
@@ -155,6 +188,10 @@ class MobileController extends Controller
         ];
     }
 
+    /**
+     * Ajoute un échange à une fiche.
+     * POST /api/prospects/{tiers}/interactions
+     */
     public function interaction(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -165,6 +202,10 @@ class MobileController extends Controller
         return response()->json(['ok' => true], 201);
     }
 
+    /**
+     * Planifie une relance.
+     * POST /api/prospects/{tiers}/relances
+     */
     public function relance(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -174,6 +215,10 @@ class MobileController extends Controller
         return response()->json(['ok' => true], 201);
     }
 
+    /**
+     * Marque une relance comme faite.
+     * POST /api/relances/{relance}/fait
+     */
     public function relanceFaite(Request $r, Relance $relance)
     {
         abort_unless($relance->tiers->modifiablePar($r->user()), 403);
@@ -192,6 +237,10 @@ class MobileController extends Controller
             'refus_decaissement' => $d->statut === 'Approuvée' && auth()->user()?->peut('tresorerie', 'w') ? $d->refusDecaissement(auth()->user()) : null];
     }
 
+    /**
+     * Demandes de dépense : les siennes, ou toutes pour qui valide ou tient la caisse.
+     * GET /api/demandes
+     */
     public function demandes(Request $r)
     {
         $u = $r->user();
@@ -200,11 +249,19 @@ class MobileController extends Controller
             ->orderByDesc('id')->limit(100)->get()->map(fn ($d) => self::demande($d));
     }
 
+    /**
+     * Crée une demande de dépense (justificatif photo possible).
+     * POST /api/demandes
+     */
     public function creerDemande(Request $r)
     {
         return response()->json(self::demande(DemandeController::creer($r->validate(DemandeController::REGLES + DemandeController::REGLE_JUSTIFICATIF), $r->user(), $r->file('justificatif'))->load(['projet', 'demandeur'])), 201);
     }
 
+    /**
+     * Approuve ou rejette une demande.
+     * POST /api/demandes/{demande}/decision
+     */
     public function deciderDemande(Request $r, Demande $demande)
     {
         abort_if($refus = $demande->refusValidation($r->user()), 422, $refus ?? '');
@@ -224,6 +281,10 @@ class MobileController extends Controller
                 'retards' => $p->taches->filter->enRetard()->count(), 'fin' => $p->fin?->toDateString()])->values();
     }
 
+    /**
+     * Détail d'un projet visible ; chiffres financiers seulement avec le droit finances_projets.
+     * GET /api/projets/{projet}
+     */
     public function projet(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.precedente', 'jalons', 'budgets', 'factures']);
@@ -248,6 +309,10 @@ class MobileController extends Controller
         return $d;
     }
 
+    /**
+     * Change l'état d'une tâche (responsable ou qui modifie le projet).
+     * POST /api/taches/{tache}
+     */
     public function majTache(Request $r, Tache $tache)
     {
         abort_unless($tache->saisissablePar($r->user()), 403);
@@ -282,6 +347,10 @@ class MobileController extends Controller
             'heures_total' => round((float) $tache->temps->sum('heures'), 2)];
     }
 
+    /**
+     * Commente une tâche.
+     * POST /api/taches/{tache}/commentaires
+     */
     public function commenterTache(Request $r, Tache $tache)
     {
         $tache->load(['projet.tiers', 'commentaires']);
@@ -291,6 +360,10 @@ class MobileController extends Controller
         return response()->json(['ok' => true], 201);
     }
 
+    /**
+     * Saisit du temps passé sur une tâche.
+     * POST /api/taches/{tache}/temps
+     */
     public function tempsTache(Request $r, Tache $tache)
     {
         TacheController::ajouterTemps($r, $tache);
@@ -298,6 +371,10 @@ class MobileController extends Controller
         return response()->json(['ok' => true], 201);
     }
 
+    /**
+     * Ajoute une photo d'intervention à une tâche.
+     * POST /api/taches/{tache}/photos
+     */
     public function photoTache(Request $r, Tache $tache)
     {
         $p = TacheController::ajouterPhoto($r, $tache);
@@ -305,6 +382,10 @@ class MobileController extends Controller
         return response()->json(['ok' => true, 'id' => $p->id, 'message' => 'Photo ajoutée.'], 201);
     }
 
+    /**
+     * « Mes tâches » groupées par urgence.
+     * GET /api/mes-taches
+     */
     public function mesTaches(Request $r)
     {
         $d = TacheController::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes'));
@@ -322,6 +403,10 @@ class MobileController extends Controller
             ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect'][$m[1]], 'id' => (int) $m[2]] : null;
     }
 
+    /**
+     * Échéances du mois (ses échéances, ou celles de l'équipe avec le droit calendrier_equipe).
+     * GET /api/calendrier
+     */
     public function calendrier(Request $r)
     {
         $mois = preg_match('/^\d{4}-\d{2}$/', (string) $r->query('mois')) ? Carbon::parse($r->query('mois').'-01') : today()->startOfMonth();
@@ -331,6 +416,10 @@ class MobileController extends Controller
             'evenements' => $ev->sortBy('jour')->values()->map(fn ($e) => ['jour' => $e['jour'], 'type' => $e['type'], 'texte' => $e['texte'], 'ton' => $e['ton'], 'cible' => self::cible($e['lien'])])];
     }
 
+    /**
+     * Recherche globale, limitée aux droits de l'utilisateur.
+     * GET /api/recherche
+     */
     public function recherche(Request $r)
     {
         $groupes = RechercheController::chercher($r->user(), trim((string) $r->query('q')));
@@ -339,6 +428,10 @@ class MobileController extends Controller
             'resultats' => $lignes->map(fn ($l) => ['titre' => $l['titre'], 'detail' => $l['detail'], 'cible' => self::cible($l['lien'])])->values()])->values();
     }
 
+    /**
+     * Charge de travail par personne.
+     * GET /api/charge
+     */
     public function charge(Request $r)
     {
         abort_unless($r->user()->peut('charge'), 403);

@@ -11,8 +11,10 @@ use App\Models\User;
 use App\Support\Erp;
 use Illuminate\Http\Request;
 
+/** Prospects, clients et fournisseurs : fiches, échanges, relances, documents, rapports commerciaux. */
 class ProspectController extends Controller
 {
+    /** Requête de base de la liste : fiches visibles par l'utilisateur, avec les filtres de l'écran. */
     private function filtre(Request $r)
     {
         return Tiers::visibles($r->user())->with(['commercial', 'relances' => fn ($q) => $q->where('fait', false)->orderBy('echeance')])
@@ -28,6 +30,10 @@ class ProspectController extends Controller
             ->orderByDesc('id');
     }
 
+    /**
+     * Liste des prospects, clients et fournisseurs (30 par page) avec compteurs.
+     * GET /prospects
+     */
     public function index(Request $r)
     {
         return view('prospects.index', [
@@ -40,6 +46,10 @@ class ProspectController extends Controller
         ]);
     }
 
+    /**
+     * Export CSV de la liste filtrée.
+     * GET /prospects/export
+     */
     public function export(Request $r)
     {
         $lignes = $this->filtre($r)->get();
@@ -90,11 +100,13 @@ class ProspectController extends Controller
         return back()->with('ok', "{$ajoutes} prospect(s) importé(s), {$ignores} doublon(s) ignoré(s).");
     }
 
+    /** Normalise un numéro de téléphone (chiffres et + seulement) pour comparer les doublons. */
     private static function tel(?string $t): ?string
     {
         return $t ? preg_replace('/[^\d+]/', '', $t) : null;
     }
 
+    /** Cherche les fiches existantes de même nom ou même téléphone. */
     private function doublons(array $d, ?int $sauf = null)
     {
         return Tiers::where(function ($q) use ($d) {
@@ -108,6 +120,7 @@ class ProspectController extends Controller
         })->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->limit(5)->get();
     }
 
+    /** Valide les champs d'une fiche (partagé avec l'API mobile). */
     public static function donnees(Request $r): array
     {
         $d = $r->validate([
@@ -125,11 +138,19 @@ class ProspectController extends Controller
         return $d;
     }
 
+    /**
+     * Formulaire de nouvelle fiche.
+     * GET /prospects/nouveau
+     */
     public function create()
     {
         return view('prospects.form', ['t' => new Tiers(['type' => 'prospect']), 'doublons' => collect(), 'commerciaux' => User::where('actif', true)->orderBy('name')->get()]);
     }
 
+    /**
+     * Crée une fiche ; affiche d'abord les doublons possibles, sauf si l'utilisateur confirme.
+     * POST /prospects
+     */
     public function store(Request $r)
     {
         $d = self::donnees($r);
@@ -146,6 +167,10 @@ class ProspectController extends Controller
         return redirect("/prospects/{$t->id}")->with('ok', 'Fiche créée.');
     }
 
+    /**
+     * Fiche client ou prospect : échanges, relances, opportunités, documents.
+     * GET /prospects/{tiers}
+     */
     public function show(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->visiblePar($r->user()), 403);
@@ -154,6 +179,10 @@ class ProspectController extends Controller
         return view('prospects.show', ['t' => $tiers, 'modifiable' => $tiers->modifiablePar($r->user()), 'commerciaux' => User::where('actif', true)->orderBy('name')->get()]);
     }
 
+    /**
+     * Modifie une fiche.
+     * POST /prospects/{tiers}
+     */
     public function update(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -163,6 +192,10 @@ class ProspectController extends Controller
         return back()->with('ok', 'Fiche mise à jour.');
     }
 
+    /**
+     * Ajoute un échange (appel, visite, e-mail…) à l'historique.
+     * POST /prospects/{tiers}/interactions
+     */
     public function interaction(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -172,6 +205,10 @@ class ProspectController extends Controller
         return back()->with('ok', 'Échange enregistré.');
     }
 
+    /**
+     * Planifie une prochaine action.
+     * POST /prospects/{tiers}/relances
+     */
     public function relance(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -181,6 +218,10 @@ class ProspectController extends Controller
         return back()->with('ok', 'Relance planifiée.');
     }
 
+    /**
+     * Marque une relance comme faite.
+     * POST /relances/{relance}/fait
+     */
     public function relanceFaite(Request $r, Relance $relance)
     {
         abort_unless($relance->tiers->modifiablePar($r->user()), 403);
@@ -189,6 +230,10 @@ class ProspectController extends Controller
         return back()->with('ok', 'Relance marquée comme faite.');
     }
 
+    /**
+     * Joint un document à la fiche.
+     * POST /prospects/{tiers}/documents
+     */
     public function document(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -199,6 +244,10 @@ class ProspectController extends Controller
         return back()->with('ok', 'Document ajouté.');
     }
 
+    /**
+     * Rapports commerciaux : conversion, chiffre gagné, activité par commercial (limités à son périmètre).
+     * GET /prospects/rapports
+     */
     public function rapports(Request $r)
     {
         $du = $r->input('du', today()->startOfYear()->toDateString());

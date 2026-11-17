@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
 /** Recherche globale, limitée à ce que le profil a le droit de voir. */
 class RechercheController extends Controller
 {
+    /** GET /recherche — résultats regroupés par type, limités à ce que l'utilisateur a le droit de voir. */
     public function __invoke(Request $r)
     {
         $q = trim((string) $r->query('q'));

@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Storage;
 /** Les fichiers ne sont jamais publics : chaque téléchargement vérifie les droits. */
 class FichierController extends Controller
 {
+    /**
+     * Télécharge (ou affiche avec ?voir=1) un document de projet, de tâche ou de fiche client, après contrôle de visibilité.
+     * GET /api/documents/{document} ; GET /documents/{document}
+     */
     public function document(Request $r, Document $document)
     {
         $u = $r->user();
@@ -23,6 +27,10 @@ class FichierController extends Controller
         return $r->boolean('voir') ? Storage::response($document->fichier) : Storage::download($document->fichier, $document->nom);
     }
 
+    /**
+     * Affiche le justificatif d'une opération de trésorerie.
+     * GET /justificatifs/{operation}
+     */
     public function justificatif(Operation $operation)
     {
         abort_unless($operation->justificatif, 404);

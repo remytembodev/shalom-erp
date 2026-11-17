@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Courrier reçu (CE-…) ou envoyé (CS-…) : numéro de registre, circuit d'annotations, réponses liées.
+ * Règles de visibilité : visiblePar, traitablePar, annotablePar, reaffectablePar ; le confidentiel est réservé à la direction.
+ */
 class Courrier extends Model
 {
     public const TYPES = ['Lettre', 'Facture', 'Bon de commande', "Appel d'offres", 'Contrat', 'Courrier officiel', 'Réclamation', 'Invitation', 'Autre'];
@@ -25,16 +29,19 @@ class Courrier extends Model
 
     protected $casts = ['date' => 'date', 'date_document' => 'date', 'echeance' => 'date', 'traite_le' => 'date', 'confidentiel' => 'boolean'];
 
+    // --- Relations ---
     public function tiers()
     {
         return $this->belongsTo(Tiers::class);
     }
 
+    /** Personne à qui le courrier est confié (colonne affecte_a). */
     public function responsable()
     {
         return $this->belongsTo(User::class, 'affecte_a');
     }
 
+    /** Personne qui a enregistré le courrier. */
     public function auteur()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -55,11 +62,13 @@ class Courrier extends Model
         return $this->hasMany(CourrierAnnotation::class)->orderBy('id');
     }
 
+    /** Courrier auquel celui-ci répond (colonne reponse_a). */
     public function origine()
     {
         return $this->belongsTo(Courrier::class, 'reponse_a');
     }
 
+    /** Courriers qui répondent à celui-ci. */
     public function reponses()
     {
         return $this->hasMany(Courrier::class, 'reponse_a');
@@ -74,16 +83,19 @@ class Courrier extends Model
         return $prefixe.str_pad((string) ((int) substr((string) $dernier, -4) + 1), 4, '0', STR_PAD_LEFT);
     }
 
+    /** Nom affiché du correspondant : la fiche liée, sinon le nom saisi. */
     public function nomCorrespondant(): string
     {
         return $this->tiers?->nom ?? $this->correspondant ?? '—';
     }
 
+    /** Vrai tant qu'un courrier reçu n'est pas traité, ou qu'un courrier sortant n'est pas envoyé. */
     public function enAttente(): bool
     {
         return $this->sens === 'entrant' ? in_array($this->statut, ['À traiter', 'En cours'], true) : $this->statut === 'À envoyer';
     }
 
+    /** En attente et échéance dépassée. */
     public function enRetard(): bool
     {
         return $this->enAttente() && $this->echeance && $this->echeance->lt(today());
@@ -107,6 +119,7 @@ class Courrier extends Model
         return $this->annotablePar($u) || ($this->visiblePar($u) && $u->peut('courrier', 'w'));
     }
 
+    /** Qui voit ce courrier : son auteur, la personne à qui il est confié, le chef du service ; confidentiel : direction et admin seulement ; sinon les membres du service, ou tout le registre avec le droit en écriture. */
     public function visiblePar(User $u): bool
     {
         if (! $u->peut('courrier')) {

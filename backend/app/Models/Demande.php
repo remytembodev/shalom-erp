@@ -6,6 +6,9 @@ use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Demande de dépense : en attente, approuvée, rejetée puis décaissée. Les règles de séparation des tâches sont dans refusValidation et refusDecaissement.
+ */
 class Demande extends Model
 {
     protected $table = 'demandes';
@@ -14,11 +17,13 @@ class Demande extends Model
 
     protected $casts = ['date' => 'date', 'montant' => 'float'];
 
+    // --- Relations ---
     public function demandeur()
     {
         return $this->belongsTo(User::class, 'demandeur_id');
     }
 
+    /** Personne qui a approuvé ou rejeté la demande. */
     public function valideur()
     {
         return $this->belongsTo(User::class, 'valideur_id');
@@ -34,6 +39,7 @@ class Demande extends Model
         return $this->belongsTo(Categorie::class);
     }
 
+    /** Sortie de trésorerie créée au décaissement. */
     public function operation()
     {
         return $this->belongsTo(Operation::class);

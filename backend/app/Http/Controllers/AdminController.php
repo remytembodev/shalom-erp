@@ -17,8 +17,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
+/**
+ * Administration : comptes, services internes, paramètres, catalogue, droits et journal (profil Administrateur).
+ */
 class AdminController extends Controller
 {
+    /**
+     * Écran d'administration : utilisateurs, services internes, paramètres de l'entreprise, catalogue et catégories.
+     * GET /admin
+     */
     public function index()
     {
         return view('admin.index', ['utilisateurs' => User::orderBy('name')->get(), 'params' => Erp::params(),
@@ -26,6 +33,10 @@ class AdminController extends Controller
             'services' => Service::orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get()]);
     }
 
+    /**
+     * Crée un compte utilisateur (profil, service, mot de passe initial).
+     * POST /admin/utilisateurs
+     */
     public function utilisateur(Request $r)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'email' => 'required|email|max:190|unique:users,email',
@@ -38,6 +49,10 @@ class AdminController extends Controller
         return back()->with('ok', 'Utilisateur créé.');
     }
 
+    /**
+     * Modifie un compte ; une désactivation ou un nouveau mot de passe coupe ses sessions et ses jetons mobiles.
+     * POST /admin/utilisateurs/{user}
+     */
     public function majUtilisateur(Request $r, User $user)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'role' => ['required', Rule::in(array_keys(User::ROLES))],
@@ -72,6 +87,10 @@ class AdminController extends Controller
         return back()->with('ok', "Double authentification de {$user->name} réinitialisée : à sa prochaine connexion, il devra la configurer à nouveau.");
     }
 
+    /**
+     * Envoie un e-mail de test à l'administrateur pour vérifier la configuration d'envoi.
+     * POST /admin/email-test
+     */
     public function emailTest(Request $r)
     {
         $ok = Notifier::envoyer($r->user()->email, new MessageErp(
@@ -85,6 +104,10 @@ class AdminController extends Controller
             : "E-mail de test envoyé à {$r->user()->email}.");
     }
 
+    /**
+     * Enregistre les paramètres de l'entreprise (coordonnées, mentions, seuil de validation, taux par défaut…).
+     * POST /admin/parametres
+     */
     public function parametres(Request $r)
     {
         $d = $r->validate(['entreprise' => 'required|string|max:190', 'adresse' => 'nullable|string|max:250', 'telephone' => 'nullable|string|max:60',
@@ -102,6 +125,10 @@ class AdminController extends Controller
         return back()->with('ok', 'Paramètres enregistrés.');
     }
 
+    /**
+     * Ajoute un service au catalogue (utilisé dans les devis et factures).
+     * POST /admin/services
+     */
     public function service(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:190', 'prix' => 'required', 'devise' => 'required|in:USD,CDF']);
@@ -110,6 +137,10 @@ class AdminController extends Controller
         return back()->with('ok', 'Service ajouté au catalogue.');
     }
 
+    /**
+     * Ajoute une catégorie de recette ou de dépense pour la trésorerie.
+     * POST /admin/categories
+     */
     public function categorie(Request $r)
     {
         Categorie::create($r->validate(['nom' => 'required|string|max:120', 'sens' => 'required|in:recette,depense']));
@@ -117,6 +148,10 @@ class AdminController extends Controller
         return back()->with('ok', 'Catégorie ajoutée.');
     }
 
+    /**
+     * Journal des actions sensibles (qui a fait quoi), avec recherche.
+     * GET /admin/journal
+     */
     public function journal(Request $r)
     {
         return view('admin.journal', ['lignes' => Journal::with('user')
@@ -148,6 +183,10 @@ class AdminController extends Controller
         return back()->with('ok', 'Service « '.$dep->nom.' » créé.');
     }
 
+    /**
+     * Renomme un service interne ou change son chef.
+     * POST /admin/departements/{departement}
+     */
     public function majDepartement(Request $r, Departement $departement)
     {
         $d = $r->validate(['nom' => ['required', 'string', 'max:120', Rule::unique('departements', 'nom')->ignore($departement->id)],
@@ -168,6 +207,10 @@ class AdminController extends Controller
         return view('admin.droits', ['matrice' => Permissions::matrice(), 'modifie' => DB::table('permissions')->exists()]);
     }
 
+    /**
+     * Enregistre la matrice des droits modifiée et trace chaque changement dans le journal.
+     * POST /admin/droits
+     */
     public function enregistrerDroits(Request $r)
     {
         $r->validate(['droits' => 'required|array']);
@@ -189,6 +232,10 @@ class AdminController extends Controller
         return back()->with('ok', $changes ? count($changes).' droit(s) modifié(s).' : 'Aucun changement.');
     }
 
+    /**
+     * Revient aux droits par défaut définis dans App\Support\Permissions.
+     * POST /admin/droits/reinitialiser
+     */
     public function reinitialiserDroits()
     {
         Permissions::reinitialiser();

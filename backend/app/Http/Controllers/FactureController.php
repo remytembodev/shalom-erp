@@ -14,8 +14,13 @@ use App\Support\Erp;
 use App\Support\Vente;
 use Illuminate\Http\Request;
 
+/** Factures clients et encaissements. */
 class FactureController extends Controller
 {
+    /**
+     * Liste des factures, filtrable par statut (payée, en retard…).
+     * GET /factures
+     */
     public function index(Request $r)
     {
         $factures = Facture::with('tiers')->orderByDesc('id')->get()
@@ -44,6 +49,10 @@ class FactureController extends Controller
         return view('tresorerie.facture-form', ['pre' => $pre, 'clients' => Tiers::whereIn('type', ['client', 'prospect'])->orderBy('nom')->get()]);
     }
 
+    /**
+     * Crée une facture et ses lignes (éventuellement pour un jalon de projet).
+     * POST /factures
+     */
     public function store(Request $r)
     {
         $d = $r->validate([
@@ -66,6 +75,10 @@ class FactureController extends Controller
         return redirect("/factures/{$f->id}")->with('ok', "Facture {$f->numero} créée.");
     }
 
+    /**
+     * Fiche d'une facture : lignes, paiements reçus, reste à encaisser.
+     * GET /factures/{facture}
+     */
     public function show(Facture $facture)
     {
         $facture->load(['lignes', 'tiers', 'projet']);
@@ -73,6 +86,10 @@ class FactureController extends Controller
         return view('tresorerie.facture', ['f' => $facture, 'paiements' => $facture->paiements()->with('compte')->orderBy('date')->get(), 'comptes' => Compte::orderBy('nom')->get()]);
     }
 
+    /**
+     * Enregistre un encaissement sur la facture (crée l'opération de trésorerie et le reçu).
+     * POST /factures/{facture}/paiements
+     */
     public function paiement(Request $r, Facture $facture)
     {
         abort_if($facture->annulee, 422, 'Facture annulée.');
@@ -83,6 +100,10 @@ class FactureController extends Controller
         return redirect("/factures/{$facture->id}")->with('ok', 'Paiement enregistré.')->with('recu', $op->id);
     }
 
+    /**
+     * Annule une facture sans paiement et libère le jalon associé.
+     * POST /factures/{facture}/annuler
+     */
     public function annuler(Facture $facture)
     {
         abort_if($facture->paye() > 0, 422, 'Annulez d\'abord les paiements reçus sur cette facture.');
@@ -93,6 +114,10 @@ class FactureController extends Controller
         return back()->with('ok', 'Facture annulée.');
     }
 
+    /**
+     * Reçu d'un paiement (version écran).
+     * GET /recus/{operation}
+     */
     public function recu(Operation $operation)
     {
         abort_unless($operation->facture_id, 404);

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\File;
  */
 class DeploiementController extends Controller
 {
+    /** Contrôle le jeton DEPLOY_TOKEN (en-tête ou paramètre) ; répond 404 s'il manque ou est faux. */
     private function verifier(Request $r): void
     {
         $attendu = (string) config('app.deploy_token');
@@ -21,6 +22,10 @@ class DeploiementController extends Controller
         abort_unless(strlen($attendu) >= 20 && hash_equals($attendu, $recu), 404);
     }
 
+    /**
+     * Mise à jour sur hébergement mutualisé : dossiers, clé de chiffrement, migrations, données de référence.
+     * GET|POST /api/deploiement
+     */
     public function installer(Request $r)
     {
         $this->verifier($r);
@@ -45,6 +50,10 @@ class DeploiementController extends Controller
         return ['ok' => true, 'cle_creee' => $nouvelleCle, 'migrations' => preg_split('/\R/', $migrations), 'php' => PHP_VERSION, 'base' => config('database.default')];
     }
 
+    /**
+     * Tâches planifiées appelées par l'hébergeur : récapitulatif quotidien et nettoyage des jetons expirés.
+     * GET|POST /api/planificateur
+     */
     public function planificateur(Request $r)
     {
         $this->verifier($r);

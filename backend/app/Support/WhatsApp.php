@@ -14,11 +14,13 @@ use Illuminate\Support\Facades\Log;
  */
 class WhatsApp
 {
+    /** Mode d'envoi : log (rien n'est envoyé) ou meta (API WhatsApp Business). */
     public static function mode(): string
     {
         return (string) config('services.whatsapp.mode', 'log');
     }
 
+    /** Vrai si l'envoi réel est configuré (mode meta, jeton et identifiant du numéro). */
     public static function configure(): bool
     {
         return self::mode() === 'meta' && config('services.whatsapp.token') && config('services.whatsapp.numero_id');
@@ -39,6 +41,7 @@ class WhatsApp
         return mb_strimwidth(trim(preg_replace('/\s+/u', ' ', $texte)), 0, $max, '…');
     }
 
+    /** Envoie un message modèle WhatsApp ; renvoie faux sans erreur si l'envoi n'est pas possible. */
     public static function envoyer(?string $numero, string $titre, string $texte): bool
     {
         $numero = self::numero($numero);

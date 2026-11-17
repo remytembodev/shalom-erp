@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Compte de trésorerie : caisse, banque ou mobile money, dans une devise (USD ou CDF). */
 class Compte extends Model
 {
     protected $table = 'comptes';
@@ -16,6 +17,7 @@ class Compte extends Model
 
     protected $casts = ['solde_initial' => 'float', 'seuil' => 'float'];
 
+    // --- Relations ---
     public function operations()
     {
         return $this->hasMany(Operation::class);
@@ -32,6 +34,7 @@ class Compte extends Model
         return round($this->solde_initial + (float) $q->selectRaw("COALESCE(SUM(CASE WHEN sens = 'entree' THEN montant ELSE -montant END), 0) s")->value('s'), 2);
     }
 
+    /** Vrai si le solde est passé sous le seuil d'alerte du compte. */
     public function sousSeuil(): bool
     {
         return $this->seuil !== null && $this->solde() < $this->seuil;

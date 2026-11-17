@@ -19,6 +19,7 @@ class Notifier
             ->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->get();
     }
 
+    /** Prévient plusieurs utilisateurs (e-mail et WhatsApp selon leurs préférences) ; renvoie le nombre de personnes prévenues. */
     public static function utilisateurs(iterable $users, MessageErp $message): int
     {
         $n = 0;
@@ -59,6 +60,7 @@ class Notifier
         return WhatsApp::nettoyer($texte, 680).($m->lien ? ' '.$m->lien : '');
     }
 
+    /** Envoie un e-mail ; une erreur d'envoi est écrite dans le journal du serveur sans bloquer l'action. */
     public static function envoyer(string $adresse, MessageErp $message): bool
     {
         try {
@@ -72,6 +74,7 @@ class Notifier
         }
     }
 
+    /** Adresse complète d'une page, pour les liens des e-mails. */
     public static function url(string $chemin): string
     {
         return rtrim(config('app.url'), '/').$chemin;
@@ -79,6 +82,7 @@ class Notifier
 
     // --- Événements ---
 
+    /** Prévient les valideurs d'une demande en attente. */
     public static function demandeCreee(Demande $d): void
     {
         if ($d->statut !== 'En attente') {
@@ -92,6 +96,7 @@ class Notifier
         ));
     }
 
+    /** Prévient le demandeur de la décision. */
     public static function demandeDecidee(Demande $d): void
     {
         $d->loadMissing(['demandeur', 'valideur']);
@@ -111,6 +116,7 @@ class Notifier
         }
     }
 
+    /** Prévient les profils financier et admin qu'un jalon atteint est à facturer. */
     public static function jalonAtteint(Jalon $j): void
     {
         if ($j->montant <= 0 || $j->facture_id) {

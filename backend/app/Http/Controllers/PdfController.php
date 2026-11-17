@@ -16,21 +16,28 @@ use Illuminate\Support\Str;
 /** Génération des PDF (devis, facture, reçu, rapport de projet) et envoi au client par e-mail. */
 class PdfController extends Controller
 {
+    /** Génère le PDF d'un devis (aussi utilisé pour l'envoi par e-mail). */
     public static function devisPdf(Devis $d): string
     {
         return Pdf::loadView('pdf.devis', ['d' => $d->load(['lignes', 'tiers', 'opportunite'])])->setPaper('a4')->output();
     }
 
+    /** Génère le PDF d'une facture (aussi utilisé pour l'envoi par e-mail). */
     public static function facturePdf(Facture $f): string
     {
         return Pdf::loadView('pdf.facture', ['f' => $f->load(['lignes', 'tiers', 'projet'])])->setPaper('a4')->output();
     }
 
+    /** Réponse HTTP qui affiche un PDF dans le navigateur. */
     private static function telecharger(string $pdf, string $nom)
     {
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$nom.'"']);
     }
 
+    /**
+     * PDF d'un devis.
+     * GET /devis/{devis}/pdf
+     */
     public function devis(Request $r, Devis $devis)
     {
         abort_unless($devis->tiers->visiblePar($r->user()), 403);
@@ -38,11 +45,19 @@ class PdfController extends Controller
         return self::telecharger(self::devisPdf($devis), "Devis-{$devis->numero}.pdf");
     }
 
+    /**
+     * PDF d'une facture.
+     * GET /factures/{facture}/pdf
+     */
     public function facture(Facture $facture)
     {
         return self::telecharger(self::facturePdf($facture), "Facture-{$facture->numero}.pdf");
     }
 
+    /**
+     * PDF du reçu d'un paiement (format A5).
+     * GET /recus/{operation}/pdf
+     */
     public function recu(Operation $operation)
     {
         abort_unless($operation->facture_id, 404);
@@ -52,6 +67,10 @@ class PdfController extends Controller
         return self::telecharger($pdf, "Recu-{$operation->id}.pdf");
     }
 
+    /**
+     * Rapport d'avancement d'un projet en PDF ; les coûts internes seulement pour qui y a droit.
+     * GET /projets/{projet}/rapport/pdf
+     */
     public function rapport(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'chef', 'taches.phase', 'jalons', 'budgets', 'factures']);
@@ -61,6 +80,7 @@ class PdfController extends Controller
         return self::telecharger($pdf, 'Rapport-'.Str::slug($projet->nom).'.pdf');
     }
 
+    /** Envoie un PDF par e-mail au client avec un message, et trace l'envoi. */
     private function envoyer(Request $r, string $sujet, string $intro, string $pdf, string $nom, string $entite, int $id)
     {
         $d = $r->validate(['email' => 'required|email', 'message' => 'nullable|string|max:2000']);
@@ -74,6 +94,10 @@ class PdfController extends Controller
         return back()->with('ok', "Envoyé à {$d['email']} avec le PDF en pièce jointe.");
     }
 
+    /**
+     * Envoie le devis par e-mail.
+     * POST /devis/{devis}/envoyer
+     */
     public function envoyerDevis(Request $r, Devis $devis)
     {
         abort_unless($devis->tiers->modifiablePar($r->user()), 403);
@@ -91,6 +115,10 @@ class PdfController extends Controller
         return $retour;
     }
 
+    /**
+     * Envoie la facture par e-mail.
+     * POST /factures/{facture}/envoyer
+     */
     public function envoyerFacture(Request $r, Facture $facture)
     {
         abort_if($facture->annulee, 422, 'Facture annulée.');

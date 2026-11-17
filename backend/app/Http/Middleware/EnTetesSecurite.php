@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** En-têtes de protection du navigateur sur toutes les réponses ; le serveur n'annonce ni sa technologie ni sa version. */
 class EnTetesSecurite
 {
+    /** Ajoute les en-têtes de sécurité à chaque réponse. */
     public function handle(Request $request, Closure $next): Response
     {
         $reponse = $next($request);

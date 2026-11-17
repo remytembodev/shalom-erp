@@ -24,16 +24,19 @@ class MessageErp extends Mailable
         public ?string $nomPdf = null,
     ) {}
 
+    /** Objet de l'e-mail, suivi du nom de l'entreprise. */
     public function envelope(): Envelope
     {
         return new Envelope(subject: $this->sujet.' — '.Erp::param('entreprise'));
     }
 
+    /** Gabarits HTML et texte du message. */
     public function content(): Content
     {
         return new Content(view: 'emails.message', text: 'emails.message-texte');
     }
 
+    /** PDF joint éventuel (devis, facture). */
     public function attachments(): array
     {
         return $this->pdf ? [Attachment::fromData(fn () => $this->pdf, $this->nomPdf)->withMime('application/pdf')] : [];

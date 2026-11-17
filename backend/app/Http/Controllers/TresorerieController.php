@@ -20,8 +20,10 @@ use App\Support\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
+/** Trésorerie : comptes, opérations, transferts, taux, clôtures de caisse, échéancier, prévisionnel et rapports. */
 class TresorerieController extends Controller
 {
+    /** Listes des formulaires : comptes, catégories, projets en cours. */
     private function listes(): array
     {
         return [
@@ -30,6 +32,10 @@ class TresorerieController extends Controller
         ];
     }
 
+    /**
+     * Trésorerie : soldes par compte, flux de la période, factures à recouvrer, dernières opérations.
+     * GET /tresorerie
+     */
     public function index()
     {
         $listes = $this->listes();
@@ -62,6 +68,7 @@ class TresorerieController extends Controller
         ]);
     }
 
+    /** Requête de base de la liste des opérations avec les filtres de l'écran. */
     private function filtre(Request $r)
     {
         return Operation::with(['compte', 'categorie', 'projet', 'tiers', 'user'])
@@ -74,6 +81,10 @@ class TresorerieController extends Controller
             ->orderByDesc('date')->orderByDesc('id');
     }
 
+    /**
+     * Journal des opérations (filtres, pagination) ou export CSV.
+     * GET /tresorerie/operations
+     */
     public function operations(Request $r)
     {
         if ($r->query('format') === 'csv') {
@@ -95,6 +106,10 @@ class TresorerieController extends Controller
         return view('tresorerie.operations', $this->listes() + ['ops' => $this->filtre($r)->paginate(40)->withQueryString()]);
     }
 
+    /**
+     * Enregistre une entrée ou une sortie ; justificatif obligatoire pour une sortie directe si le paramètre est actif.
+     * POST /tresorerie/operations
+     */
     public function storeOperation(Request $r)
     {
         $d = $r->validate([
@@ -121,6 +136,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Opération enregistrée.');
     }
 
+    /**
+     * Annule une opération par une écriture inverse (rien n'est jamais effacé).
+     * POST /tresorerie/operations/{operation}/annuler
+     */
     public function annuler(Request $r, Operation $operation)
     {
         $d = $r->validate(['motif' => 'required|string|max:200']);
@@ -129,6 +148,10 @@ class TresorerieController extends Controller
         return back()->with('ok', "Écriture n° {$operation->id} annulée par une écriture inverse.");
     }
 
+    /**
+     * Transfert entre deux comptes, avec conversion si les devises diffèrent.
+     * POST /tresorerie/transferts
+     */
     public function transfert(Request $r)
     {
         $d = $r->validate(['de_id' => 'required|exists:comptes,id', 'vers_id' => 'required|exists:comptes,id', 'montant' => 'required',
@@ -139,6 +162,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Transfert enregistré.');
     }
 
+    /**
+     * Enregistre le taux de change du jour (1 USD en CDF).
+     * POST /tresorerie/taux
+     */
     public function taux(Request $r)
     {
         $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required']);
@@ -150,6 +177,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Taux du jour enregistré.');
     }
 
+    /**
+     * Crée un compte de trésorerie (caisse, banque, mobile money) avec son solde d'ouverture.
+     * POST /tresorerie/comptes
+     */
     public function compte(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:120', 'type' => 'required|in:caisse,banque,mobile_money', 'devise' => 'required|in:USD,CDF',
@@ -161,6 +192,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Compte créé.');
     }
 
+    /**
+     * Clôtures de caisse : historique et formulaire de comptage.
+     * GET /tresorerie/clotures
+     */
     public function clotures()
     {
         return view('tresorerie.clotures', [
@@ -169,6 +204,10 @@ class TresorerieController extends Controller
         ]);
     }
 
+    /**
+     * Clôture une caisse : solde compté, écart et justification.
+     * POST /tresorerie/clotures
+     */
     public function cloturer(Request $r)
     {
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'date' => 'required|date|before_or_equal:today', 'compte_reel' => 'required', 'justification' => 'nullable|string|max:250']);
@@ -185,6 +224,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Clôture enregistrée.');
     }
 
+    /**
+     * Échéancier : créances clients par ancienneté et dettes fournisseurs.
+     * GET /tresorerie/echeancier
+     */
     public function echeancier()
     {
         $factures = Facture::with('tiers')->where('annulee', false)->orderBy('echeance')->get()->filter(fn ($f) => $f->reste() > 0.005);
@@ -202,6 +245,10 @@ class TresorerieController extends Controller
         ]);
     }
 
+    /**
+     * Enregistre une dette fournisseur à payer.
+     * POST /tresorerie/dettes
+     */
     public function dette(Request $r)
     {
         $d = $r->validate(['tiers_id' => 'nullable|exists:tiers,id', 'libelle' => 'required|string|max:190', 'montant' => 'required', 'devise' => 'required|in:USD,CDF',
@@ -213,6 +260,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Dette fournisseur enregistrée.');
     }
 
+    /**
+     * Paie une dette depuis un compte (crée la sortie de trésorerie).
+     * POST /tresorerie/dettes/{dette}/payer
+     */
     public function payerDette(Request $r, Dette $dette)
     {
         abort_if($dette->payee, 422, 'Dette déjà payée.');
@@ -259,11 +310,19 @@ class TresorerieController extends Controller
         return $mois;
     }
 
+    /**
+     * Prévisionnel de trésorerie sur les prochains mois.
+     * GET /tresorerie/previsionnel
+     */
     public function previsionnel()
     {
         return view('tresorerie.previsionnel', ['mois' => self::previsionnelDonnees(), 'charges' => Charge::where('actif', true)->orderBy('libelle')->get()]);
     }
 
+    /**
+     * Ajoute une charge récurrente (loyer, salaires…) au prévisionnel.
+     * POST /tresorerie/charges
+     */
     public function charge(Request $r)
     {
         $d = $r->validate(['libelle' => 'required|string|max:190', 'montant' => 'required', 'devise' => 'required|in:USD,CDF']);
@@ -272,6 +331,10 @@ class TresorerieController extends Controller
         return back()->with('ok', 'Charge récurrente ajoutée.');
     }
 
+    /**
+     * Retire une charge récurrente du prévisionnel.
+     * POST /tresorerie/charges/{charge}/retirer
+     */
     public function retirerCharge(Charge $charge)
     {
         $charge->update(['actif' => false]);
@@ -292,6 +355,10 @@ class TresorerieController extends Controller
         return view('tresorerie.prevu-realise', ['mois' => $mois, 'debut' => $debut, 'recettes' => $lignes->where('categorie.sens', 'recette'), 'depenses' => $lignes->where('categorie.sens', 'depense')]);
     }
 
+    /**
+     * Enregistre les montants prévus par catégorie pour un mois (prévu / réalisé).
+     * POST /tresorerie/prevu-realise
+     */
     public function enregistrerPrevisions(Request $r)
     {
         $d = $r->validate(['mois' => ['required', 'regex:/^\d{4}-\d{2}$/'], 'prevu' => 'array']);
@@ -316,6 +383,10 @@ class TresorerieController extends Controller
         return redirect('/tresorerie/prevu-realise?mois='.$d['mois'])->with('ok', 'Prévisions enregistrées.');
     }
 
+    /**
+     * Rapports financiers d'une période : par catégorie, par projet, par compte.
+     * GET /tresorerie/rapports
+     */
     public function rapports(Request $r)
     {
         $du = $r->input('du', today()->startOfMonth()->toDateString());

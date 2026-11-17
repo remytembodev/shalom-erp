@@ -8,6 +8,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * Utilisateur : profil (role), service, double authentification, préférences de notification. Les droits sont lus dans App\Support\Permissions.
+ */
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
@@ -26,11 +29,13 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token', 'deux_facteurs_secret', 'deux_facteurs_secours'];
 
+    /** Conversions de colonnes (mot de passe haché, dates, booléens). */
     protected function casts(): array
     {
         return ['password' => 'hashed', 'actif' => 'boolean', 'verrou_jusqua' => 'datetime', 'deux_facteurs_actif_le' => 'datetime', 'notifications_email' => 'boolean', 'notifications_whatsapp' => 'boolean'];
     }
 
+    /** Vrai si le profil a le droit demandé : peut('stock') pour lire, peut('stock', 'w') pour modifier. */
     public function peut(string $module, string $niveau = 'r'): bool
     {
         $d = Permissions::droit($this->role, $module);
@@ -50,11 +55,13 @@ class User extends Authenticatable
         return Permissions::perimetre($this, $module);
     }
 
+    // --- Relations ---
     public function departement()
     {
         return $this->belongsTo(Departement::class);
     }
 
+    /** Nom lisible du profil. */
     public function libelleRole(): string
     {
         return self::ROLES[$this->role] ?? $this->role;

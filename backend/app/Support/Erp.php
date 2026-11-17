@@ -25,16 +25,19 @@ class Erp
 
     private static ?array $cache = null;
 
+    /** Tous les paramètres de l'entreprise (valeurs par défaut + base), mis en cache pour la requête. */
     public static function params(): array
     {
         return self::$cache ??= array_merge(self::DEFAUTS, Parametre::pluck('valeur', 'cle')->all());
     }
 
+    /** Valeur d'un paramètre. */
     public static function param(string $cle): string
     {
         return (string) (self::params()[$cle] ?? '');
     }
 
+    /** Enregistre un paramètre. */
     public static function definir(string $cle, ?string $valeur): void
     {
         Parametre::updateOrCreate(['cle' => $cle], ['valeur' => $valeur]);
@@ -49,11 +52,13 @@ class Erp
         return (float) ($t ?: (self::param('taux_defaut') ?: 2800));
     }
 
+    /** Convertit un montant en USD au taux du jour (ou d'une date). */
     public static function versUsd(float $montant, string $devise, ?string $date = null): float
     {
         return round($devise === 'USD' ? $montant : $montant / self::taux($date), 2);
     }
 
+    /** Convertit un montant d'une devise à l'autre (USD / CDF). */
     public static function convertir(float $montant, string $de, string $vers, ?string $date = null): float
     {
         if ($de === $vers) {
@@ -74,16 +79,19 @@ class Erp
         return sprintf('%s-%d-%04d', $prefixe, today()->year, $n);
     }
 
+    /** Formate un montant : 1 234,50 USD. */
     public static function fmt($montant, ?string $devise = null): string
     {
         return number_format((float) $montant, 2, ',', ' ').($devise ? ' '.$devise : '');
     }
 
+    /** Lit un nombre saisi à la française (virgule, espaces). */
     public static function nombre($v): float
     {
         return (float) str_replace([' ', "\u{a0}", ','], ['', '', '.'], (string) $v);
     }
 
+    /** Trace une action sensible dans le journal (utilisateur, objet, détail). */
     public static function journal(string $action, ?string $entite = null, ?int $id = null, ?string $detail = null): void
     {
         Journal::create([

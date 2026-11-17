@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 /** Registre du courrier entrant et sortant. */
 class CourrierController extends Controller
 {
+    /** Requête de base de la liste : courriers visibles par l'utilisateur, avec les filtres de l'écran. */
     private function filtre(Request $r)
     {
         $u = $r->user();
@@ -50,6 +51,7 @@ class CourrierController extends Controller
         return Departement::where('responsable_id', $u->id)->pluck('id')->push($u->departement_id)->filter()->unique()->values()->all();
     }
 
+    /** Listes des formulaires : services et leurs membres, projets, types et modes. */
     private function listes(): array
     {
         return [
@@ -59,6 +61,10 @@ class CourrierController extends Controller
         ];
     }
 
+    /**
+     * Registre du courrier (vues « confiés à moi », « mon service », etc.), ou export CSV si format=csv.
+     * GET /courriers
+     */
     public function index(Request $r)
     {
         if ($r->query('format') === 'csv') {
@@ -81,6 +87,7 @@ class CourrierController extends Controller
         ]);
     }
 
+    /** Règles de validation d'un courrier, partagées avec l'API mobile ; dépendent du sens (reçu ou envoyé). */
     public static function regles(?string $sens): array
     {
 
@@ -108,6 +115,10 @@ class CourrierController extends Controller
         ];
     }
 
+    /**
+     * Enregistre un courrier reçu ou envoyé (numéro CE-/CS- attribué automatiquement), éventuellement en réponse à un autre.
+     * POST /courriers
+     */
     public function store(Request $r)
     {
         $d = $r->validate(self::regles($r->input('sens')), [
@@ -164,6 +175,10 @@ class CourrierController extends Controller
         return $c;
     }
 
+    /**
+     * Fiche d'un courrier : copie, circuit d'annotations, réponses liées.
+     * GET /courriers/{courrier}
+     */
     public function show(Request $r, Courrier $courrier)
     {
         abort_unless($courrier->visiblePar($r->user()), 403);
@@ -172,6 +187,10 @@ class CourrierController extends Controller
         return view('courriers.show', $this->listes() + ['c' => $courrier]);
     }
 
+    /**
+     * Fait avancer le traitement (statut, notes) ; la modification complète exige le droit en écriture.
+     * POST /courriers/{courrier}
+     */
     public function update(Request $r, Courrier $courrier)
     {
         $u = $r->user();
@@ -214,6 +233,10 @@ class CourrierController extends Controller
         'echeance' => 'nullable|date',
     ];
 
+    /**
+     * La hiérarchie annote le courrier et peut le réaffecter à un service ou à une personne.
+     * POST /courriers/{courrier}/annoter
+     */
     public function annoter(Request $r, Courrier $courrier)
     {
         $u = $r->user();
@@ -299,6 +322,10 @@ class CourrierController extends Controller
         }
     }
 
+    /**
+     * Affiche la copie scannée du courrier (contrôle de visibilité).
+     * GET /courriers/{courrier}/fichier
+     */
     public function fichier(Request $r, Courrier $courrier)
     {
         abort_unless($courrier->fichier && $courrier->visiblePar($r->user()), 404);
@@ -306,6 +333,10 @@ class CourrierController extends Controller
         return Storage::response($courrier->fichier, $courrier->fichier_nom ?? basename($courrier->fichier));
     }
 
+    /**
+     * Joint ou remplace la copie scannée d'un courrier.
+     * POST /courriers/{courrier}/fichier
+     */
     public function joindre(Request $r, Courrier $courrier)
     {
         abort_unless($courrier->traitablePar($r->user()), 403);
@@ -317,6 +348,7 @@ class CourrierController extends Controller
         return back()->with('ok', 'Copie du courrier jointe.');
     }
 
+    /** Export CSV de la liste filtrée. */
     private function export(Request $r)
     {
         $lignes = $this->filtre($r)->get();

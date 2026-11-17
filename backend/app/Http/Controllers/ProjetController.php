@@ -15,8 +15,13 @@ use App\Support\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
+/** Projets : liste, fiche, tâches, phases, jalons, budget, documents et modèles. */
 class ProjetController extends Controller
 {
+    /**
+     * Liste des projets visibles par l'utilisateur, filtrable, 30 par page.
+     * GET /projets
+     */
     public function index(Request $r)
     {
         $projets = Projet::with(['tiers', 'chef', 'taches', 'budgets'])
@@ -30,11 +35,13 @@ class ProjetController extends Controller
         return view('projets.index', ['projets' => $projets]);
     }
 
+    /** Listes des formulaires : clients et utilisateurs actifs. */
     private function listes(): array
     {
         return ['clients' => Tiers::where('type', 'client')->orderBy('nom')->get(), 'utilisateurs' => User::where('actif', true)->orderBy('name')->get()];
     }
 
+    /** Valide les champs d'un projet. */
     private function donnees(Request $r): array
     {
         $d = $r->validate([
@@ -51,11 +58,19 @@ class ProjetController extends Controller
         return $d;
     }
 
+    /**
+     * Formulaire de création d'un projet (avec choix d'un modèle).
+     * GET /projets/nouveau
+     */
     public function create()
     {
         return view('projets.form', $this->listes() + ['p' => new Projet(['devise' => 'USD', 'statut' => 'En préparation']), 'modeles' => Modele::orderBy('nom')->get()]);
     }
 
+    /**
+     * Crée un projet, éventuellement à partir d'un modèle (phases, tâches, budgets, jalons).
+     * POST /projets
+     */
     public function store(Request $r)
     {
         $r->validate(['modele_id' => 'nullable|exists:modeles,id']);
@@ -94,6 +109,10 @@ class ProjetController extends Controller
         return back()->with('ok', "Modèle « {$d['nom']} » enregistré. Il est proposé à la création d'un projet.");
     }
 
+    /**
+     * Supprime un modèle de projet.
+     * POST /modeles/{modele}/supprimer
+     */
     public function supprimerModele(Modele $modele)
     {
         $modele->delete();
@@ -101,6 +120,7 @@ class ProjetController extends Controller
         return back()->with('ok', 'Modèle supprimé.');
     }
 
+    /** Recopie le contenu d'un modèle dans un projet en recalculant les dates. */
     public static function appliquerModele(Projet $p, Modele $m): void
     {
         $c = $m->contenu;
@@ -129,6 +149,7 @@ class ProjetController extends Controller
         }
     }
 
+    /** Charge un projet et ses relations après contrôle de visibilité. */
     private function charger(Request $r, Projet $projet): Projet
     {
         $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.phase', 'jalons.facture', 'budgets', 'documents.user', 'factures']);
@@ -152,6 +173,10 @@ class ProjetController extends Controller
             'marge' => round($facture - $depenses, 2), 'alerte' => $p->alerteBudget()];
     }
 
+    /**
+     * Fiche projet : tâches, documents, jalons, budget et finances selon les droits.
+     * GET /projets/{projet}
+     */
     public function show(Request $r, Projet $projet)
     {
         $p = $this->charger($r, $projet);
@@ -159,6 +184,10 @@ class ProjetController extends Controller
         return view('projets.show', $this->listes() + ['p' => $p, 'fin' => self::finances($p), 'modifiable' => $p->modifiablePar($r->user())]);
     }
 
+    /**
+     * Tableau des tâches par état.
+     * GET /projets/{projet}/kanban
+     */
     public function kanban(Request $r, Projet $projet)
     {
         $p = $this->charger($r, $projet);
@@ -166,6 +195,10 @@ class ProjetController extends Controller
         return view('projets.kanban', ['p' => $p, 'modifiable' => $p->modifiablePar($r->user())]);
     }
 
+    /**
+     * Rapport d'avancement (version écran).
+     * GET /projets/{projet}/rapport
+     */
     public function rapport(Request $r, Projet $projet)
     {
         $p = $this->charger($r, $projet);
@@ -173,6 +206,10 @@ class ProjetController extends Controller
         return view('projets.rapport', ['p' => $p, 'fin' => self::finances($p), 'interne' => $r->user()->peut('finances_projets')]);
     }
 
+    /**
+     * Modifie les informations du projet.
+     * POST /projets/{projet}
+     */
     public function update(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);
@@ -182,6 +219,10 @@ class ProjetController extends Controller
         return back()->with('ok', 'Projet mis à jour.');
     }
 
+    /**
+     * Ajoute une phase au projet.
+     * POST /projets/{projet}/phases
+     */
     public function phase(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);
@@ -190,6 +231,10 @@ class ProjetController extends Controller
         return back()->with('ok', 'Phase ajoutée.');
     }
 
+    /**
+     * Ajoute une tâche au projet.
+     * POST /projets/{projet}/taches
+     */
     public function tache(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);
@@ -214,6 +259,10 @@ class ProjetController extends Controller
         return back()->with('ok', 'Tâche mise à jour.');
     }
 
+    /**
+     * Ajoute un jalon de facturation.
+     * POST /projets/{projet}/jalons
+     */
     public function jalon(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);
@@ -223,6 +272,10 @@ class ProjetController extends Controller
         return back()->with('ok', 'Jalon ajouté.');
     }
 
+    /**
+     * Marque un jalon comme atteint (il peut alors être facturé).
+     * POST /jalons/{jalon}/atteint
+     */
     public function jalonAtteint(Request $r, Jalon $jalon)
     {
         abort_unless($jalon->projet->modifiablePar($r->user()), 403);
@@ -233,6 +286,10 @@ class ProjetController extends Controller
         return back()->with('ok', $jalon->montant > 0 ? 'Jalon atteint : la facture correspondante peut maintenant être émise par le service financier.' : 'Jalon atteint.');
     }
 
+    /**
+     * Fixe le budget d'un poste (main-d'œuvre, matériel…).
+     * POST /projets/{projet}/budgets
+     */
     public function budget(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);
@@ -242,6 +299,10 @@ class ProjetController extends Controller
         return back()->with('ok', 'Budget mis à jour.');
     }
 
+    /**
+     * Joint un document au projet (contrat, plans, photos…).
+     * POST /projets/{projet}/documents
+     */
     public function document(Request $r, Projet $projet)
     {
         abort_unless($projet->modifiablePar($r->user()), 403);

@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Étape du circuit d'un courrier : annotation de la hiérarchie, imputation à une personne ou transfert à un service.
+ */
 class CourrierAnnotation extends Model
 {
     /** Mentions d'annotation habituelles de la hiérarchie. */
@@ -11,6 +14,7 @@ class CourrierAnnotation extends Model
 
     protected $guarded = [];
 
+    // --- Relations ---
     public function auteur()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -21,6 +25,7 @@ class CourrierAnnotation extends Model
         return $this->belongsTo(Departement::class);
     }
 
+    /** Personne à qui le courrier est imputé par cette annotation. */
     public function destinataire()
     {
         return $this->belongsTo(User::class, 'affecte_a');

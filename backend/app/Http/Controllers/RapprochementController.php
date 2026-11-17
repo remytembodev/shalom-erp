@@ -12,11 +12,16 @@ use Illuminate\Support\Carbon;
 /** Rapprochement bancaire : import du relevé, association automatique puis pointage manuel. */
 class RapprochementController extends Controller
 {
+    /** Montant signé d'une opération : positif pour une entrée, négatif pour une sortie. */
     private function signe(Operation $o): float
     {
         return $o->sens === 'entree' ? $o->montant : -$o->montant;
     }
 
+    /**
+     * Rapprochement d'un compte bancaire ou mobile money : écritures non pointées (200 au plus) face aux lignes du relevé importé.
+     * GET /tresorerie/rapprochement
+     */
     public function index(Request $r)
     {
         $comptes = Compte::whereIn('type', ['banque', 'mobile_money'])->orderBy('nom')->get();
@@ -74,6 +79,7 @@ class RapprochementController extends Controller
         return redirect('/tresorerie/rapprochement?compte='.$d['compte_id'])->with('ok', "{$ajoutees} ligne(s) importée(s), {$ignorees} ignorée(s), {$associees} rapprochée(s) automatiquement.");
     }
 
+    /** Lit une date de relevé dans les formats courants (jj/mm/aaaa, aaaa-mm-jj…). */
     private function date(string $s): ?string
     {
         foreach (['d/m/Y', 'Y-m-d', 'd-m-Y', 'd.m.Y', 'd/m/y'] as $format) {
@@ -114,6 +120,10 @@ class RapprochementController extends Controller
         return $n;
     }
 
+    /**
+     * Pointe une opération, avec ou sans ligne de relevé correspondante.
+     * POST /tresorerie/rapprochement/pointer
+     */
     public function pointer(Request $r)
     {
         $d = $r->validate(['operation_id' => 'required|exists:operations,id', 'ligne_id' => 'nullable|exists:releve_lignes,id']);
@@ -130,6 +140,10 @@ class RapprochementController extends Controller
         return back()->with('ok', 'Écriture pointée.');
     }
 
+    /**
+     * Annule le pointage d'une opération.
+     * POST /tresorerie/rapprochement/depointer/{operation}
+     */
     public function depointer(Operation $operation)
     {
         ReleveLigne::where('operation_id', $operation->id)->update(['operation_id' => null]);
@@ -138,6 +152,10 @@ class RapprochementController extends Controller
         return back()->with('ok', 'Pointage retiré.');
     }
 
+    /**
+     * Retire une ligne de relevé importée par erreur (si elle n'est pas encore rapprochée).
+     * POST /tresorerie/rapprochement/lignes/{ligne}/retirer
+     */
     public function supprimerLigne(ReleveLigne $ligne)
     {
         abort_if($ligne->operation_id, 422, 'Cette ligne est déjà rapprochée.');

@@ -59,6 +59,7 @@ class Connexion
         return [$u, null];
     }
 
+    /** Remet à zéro le compteur d'échecs après une connexion réussie. */
     public static function reussite(User $u): void
     {
         $u->forceFill(['echecs' => 0, 'verrou_jusqua' => null])->save();

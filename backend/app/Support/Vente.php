@@ -38,6 +38,7 @@ class Vente
         });
     }
 
+    /** Total TTC d'un devis : remise puis taxe. */
     public static function totalDevis(Devis $d): float
     {
         return round($d->sousTotal() * (1 - $d->remise_pct / 100) * (1 + $d->taxe_pct / 100), 2);

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Devis commercial rattaché à une opportunité ; le total TTC est calculé par App\Support\Vente::totalDevis. */
 class Devis extends Model
 {
     protected $table = 'devis';
@@ -14,6 +15,7 @@ class Devis extends Model
 
     protected $casts = ['date' => 'date', 'total' => 'float', 'remise_pct' => 'float', 'taxe_pct' => 'float'];
 
+    // --- Relations ---
     public function lignes()
     {
         return $this->hasMany(DevisLigne::class);
@@ -29,6 +31,7 @@ class Devis extends Model
         return $this->belongsTo(Opportunite::class);
     }
 
+    /** Somme des lignes avant remise et taxe. */
     public function sousTotal(): float
     {
         return round($this->lignes->sum(fn ($l) => $l->quantite * $l->prix), 2);

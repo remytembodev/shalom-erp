@@ -11,6 +11,7 @@ class Departement extends Model
 
     protected $casts = ['actif' => 'boolean'];
 
+    // --- Relations ---
     public function responsable()
     {
         return $this->belongsTo(User::class, 'responsable_id');

@@ -40,6 +40,7 @@ class TableauDeBord
         return [[$debut->toDateString(), $fin->toDateString()], [$prec[0]->toDateString(), $prec[1]->toDateString()]];
     }
 
+    /** Données du tableau de bord d'un utilisateur selon ses droits (web et mobile). */
     public static function pour(User $u, string $periode = 'mois'): array
     {
         $periode = array_key_exists($periode, self::PERIODES) ? $periode : 'mois';

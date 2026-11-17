@@ -15,6 +15,10 @@ class ListeController extends Controller
 {
     private const MAX = 20;
 
+    /**
+     * Renvoie au plus 20 résultats en JSON pour le champ de recherche.
+     * GET /listes/{liste}
+     */
     public function chercher(Request $r, string $liste)
     {
         $u = $r->user();

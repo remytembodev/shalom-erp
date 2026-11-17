@@ -14,6 +14,7 @@ use Illuminate\Validation\Rule;
 /** Courrier dans l'application mobile : mêmes règles que le web (CourrierController). */
 class CourrierApiController extends Controller
 {
+    /** Format JSON court d'un courrier pour les listes du mobile. */
     private static function resume(Courrier $c): array
     {
         return [
@@ -25,6 +26,10 @@ class CourrierApiController extends Controller
         ];
     }
 
+    /**
+     * Courriers pour le mobile : confiés à moi, mon service, en attente, tout (selon les droits).
+     * GET /api/courriers
+     */
     public function index(Request $r)
     {
         $u = $r->user();
@@ -53,6 +58,10 @@ class CourrierApiController extends Controller
         ];
     }
 
+    /**
+     * Détail d'un courrier : circuit d'annotations, réponses, actions possibles.
+     * GET /api/courriers/{courrier}
+     */
     public function show(Request $r, Courrier $courrier)
     {
         $u = $r->user();
@@ -101,6 +110,10 @@ class CourrierApiController extends Controller
         return response()->json(self::resume($c->load(['tiers', 'responsable', 'departement'])), 201);
     }
 
+    /**
+     * Change le statut ou les notes d'un courrier depuis le mobile.
+     * POST /api/courriers/{courrier}/suivi
+     */
     public function suivre(Request $r, Courrier $courrier)
     {
         $u = $r->user();
@@ -114,6 +127,10 @@ class CourrierApiController extends Controller
         return $this->show($r, $courrier->fresh());
     }
 
+    /**
+     * Annote ou réaffecte un courrier depuis le mobile.
+     * POST /api/courriers/{courrier}/annoter
+     */
     public function annoter(Request $r, Courrier $courrier)
     {
         $d = $r->validate(CourrierController::REGLES_ANNOTATION + ['mentions.*' => [Rule::in(CourrierAnnotation::MENTIONS)]]);

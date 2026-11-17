@@ -15,11 +15,15 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Demandes de dépense : création, validation et décaissement avec séparation des tâches (le demandeur ne valide ni ne décaisse).
+ */
 class DemandeController extends Controller
 {
     /** Pièce jointe à une demande : photo du devis, du reçu… (10 Mo au plus). */
     public const REGLE_JUSTIFICATIF = ['justificatif' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,webp,heic,pdf'];
 
+    /** Crée une demande de dépense (partagé avec l'API) : approuvée d'office sous le seuil, sinon en attente de validation. */
     public static function creer(array $d, $user, ?UploadedFile $fichier = null): Demande
     {
         unset($d['justificatif']);
@@ -45,6 +49,10 @@ class DemandeController extends Controller
         'projet_id' => 'nullable|exists:projets,id', 'poste' => 'nullable|in:Main-d\'œuvre,Matériel,Transport,Sous-traitance,Divers',
     ];
 
+    /**
+     * Demandes de dépense : les siennes, ou toutes pour qui valide ou tient la caisse.
+     * GET /demandes
+     */
     public function index(Request $r)
     {
         $u = $r->user();
@@ -57,6 +65,10 @@ class DemandeController extends Controller
         ]);
     }
 
+    /**
+     * Enregistre une nouvelle demande avec son justificatif éventuel.
+     * POST /demandes
+     */
     public function store(Request $r)
     {
         $dem = self::creer($r->validate(self::REGLES + self::REGLE_JUSTIFICATIF), $r->user(), $r->file('justificatif'));
@@ -64,6 +76,10 @@ class DemandeController extends Controller
         return back()->with('ok', $dem->statut === 'Approuvée' ? 'Demande approuvée automatiquement (sous le seuil de validation).' : 'Demande transmise à la direction pour validation.');
     }
 
+    /**
+     * Approuve ou rejette une demande (séparation des tâches : jamais sa propre demande).
+     * POST /demandes/{demande}/decision
+     */
     public function decision(Request $r, Demande $demande)
     {
         if ($refus = $demande->refusValidation($r->user())) {
@@ -77,6 +93,10 @@ class DemandeController extends Controller
         return back()->with('ok', "Demande {$d['decision']}.");
     }
 
+    /**
+     * Décaisse une demande approuvée depuis un compte de trésorerie (règles de séparation dans decaisser()).
+     * POST /demandes/{demande}/payer
+     */
     public function payer(Request $r, Demande $demande)
     {
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);

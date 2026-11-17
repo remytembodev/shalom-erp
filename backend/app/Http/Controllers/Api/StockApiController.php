@@ -14,6 +14,7 @@ use Illuminate\Validation\Rule;
 /** Stock dans l'application mobile : consultation et mouvements depuis le chantier. Les prix restent réservés aux profils autorisés. */
 class StockApiController extends Controller
 {
+    /** Format JSON d'un article ; prix et valeur seulement avec le droit couts_stock. */
     private static function article(Article $a, bool $couts): array
     {
         return [
@@ -22,6 +23,10 @@ class StockApiController extends Controller
         ] + ($couts ? ['cmp' => round($a->cmp, 2), 'valeur' => $a->valeur()] : []);
     }
 
+    /**
+     * Articles en stock (tous, sous le seuil, en rupture) avec recherche.
+     * GET /api/stock
+     */
     public function index(Request $r)
     {
         $couts = $r->user()->peut('couts_stock');
@@ -37,6 +42,10 @@ class StockApiController extends Controller
         return ['articles' => $articles->map(fn ($a) => self::article($a, $couts))->values(), 'couts' => $couts];
     }
 
+    /**
+     * Détail d'un article et de ses derniers mouvements.
+     * GET /api/stock/{article}
+     */
     public function show(Request $r, Article $article)
     {
         $u = $r->user();
@@ -54,6 +63,10 @@ class StockApiController extends Controller
         ];
     }
 
+    /**
+     * Sortie, retour ou inventaire depuis le chantier (entrée seulement avec le droit couts_stock).
+     * POST /api/stock/{article}/mouvements
+     */
     public function mouvement(Request $r, Article $article)
     {
         foreach (['quantite', 'prix_unitaire'] as $c) {

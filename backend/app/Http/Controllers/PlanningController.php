@@ -16,6 +16,10 @@ use Illuminate\Support\Carbon;
 /** Vues de planification : diagramme de Gantt, calendrier et charge par personne. */
 class PlanningController extends Controller
 {
+    /**
+     * Diagramme de Gantt d'un projet (tâches, dépendances, jalons).
+     * GET /projets/{projet}/gantt
+     */
     public function gantt(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'phases', 'taches.responsable', 'taches.precedente', 'jalons']);
@@ -37,6 +41,10 @@ class PlanningController extends Controller
             'sansDate' => $projet->taches->filter(fn ($t) => ! $t->echeance && ! $t->debut)]);
     }
 
+    /**
+     * Calendrier du mois : ses échéances, ou celles de l'équipe avec le droit calendrier_equipe.
+     * GET /calendrier
+     */
     public function calendrier(Request $r)
     {
         $u = $r->user();
@@ -94,6 +102,7 @@ class PlanningController extends Controller
         return view('projets.charge', self::chargeDonnees());
     }
 
+    /** Charge de travail des 4 prochaines semaines par personne (partagé avec l'API). */
     public static function chargeDonnees(): array
     {
         $lundi = today()->startOfWeek();

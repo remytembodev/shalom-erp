@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class CompteActif
 {
+    /** Déconnecte un compte désactivé (web) ou supprime son jeton (API). */
     public function handle(Request $request, Closure $next)
     {
         $u = $request->user();

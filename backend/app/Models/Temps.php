@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Temps passé saisi sur une tâche. */
 class Temps extends Model
 {
     protected $table = 'temps';
@@ -12,6 +13,7 @@ class Temps extends Model
 
     protected $casts = ['date' => 'date', 'heures' => 'float'];
 
+    // --- Relations ---
     public function user()
     {
         return $this->belongsTo(User::class);

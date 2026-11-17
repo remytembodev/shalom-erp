@@ -10,8 +10,13 @@ use App\Support\Vente;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/** Devis commerciaux rattachés à une opportunité. */
 class DevisController extends Controller
 {
+    /**
+     * Formulaire de devis à partir d'une opportunité.
+     * GET /devis/nouveau
+     */
     public function create(Request $r)
     {
         $o = Opportunite::with('tiers')->findOrFail($r->query('opportunite'));
@@ -20,6 +25,10 @@ class DevisController extends Controller
         return view('prospects.devis-form', ['o' => $o, 'services' => Service::orderBy('nom')->get()]);
     }
 
+    /**
+     * Enregistre un devis et ses lignes (numéro attribué automatiquement).
+     * POST /devis
+     */
     public function store(Request $r)
     {
         $o = Opportunite::with('tiers')->findOrFail($r->input('opportunite_id'));
@@ -52,6 +61,10 @@ class DevisController extends Controller
         return redirect("/devis/{$devis->id}")->with('ok', 'Devis créé.');
     }
 
+    /**
+     * Fiche d'un devis (téléchargement PDF, envoi par e-mail).
+     * GET /devis/{devis}
+     */
     public function show(Request $r, Devis $devis)
     {
         abort_unless($devis->tiers->visiblePar($r->user()), 403);
@@ -60,6 +73,10 @@ class DevisController extends Controller
         return view('prospects.devis', ['d' => $devis, 'modifiable' => $devis->tiers->modifiablePar($r->user())]);
     }
 
+    /**
+     * Change le statut d'un devis (envoyé, accepté, refusé…).
+     * POST /devis/{devis}/statut
+     */
     public function statut(Request $r, Devis $devis)
     {
         abort_unless($devis->tiers->modifiablePar($r->user()), 403);

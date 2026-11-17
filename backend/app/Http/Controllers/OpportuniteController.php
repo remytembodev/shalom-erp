@@ -10,8 +10,13 @@ use App\Support\Erp;
 use App\Support\Vente;
 use Illuminate\Http\Request;
 
+/** Opportunités commerciales et pipeline. */
 class OpportuniteController extends Controller
 {
+    /**
+     * Pipeline commercial en colonnes par étape (25 cartes par colonne), glisser-déposer pour changer d'étape.
+     * GET /pipeline
+     */
     public function pipeline(Request $r)
     {
         $opps = Opportunite::with(['tiers', 'commercial'])->whereIn('tiers_id', Tiers::visibles($r->user())->select('id'))
@@ -25,6 +30,7 @@ class OpportuniteController extends Controller
         ]);
     }
 
+    /** Valide les champs d'une opportunité. */
     private function donnees(Request $r): array
     {
         $d = $r->validate([
@@ -36,6 +42,10 @@ class OpportuniteController extends Controller
         return $d;
     }
 
+    /**
+     * Crée une opportunité sur une fiche client ou prospect.
+     * POST /opportunites
+     */
     public function store(Request $r)
     {
         $tiers = Tiers::findOrFail($r->input('tiers_id'));
@@ -46,6 +56,10 @@ class OpportuniteController extends Controller
         return redirect("/opportunites/{$o->id}")->with('ok', 'Opportunité créée.');
     }
 
+    /**
+     * Fiche d'une opportunité et de ses devis.
+     * GET /opportunites/{opportunite}
+     */
     public function show(Request $r, Opportunite $opportunite)
     {
         abort_unless($opportunite->tiers->visiblePar($r->user()), 403);
@@ -57,6 +71,10 @@ class OpportuniteController extends Controller
         ]);
     }
 
+    /**
+     * Modifie une opportunité.
+     * POST /opportunites/{opportunite}
+     */
     public function update(Request $r, Opportunite $opportunite)
     {
         abort_unless($opportunite->tiers->modifiablePar($r->user()), 403);
@@ -65,6 +83,10 @@ class OpportuniteController extends Controller
         return back()->with('ok', 'Opportunité mise à jour.');
     }
 
+    /**
+     * Change l'étape ; « Gagné » crée le projet (App\Support\Vente), « Perdu » exige un motif.
+     * POST /opportunites/{opportunite}/etape
+     */
     public function etape(Request $r, Opportunite $opportunite)
     {
         abort_unless($opportunite->tiers->modifiablePar($r->user()), 403);

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 
+/** Données de démarrage : référentiels, puis la démonstration (jamais en production). */
 class DatabaseSeeder extends Seeder
 {
     /**

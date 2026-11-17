@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Écritures de trésorerie. Aucune écriture n'est supprimée : une erreur se corrige par annulation. */
 class Caisse
 {
+    /** Enregistre une opération de trésorerie (conversion en USD, contrôle du solde, journal). */
     public static function enregistrer(array $d): Operation
     {
         $compte = Compte::findOrFail($d['compte_id']);
@@ -40,6 +41,7 @@ class Caisse
         return Erp::versUsd($montant, $devise) > (float) Erp::param('seuil_validation_usd');
     }
 
+    /** Transfert entre deux comptes : une sortie et une entrée liées, avec conversion si les devises diffèrent. */
     public static function transferer(Compte $de, Compte $vers, float $montant, ?float $montantRecu, string $date, ?string $libelle): void
     {
         if ($de->id === $vers->id) {

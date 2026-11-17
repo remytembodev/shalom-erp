@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Jalon de facturation d'un projet : une fois atteint, il peut être facturé. */
 class Jalon extends Model
 {
     protected $table = 'jalons';
@@ -14,6 +15,7 @@ class Jalon extends Model
 
     protected $casts = ['echeance' => 'date', 'montant' => 'float', 'atteint' => 'boolean'];
 
+    // --- Relations ---
     public function projet()
     {
         return $this->belongsTo(Projet::class);

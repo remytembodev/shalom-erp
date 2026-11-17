@@ -20,6 +20,7 @@ class DeuxFacteurs
 
     private const PERIODE = 30;
 
+    /** Vrai si le profil doit activer la 2FA (direction, financier, administrateur). */
     public static function obligatoire(User $u): bool
     {
         // Comptes de démonstration : dispensés seulement sur un poste de développement (APP_ENV=local), jamais en ligne
@@ -30,11 +31,13 @@ class DeuxFacteurs
         return in_array($u->role, self::OBLIGATOIRE, true);
     }
 
+    /** Vrai si l'utilisateur a activé la 2FA. */
     public static function actif(User $u): bool
     {
         return $u->deux_facteurs_actif_le !== null && $u->deux_facteurs_secret !== null;
     }
 
+    /** Secret TOTP aléatoire (base32). */
     public static function nouveauSecret(): string
     {
         $s = '';
@@ -45,6 +48,7 @@ class DeuxFacteurs
         return $s; // 32 caractères base32 = 160 bits
     }
 
+    /** Décode un secret base32 en octets. */
     private static function decoder(string $base32): string
     {
         $bits = '';
@@ -61,6 +65,7 @@ class DeuxFacteurs
         return $octets;
     }
 
+    /** Code TOTP à 6 chiffres pour un pas de temps de 30 s (RFC 6238). */
     public static function code(string $secret, int $pas): string
     {
         $h = hash_hmac('sha1', pack('J', $pas), self::decoder($secret), true);
@@ -128,6 +133,7 @@ class DeuxFacteurs
         return $codes;
     }
 
+    /** Lien otpauth:// lu par Google ou Microsoft Authenticator. */
     public static function lienApplication(User $u, string $secret): string
     {
         $emetteur = rawurlencode(Erp::APPLICATION);
@@ -135,6 +141,7 @@ class DeuxFacteurs
         return "otpauth://totp/{$emetteur}:".rawurlencode($u->email)."?secret={$secret}&issuer={$emetteur}&algorithm=SHA1&digits=6&period=30";
     }
 
+    /** QR code SVG du lien d'activation. */
     public static function qrSvg(string $contenu): string
     {
         $svg = (new Writer(new ImageRenderer(new RendererStyle(220, 1), new SvgImageBackEnd)))->writeString($contenu);
@@ -142,6 +149,7 @@ class DeuxFacteurs
         return preg_replace('/^<\?xml[^>]*>\s*/', '', $svg);
     }
 
+    /** Efface le secret et les codes de secours. */
     public static function desactiver(User $u): void
     {
         $u->forceFill(['deux_facteurs_secret' => null, 'deux_facteurs_secours' => null, 'deux_facteurs_actif_le' => null, 'deux_facteurs_dernier_pas' => null])->save();

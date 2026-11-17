@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 
+/** Connexion web : installation initiale, identifiant et mot de passe, double authentification, déconnexion. */
 class AuthController extends Controller
 {
     /** Premier lancement : création du compte administrateur. */
@@ -21,6 +22,10 @@ class AuthController extends Controller
         return view('auth.installation');
     }
 
+    /**
+     * Premier lancement : crée le compte administrateur (refusé dès qu'un utilisateur existe).
+     * POST /installation
+     */
     public function installer(Request $r)
     {
         abort_if(User::exists(), 404);
@@ -37,11 +42,19 @@ class AuthController extends Controller
         return redirect('/')->with('ok', 'Bienvenue. Créez maintenant vos comptes de trésorerie et vos utilisateurs dans Administration.');
     }
 
+    /**
+     * Page de connexion, ou l'installation si aucun compte n'existe encore.
+     * GET /connexion
+     */
     public function formulaire()
     {
         return User::exists() ? view('auth.connexion') : redirect('/installation');
     }
 
+    /**
+     * Vérifie l'identifiant et le mot de passe (App\Support\Connexion) ; demande le code 2FA si elle est active.
+     * POST /connexion
+     */
     public function connecter(Request $r)
     {
         [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'));
@@ -62,6 +75,10 @@ class AuthController extends Controller
         return redirect()->intended('/');
     }
 
+    /**
+     * Deuxième étape : saisie du code de double authentification (délai limité).
+     * GET /connexion/code
+     */
     public function formulaireCode(Request $r)
     {
         $attente = $r->session()->get('connexion_2fa');
@@ -72,6 +89,10 @@ class AuthController extends Controller
         return view('auth.code');
     }
 
+    /**
+     * Vérifie le code 2FA ou un code de secours, puis ouvre la session.
+     * POST /connexion/code
+     */
     public function verifierCode(Request $r)
     {
         $attente = $r->session()->get('connexion_2fa');
@@ -104,6 +125,10 @@ class AuthController extends Controller
         return redirect()->intended('/');
     }
 
+    /**
+     * Ferme la session et invalide le jeton CSRF.
+     * POST /deconnexion
+     */
     public function deconnecter(Request $r)
     {
         Auth::logout();

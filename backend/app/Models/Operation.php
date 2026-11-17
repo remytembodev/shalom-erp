@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Opération de trésorerie (entrée ou sortie) sur un compte ; montant aussi converti en USD. Une erreur se corrige par une opération inverse (App\Support\Caisse::annuler), jamais par suppression.
+ */
 class Operation extends Model
 {
     protected $table = 'operations';
@@ -14,6 +17,7 @@ class Operation extends Model
 
     protected $casts = ['date' => 'date', 'montant' => 'float', 'montant_usd' => 'float', 'montant_facture' => 'float', 'annulee' => 'boolean', 'rapproche_le' => 'date'];
 
+    // --- Relations ---
     public function compte()
     {
         return $this->belongsTo(Compte::class);

@@ -11,6 +11,10 @@ use Illuminate\Validation\Rules\Password;
 /** Page « Ma sécurité » : double authentification, mot de passe, préférences de notification. */
 class SecuriteController extends Controller
 {
+    /**
+     * Page « Ma sécurité » : activation de la 2FA (QR code), codes de secours, mot de passe, notifications.
+     * GET /securite
+     */
     public function index(Request $r)
     {
         $u = $r->user();
@@ -29,6 +33,10 @@ class SecuriteController extends Controller
         ]);
     }
 
+    /**
+     * Active la double authentification après vérification d'un premier code.
+     * POST /securite/activer
+     */
     public function activer(Request $r)
     {
         $u = $r->user();
@@ -46,6 +54,10 @@ class SecuriteController extends Controller
         return redirect('/securite')->with('ok', 'Double authentification activée.')->with('codes_secours', $codes);
     }
 
+    /**
+     * Génère de nouveaux codes de secours (mot de passe exigé).
+     * POST /securite/codes
+     */
     public function regenererCodes(Request $r)
     {
         $r->validate(['password' => 'required|current_password']);
@@ -56,6 +68,10 @@ class SecuriteController extends Controller
         return redirect('/securite')->with('ok', 'Nouveaux codes de secours générés : les anciens ne fonctionnent plus.')->with('codes_secours', $codes);
     }
 
+    /**
+     * Désactive la 2FA, sauf pour les profils où elle est obligatoire.
+     * POST /securite/desactiver
+     */
     public function desactiver(Request $r)
     {
         $u = $r->user();
@@ -67,6 +83,10 @@ class SecuriteController extends Controller
         return redirect('/securite')->with('ok', 'Double authentification désactivée.');
     }
 
+    /**
+     * Change le mot de passe et déconnecte les téléphones (jetons supprimés).
+     * POST /securite/mot-de-passe
+     */
     public function motDePasse(Request $r)
     {
         $r->validate(['actuel' => 'required|current_password', 'password' => ['required', 'confirmed', Password::min(8)]], ['actuel.current_password' => 'Le mot de passe actuel est incorrect.']);
@@ -79,6 +99,10 @@ class SecuriteController extends Controller
         return back()->with('ok', 'Mot de passe modifié. Vos autres appareils devront se reconnecter.');
     }
 
+    /**
+     * Préférences de notification : e-mail et numéro WhatsApp.
+     * POST /securite/notifications
+     */
     public function notifications(Request $r)
     {
         $r->validate(['telephone' => 'nullable|string|max:30']);
@@ -94,6 +118,10 @@ class SecuriteController extends Controller
         return back()->with('ok', 'Préférences enregistrées.');
     }
 
+    /**
+     * Envoie un message WhatsApp de test au numéro enregistré.
+     * POST /securite/whatsapp-test
+     */
     public function testWhatsApp(Request $r)
     {
         $u = $r->user();

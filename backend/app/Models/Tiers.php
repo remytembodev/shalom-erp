@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Fiche prospect, client ou fournisseur. Visibilité selon la portée du droit « prospects » : ses fiches, son service ou toutes.
+ */
 class Tiers extends Model
 {
     protected $table = 'tiers';
@@ -12,6 +15,9 @@ class Tiers extends Model
 
     public const ORIGINES = ['Recommandation', 'Réseaux sociaux', 'Terrain', 'Appel entrant', 'Site web', 'Autre'];
 
+    // --- Relations ---
+
+    /** Commercial responsable de la fiche (détermine la visibilité « ses fiches »). */
     public function commercial()
     {
         return $this->belongsTo(User::class, 'commercial_id');
@@ -52,6 +58,7 @@ class Tiers extends Model
         return static::query()->when($ids !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('commercial_id', $ids)->orWhereNull('commercial_id')));
     }
 
+    /** Qui voit la fiche selon la portée de son droit (ses fiches, celles de son service, ou toutes). */
     public function visiblePar(User $u): bool
     {
         if (! $u->peut('prospects')) {
@@ -62,6 +69,7 @@ class Tiers extends Model
         return $ids === null || $this->commercial_id === null || in_array($this->commercial_id, $ids, true);
     }
 
+    /** Droit en écriture sur les prospects et fiche visible. */
     public function modifiablePar(User $u): bool
     {
         return $u->peut('prospects', 'w') && $this->visiblePar($u);

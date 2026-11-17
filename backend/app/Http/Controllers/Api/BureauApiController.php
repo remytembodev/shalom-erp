@@ -42,6 +42,7 @@ class BureauApiController extends Controller
 
     // --- Pipeline ---
 
+    /** Format JSON d'une opportunité pour le mobile. */
     private static function opportunite(Opportunite $o): array
     {
         return ['id' => $o->id, 'titre' => $o->titre, 'tiers' => $o->tiers?->nom, 'tiers_id' => $o->tiers_id, 'montant' => $o->montant, 'devise' => $o->devise,
@@ -49,6 +50,10 @@ class BureauApiController extends Controller
             'motif_perte' => $o->motif_perte, 'service' => $o->service];
     }
 
+    /**
+     * Pipeline commercial pour le mobile (opportunités ouvertes et closes depuis peu).
+     * GET /api/pipeline
+     */
     public function pipeline(Request $r)
     {
         $opps = Opportunite::with(['tiers', 'commercial'])->whereIn('tiers_id', Tiers::visibles($r->user())->select('id'))
@@ -65,6 +70,10 @@ class BureauApiController extends Controller
         ];
     }
 
+    /**
+     * Détail d'une opportunité.
+     * GET /api/opportunites/{opportunite}
+     */
     public function opportunite_(Request $r, Opportunite $opportunite)
     {
         abort_unless($opportunite->tiers->visiblePar($r->user()), 403);
@@ -96,6 +105,10 @@ class BureauApiController extends Controller
 
     // --- Fiche prospect ---
 
+    /**
+     * Modifie une fiche client ou prospect depuis le mobile.
+     * POST /api/prospects/{tiers}
+     */
     public function modifierProspect(Request $r, Tiers $tiers)
     {
         abort_unless($tiers->modifiablePar($r->user()), 403);
@@ -107,11 +120,19 @@ class BureauApiController extends Controller
 
     // --- Décaissement des demandes approuvées ---
 
+    /**
+     * Comptes de trésorerie et soldes (pour choisir le compte d'un décaissement ou d'un encaissement).
+     * GET /api/comptes
+     */
     public function comptes()
     {
         return Compte::orderBy('nom')->get()->map(fn ($c) => ['id' => $c->id, 'nom' => $c->nom, 'devise' => $c->devise, 'solde' => $c->solde()])->values();
     }
 
+    /**
+     * Décaisse une demande approuvée (mêmes règles de séparation des tâches que le web).
+     * POST /api/demandes/{demande}/payer
+     */
     public function decaisser(Request $r, Demande $demande)
     {
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id']);
@@ -122,12 +143,17 @@ class BureauApiController extends Controller
 
     // --- Factures ---
 
+    /** Format JSON d'une facture pour le mobile. */
     private static function facture(Facture $f): array
     {
         return ['id' => $f->id, 'numero' => $f->numero, 'client' => $f->tiers?->nom, 'date' => $f->date->toDateString(), 'echeance' => $f->echeance?->toDateString(),
             'total' => $f->total, 'paye' => $f->paye(), 'reste' => $f->reste(), 'devise' => $f->devise, 'statut' => $f->statut(), 'retard' => $f->enRetard()];
     }
 
+    /**
+     * Factures à encaisser, en retard ou toutes.
+     * GET /api/factures
+     */
     public function factures(Request $r)
     {
         $vue = $r->query('vue', 'impayees');
@@ -140,6 +166,10 @@ class BureauApiController extends Controller
         return $factures->take(100)->map(fn ($f) => self::facture($f))->values();
     }
 
+    /**
+     * Détail d'une facture et de ses paiements.
+     * GET /api/factures/{facture}
+     */
     public function facture_(Request $r, Facture $facture)
     {
         $facture->load(['lignes', 'tiers', 'projet']);
@@ -153,6 +183,10 @@ class BureauApiController extends Controller
         ];
     }
 
+    /**
+     * Enregistre un encaissement depuis le mobile.
+     * POST /api/factures/{facture}/paiements
+     */
     public function paiement(Request $r, Facture $facture)
     {
         abort_if($facture->annulee, 422, 'Facture annulée.');

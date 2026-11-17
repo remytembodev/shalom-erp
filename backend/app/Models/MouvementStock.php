@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Mouvement de stock (entrée, sortie, retour, inventaire) avec quantité signée, valeur et stock après mouvement.
+ */
 class MouvementStock extends Model
 {
     public const TYPES = ['entree' => 'Entrée', 'sortie' => 'Sortie', 'retour' => 'Retour de chantier', 'inventaire' => 'Inventaire'];
@@ -14,6 +17,7 @@ class MouvementStock extends Model
 
     protected $casts = ['date' => 'date', 'quantite' => 'float', 'prix_unitaire' => 'float', 'valeur' => 'float', 'stock_apres' => 'float'];
 
+    // --- Relations ---
     public function article()
     {
         return $this->belongsTo(Article::class);
@@ -34,6 +38,7 @@ class MouvementStock extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Libellé lisible du type de mouvement. */
     public function libelleType(): string
     {
         return self::TYPES[$this->type] ?? $this->type;

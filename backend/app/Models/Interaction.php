@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Échange avec un client ou prospect (appel, visite, e-mail…). */
 class Interaction extends Model
 {
     protected $table = 'interactions';
@@ -14,6 +15,7 @@ class Interaction extends Model
 
     protected $casts = ['date' => 'date'];
 
+    // --- Relations ---
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -106,6 +106,7 @@ class Permissions
         return self::$matrice = $m;
     }
 
+    /** Vide le cache de la matrice (après un changement, et dans les tests). */
     public static function oublier(): void
     {
         self::$matrice = null;
@@ -141,6 +142,7 @@ class Permissions
         return $d;
     }
 
+    /** Portée d'un droit pour un profil : miens, service ou tout. */
     public static function portee(string $role, string $module): string
     {
         if ($role === 'admin' || ! (self::MODULES[$module][3] ?? false)) {
@@ -194,6 +196,7 @@ class Permissions
         self::oublier();
     }
 
+    /** Supprime les choix de l'administrateur : retour aux valeurs par défaut. */
     public static function reinitialiser(): void
     {
         DB::table('permissions')->delete();

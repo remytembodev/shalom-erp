@@ -24,6 +24,7 @@ class StockController extends Controller
         }
     }
 
+    /** Listes des formulaires de mouvement : projets en cours. */
     private function listes(): array
     {
         return [
@@ -31,6 +32,10 @@ class StockController extends Controller
         ];
     }
 
+    /**
+     * Liste des articles (50 par page) et indicateurs ; la valeur du stock seulement avec le droit couts_stock.
+     * GET /stock
+     */
     public function index(Request $r)
     {
         $tous = Article::where('actif', true)->get();
@@ -62,6 +67,7 @@ class StockController extends Controller
         ]);
     }
 
+    /** Règles de validation d'un article (la référence est unique). */
     private function reglesArticle(?Article $a = null): array
     {
         return [
@@ -75,6 +81,10 @@ class StockController extends Controller
         ];
     }
 
+    /**
+     * Crée un article ; un stock initial exige le droit de voir les prix (prix d'achat).
+     * POST /stock
+     */
     public function store(Request $r)
     {
         $this->nombres($r, ['seuil', 'quantite_initiale', 'prix_initial']);
@@ -98,6 +108,10 @@ class StockController extends Controller
         return redirect("/stock/{$article->id}")->with('ok', "Article {$article->reference} créé.");
     }
 
+    /**
+     * Fiche article : quantité, mouvements, consommation par projet.
+     * GET /stock/{article}
+     */
     public function show(Article $article)
     {
         return view('stock.show', $this->listes() + [
@@ -109,6 +123,10 @@ class StockController extends Controller
         ]);
     }
 
+    /**
+     * Modifie un article ou le désactive.
+     * POST /stock/{article}
+     */
     public function update(Request $r, Article $article)
     {
         $this->nombres($r, ['seuil']);
@@ -122,6 +140,10 @@ class StockController extends Controller
         return back()->with('ok', 'Article mis à jour.');
     }
 
+    /**
+     * Entrée, sortie, retour ou inventaire ; les entrées exigent le droit couts_stock. Coût moyen pondéré dans App\Support\Stock.
+     * POST /stock/mouvements ; POST /stock/{article}/mouvements
+     */
     public function mouvement(Request $r, ?Article $article = null)
     {
         $this->nombres($r, ['quantite', 'prix_unitaire']);
@@ -148,6 +170,10 @@ class StockController extends Controller
         return back()->with('ok', $texte.' : '.$article->nom.', stock '.Stock::qte($m->stock_apres).' '.$article->unite.'.');
     }
 
+    /**
+     * Journal des mouvements de stock filtrable, avec export CSV.
+     * GET /stock/mouvements
+     */
     public function mouvements(Request $r)
     {
         $q = MouvementStock::with(['article', 'projet', 'tiers', 'user'])

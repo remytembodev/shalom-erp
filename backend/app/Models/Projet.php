@@ -5,6 +5,9 @@ namespace App\Models;
 use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Projet client : tâches, phases, jalons, budget, documents. Visibilité : visiblePar / modifiablePar (portée du droit « projets »).
+ */
 class Projet extends Model
 {
     protected $table = 'projets';
@@ -17,11 +20,13 @@ class Projet extends Model
 
     protected $casts = ['debut' => 'date', 'fin' => 'date', 'montant' => 'float'];
 
+    // --- Relations ---
     public function tiers()
     {
         return $this->belongsTo(Tiers::class);
     }
 
+    /** Chef de projet. */
     public function chef()
     {
         return $this->belongsTo(User::class, 'chef_id');
@@ -52,11 +57,13 @@ class Projet extends Model
         return $this->hasMany(Document::class);
     }
 
+    /** Factures non annulées du projet. */
     public function factures()
     {
         return $this->hasMany(Facture::class)->where('annulee', false);
     }
 
+    /** Opérations de trésorerie réelles du projet (hors annulations et transferts). */
     public function operations()
     {
         return $this->hasMany(Operation::class)->where('annulee', false)->whereNull('annule_de')->whereNull('transfert_id');
@@ -109,26 +116,31 @@ class Projet extends Model
         return round($q->get()->sum(fn ($o) => $o->compte->devise === $this->devise ? $o->montant : Erp::convertir($o->montant_usd, 'USD', $this->devise, $o->date->toDateString())), 2);
     }
 
+    /** Dépenses du projet, dans sa devise (éventuellement pour un seul poste). */
     public function depenses(?string $poste = null): float
     {
         return $this->somme('sortie', $poste);
     }
 
+    /** Encaissements du projet, dans sa devise. */
     public function encaisse(): float
     {
         return $this->somme('entree');
     }
 
+    /** Total facturé, dans la devise du projet. */
     public function facture(): float
     {
         return round($this->factures->sum(fn ($f) => Erp::convertir($f->total, $f->devise, $this->devise)), 2);
     }
 
+    /** Somme des budgets par poste. */
     public function budgetTotal(): float
     {
         return round((float) $this->budgets->sum('montant'), 2);
     }
 
+    /** Pourcentage de tâches terminées. */
     public function avancement(): int
     {
         $n = $this->taches->count();

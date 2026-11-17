@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Contrôle d'accès par profil : droit:module ou droit:module,w */
 class Droit
 {
+    /** Utilisation dans les routes : droit:module (lecture) ou droit:module,w (écriture). */
     public function handle(Request $request, Closure $next, string $module, string $niveau = 'r')
     {
         $u = $request->user();

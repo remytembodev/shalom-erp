@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Opportunité commerciale : étape du pipeline, montant, probabilité, commercial. */
 class Opportunite extends Model
 {
     protected $table = 'opportunites';
@@ -16,6 +17,7 @@ class Opportunite extends Model
 
     protected $casts = ['date_prevue' => 'date', 'clos_le' => 'date', 'montant' => 'float'];
 
+    // --- Relations ---
     public function tiers()
     {
         return $this->belongsTo(Tiers::class);
@@ -31,6 +33,7 @@ class Opportunite extends Model
         return $this->hasMany(Devis::class)->orderByDesc('id');
     }
 
+    /** Vrai tant qu'elle n'est ni gagnée ni perdue. */
     public function ouverte(): bool
     {
         return ! in_array($this->etape, ['Gagné', 'Perdu']);
