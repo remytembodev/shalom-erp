@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\CourrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandeController;
@@ -29,7 +30,12 @@ Route::post('/connexion', [AuthController::class, 'connecter'])->middleware('thr
 Route::get('/connexion/code', [AuthController::class, 'formulaireCode']);
 Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middleware('throttle:10,1');
 
-Route::middleware(['auth', 'compte_actif', 'deux_facteurs'])->group(function () {
+// Politique de confidentialité : lisible sans être connecté
+Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
+
+Route::middleware(['auth', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
+    Route::get('/confidentialite/accepter', [ConfidentialiteController::class, 'formulaire']);
+    Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepter']);
     Route::post('/deconnexion', [AuthController::class, 'deconnecter']);
     Route::get('/securite', [SecuriteController::class, 'index']);
     Route::post('/securite/activer', [SecuriteController::class, 'activer']);

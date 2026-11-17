@@ -19,6 +19,7 @@ use App\Models\Relance;
 use App\Models\Tache;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\Confidentialite;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
@@ -36,6 +37,7 @@ class MobileController extends Controller
     {
         return ['id' => $u->id, 'nom' => $u->name, 'email' => $u->email, 'role' => $u->role, 'role_libelle' => $u->libelleRole(),
             'droits' => Permissions::droits($u->role),
+            'confidentialite' => Confidentialite::acceptee($u),
             // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
             'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists()];
     }

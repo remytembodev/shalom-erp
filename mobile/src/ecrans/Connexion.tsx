@@ -1,8 +1,8 @@
 // Écran de connexion : identifiant, mot de passe, code 2FA si demandé, choix du serveur.
 import React, { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { connecter, dernierServeur, ErreurApi, Session } from '../api';
+import { connecter, dernierServeur, ErreurApi, normaliserServeur, Session } from '../api';
 import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
 
 const SERVEUR_PAR_DEFAUT = 'app.shalomekenge.com';
@@ -103,6 +103,11 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
               )}
             </View>
 
+            {/* La politique est publique : elle s'ouvre sur le site du serveur choisi, avant même la connexion */}
+            <Pressable onPress={() => Linking.openURL(`${normaliserServeur(serveur)}/confidentialite`)} accessibilityRole="link"
+              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+              <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Politique de confidentialité</T>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

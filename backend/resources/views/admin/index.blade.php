@@ -12,7 +12,7 @@
   <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Service</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>
   @foreach ($utilisateurs as $x)
   <tr><form method="post" action="/admin/utilisateurs/{{ $x->id }}">@csrf
-    <td><input name="name" value="{{ $x->name }}" required placeholder="Prénom et nom"></td><td>{{ $x->email }}</td>
+    <td><input name="name" value="{{ $x->name }}" required placeholder="Prénom et nom"></td><td>{{ $x->email }}<br>@if (\App\Support\Confidentialite::acceptee($x))<span class="note" style="font-size:.75rem">Confidentialité acceptée le {{ $x->confidentialite_acceptee_le->format('d/m/Y') }}</span>@else<span class="badge alerte" style="font-size:.7rem">Confidentialité à accepter</span>@endif</td>
     <td><select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></td>
     <td><select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></td>
     <td><input type="checkbox" name="actif" value="1" @checked($x->actif)></td>

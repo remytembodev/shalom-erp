@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="/img/pilote.svg">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/app.css?v=18">
+<link rel="stylesheet" href="/css/app.css?v=19">
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
 <body>
@@ -29,7 +29,7 @@
   <section class="formulaire">
     <div>
       @yield('contenu')
-      <p class="pied">© {{ date('Y') }} {{ \App\Support\Erp::param('entreprise') }}</p>
+      <p class="pied">© {{ date('Y') }} {{ \App\Support\Erp::param('entreprise') }} · <a href="/confidentialite">Politique de confidentialité</a></p>
     </div>
   </section>
 </div>

@@ -132,6 +132,8 @@ essais de pannes (réseau coupé, serveur en maintenance).
   utiliser `QUEUE_CONNECTION=database` traité par la tâche planifiée.
 
 ## 7. Conformité et données personnelles
+✅ Politique de confidentialité en place (web et mobile) : texte unique dans `backend/app/Support/Confidentialite.php`, page publique `/confidentialite`, acceptation obligatoire avant d'utiliser l'application, datée et tracée dans le journal ; une nouvelle version (constante `VERSION`) doit être acceptée à nouveau. **Le texte est à faire relire par un juriste avant l'ouverture** et à compléter avec l'adresse e-mail de contact (paramètres de l'entreprise).
+
 L'application traite des données personnelles (clients, contacts, numéros WhatsApp, employés). À faire avec un juriste :
 - vérifier les obligations du **Code du numérique de la RDC** (ordonnance-loi n° 23/010 de 2023) sur les données personnelles ;
 - informer les employés et les clients de l'usage de leurs données (mention dans les devis et factures) ;

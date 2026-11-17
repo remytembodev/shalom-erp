@@ -12,9 +12,10 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { api, chargerSession, deconnecter, definirExpiration, fileAttente, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
+import { api, chargerSession, deconnecter, definirConfidentialiteRequise, definirExpiration, fileAttente, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import Accueil from './src/ecrans/Accueil';
 import Compte from './src/ecrans/Compte';
+import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
 import { Calendrier, Charge, Gantt, Recherche } from './src/ecrans/Outils';
@@ -48,11 +49,14 @@ export default function App() {
   const [pret, setPret] = useState(false);
   const [intro, setIntro] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
+  // Politique de confidentialité à accepter (après la connexion, ou quand le serveur annonce une nouvelle version)
+  const [aAccepter, setAAccepter] = useState(false);
   // En cas d'échec du chargement des polices, l'application s'ouvre quand même avec celles du système
   const [policesChargees, erreurPolices] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
 
   useEffect(() => {
     definirExpiration(() => setSession(null));
+    definirConfidentialiteRequise(() => setAAccepter(true));
     chargerSession().then((x) => { setSession(x); setPret(true); }).catch(() => setPret(true));
     // Filet de sécurité : l'animation ne reste jamais plus de 8 secondes
     const t = setTimeout(() => setIntro(false), 8000);
@@ -65,6 +69,9 @@ export default function App() {
       <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
         {!pret || !policesPretes ? null
+          : session && (aAccepter || session.utilisateur.confidentialite === false)
+            ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
+                onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
           : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
           : <Connexion onConnecte={setSession} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}

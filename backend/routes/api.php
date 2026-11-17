@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
+use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\DeploiementController;
 use App\Http\Controllers\FichierController;
 use App\Http\Controllers\SanteController;
@@ -20,7 +21,9 @@ Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'in
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
-Route::middleware(['auth:sanctum', 'compte_actif', 'throttle:300,1'])->group(function () {
+Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:300,1'])->group(function () {
+    Route::get('/confidentialite', [ConfidentialiteController::class, 'texte']);
+    Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);
     Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);

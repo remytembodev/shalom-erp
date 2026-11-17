@@ -75,6 +75,8 @@ cd mobile && npm run verifier && npm run lint && npm test   # types, règles, te
 3. Menu web (`layouts/app.blade.php`) et mobile (`App.tsx`, `Accueil.tsx`) conditionnés par `peut(...)`.
 4. Tests : accès autorisé, refus pour les autres profils.
 
+**Modifier la politique de confidentialité** : changer le texte dans `app/Support/Confidentialite.php` **et** la constante `VERSION` (et `DATE`) ; chacun devra l'accepter à nouveau, sur le web comme sur le mobile.
+
 **Ajouter un profil** : `User::ROLES` + une entrée dans `Permissions::DEFAUTS` (tout à `aucun`, puis ouvrir au strict nécessaire) + un compte dans `DemoSeeder` + un test.
 
 **Ajouter un écran mobile** : type dans `nav.ts` (`Ecran`), titre dans `TITRES_ECRAN` (`App.tsx`), rendu dans la chaîne `contenu`, appel d'API via `api.get/post` ou `envoyerOuDifferer` (saisie possible hors ligne).

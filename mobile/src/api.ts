@@ -11,6 +11,8 @@ export type Utilisateur = {
   droits: Record<string, string | boolean>;
   /** Reçoit des tâches sans accès aux projets (technicien) : onglet « Tâches ». */
   taches?: boolean;
+  /** Faux tant que la version en vigueur de la politique de confidentialité n'est pas acceptée. */
+  confidentialite?: boolean;
 };
 export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
 
@@ -48,6 +50,9 @@ export const sessionCourante = () => session;
 export const imageProtegee = (chemin: string) => (session ? { uri: `${session.serveur}/api${chemin}`, headers: { Authorization: `Bearer ${session.token}` } } : null);
 /** Fonction appelée quand le serveur répond 401 (session expirée) : retour à l'écran de connexion. */
 export const definirExpiration = (f: () => void) => { surExpiration = f; };
+let surConfidentialite: (() => void) | null = null;
+/** Fonction appelée quand le serveur exige l'acceptation de la politique de confidentialité (nouvelle version). */
+export const definirConfidentialiteRequise = (f: () => void) => { surConfidentialite = f; };
 
 /** Adresse du serveur sans / final ; https:// ajouté si aucun protocole n'est indiqué. */
 export function normaliserServeur(url: string) {
@@ -150,6 +155,7 @@ async function appel(chemin: string, methode = 'GET', corps?: any) {
   try {
     return await requete(session.serveur, chemin, { methode, corps, token: session.token });
   } catch (e) {
+    if (e instanceof ErreurApi && e.statut === 403 && e.donnees?.code === 'confidentialite_requise') surConfidentialite?.();
     if (e instanceof ErreurApi && e.statut === 401) {
       session = null;
       await coffre.effacer(CLE_SESSION);
