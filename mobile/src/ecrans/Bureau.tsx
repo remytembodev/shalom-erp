@@ -16,6 +16,7 @@ function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string
 
 // --- Notifications ---
 
+/** Notifications : retards, validations, relances, courriers à traiter. */
 export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirDemandes: () => void }) {
   const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get('/notifications'), []);
   const groupes: [string, any[]][] = [];
@@ -57,6 +58,7 @@ export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirD
 
 // --- Pipeline et opportunité ---
 
+/** Pipeline commercial par étape. */
 export function Pipeline({ aller, version }: { aller: Aller; version: number }) {
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get('/pipeline'), [version]);
   const [ouvertes, setOuvertes] = useState(true);
@@ -85,6 +87,7 @@ export function Pipeline({ aller, version }: { aller: Aller; version: number }) 
   );
 }
 
+/** Fiche d'une opportunité et changement d'étape. */
 export function FicheOpportunite({ id, aller, onMessage }: { id: number; aller: Aller; onMessage: (m: string) => void }) {
   const { donnees: o, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/opportunites/${id}`), [id]);
   const [etape, setEtape] = useState<string | null>(null);
@@ -137,6 +140,7 @@ export function FicheOpportunite({ id, aller, onMessage }: { id: number; aller: 
 
 // --- Modification d'une fiche prospect ---
 
+/** Modification d'une fiche client ou prospect. */
 export function ModifierProspect({ id, origines, onTermine }: { id: number; origines: string[]; onTermine: (m: string) => void }) {
   const { donnees: t, erreur, charge } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
   const [f, setF] = useState<any>(null);
@@ -174,6 +178,7 @@ export function ModifierProspect({ id, origines, onTermine }: { id: number; orig
 
 const TON_FACTURE: Record<string, 'ok' | 'alerte' | 'danger' | 'neutre'> = { Payée: 'ok', Partielle: 'alerte', Impayée: 'neutre', Annulée: 'neutre' };
 
+/** Factures à encaisser, en retard ou toutes. */
 export function ListeFactures({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState('impayees');
   const [q, setQ] = useState('');
@@ -197,6 +202,7 @@ export function ListeFactures({ aller, version }: { aller: Aller; version: numbe
   );
 }
 
+/** Fiche d'une facture et enregistrement d'un encaissement. */
 export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: string) => void }) {
   const { donnees: f, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/factures/${id}`), [id]);
   const { donnees: comptes } = useDonnees<any[]>(() => (f?.encaissable ? api.get('/comptes') : Promise.resolve([])), [f?.encaissable]);

@@ -1,3 +1,4 @@
+{{-- Icônes SVG de l'interface (<x-icone nom="...">) : ajouter une icône dans la liste $chemins. --}}
 @props(['nom', 'taille' => 20, 'trait' => 1.75])
 @php
     // Icônes au trait (style de la charte : lignes simples), dessinées en 24 × 24

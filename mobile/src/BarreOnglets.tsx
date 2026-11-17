@@ -10,6 +10,7 @@ const natif = Platform.OS !== 'web';
 // Sur le web, pas de contour carré au clic ni au survol
 const sansContour = Platform.OS === 'web' ? ({ outlineStyle: 'none', cursor: 'pointer' } as any) : null;
 
+/** Barre flottante : la pastille glisse vers l'onglet actif, l'icône rebondit au toucher. */
 export default function BarreOnglets<O extends string>({ onglets, actif, icones, libelles, onChoisir }: {
   onglets: O[]; actif: O; icones: Record<O, NomIcone>; libelles: Record<O, string>; onChoisir: (o: O) => void;
 }) {

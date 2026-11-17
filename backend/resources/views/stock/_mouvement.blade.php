@@ -1,3 +1,4 @@
+{{-- Panneau de mouvement de stock ($type : entree, sortie, retour, inventaire), pour un article fixé ou à rechercher. --}}
 @php
   // Panneau de mouvement de stock. $article : article fixé (fiche) ; sinon on le choisit dans la liste $tousArticles.
   $article = $article ?? null;

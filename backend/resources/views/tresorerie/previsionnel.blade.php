@@ -1,3 +1,4 @@
+{{-- Prévisionnel de trésorerie sur les prochains mois. TresorerieController::previsionnel ($mois). --}}
 @extends('layouts.app')
 @section('titre', 'Prévisionnel de trésorerie')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Prévisionnel</span>@endsection

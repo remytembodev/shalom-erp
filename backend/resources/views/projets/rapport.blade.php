@@ -1,3 +1,4 @@
+{{-- Rapport d'avancement d'un projet (version écran). ProjetController::rapport. --}}
 @extends('layouts.app')
 @section('titre', 'Rapport — '.$p->nom)
 @section('contenu')

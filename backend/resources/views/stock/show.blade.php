@@ -1,3 +1,4 @@
+{{-- Fiche article : quantité, mouvements, consommation par projet. StockController::show ($a). --}}
 @extends('layouts.app')
 @section('titre', $a->nom)
 @section('fil')<a href="/stock">Stock</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">{{ $a->nom }}</span>@endsection

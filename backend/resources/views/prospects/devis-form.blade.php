@@ -1,3 +1,4 @@
+{{-- Création d'un devis à partir d'une opportunité. DevisController::create. --}}
 @extends('layouts.app')
 @section('titre', 'Nouveau devis')
 @section('contenu')

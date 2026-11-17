@@ -1,10 +1,13 @@
+// Mon compte : identité, serveur, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
 import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
 
+/** Initiales d'un nom (deux lettres au plus). */
 const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join('');
 
+/** Écran « Mon compte ». */
 export default function Compte({ session, onDeconnexion, onMessage, version }: { session: Session; onDeconnexion: () => void; onMessage: (m: string) => void; version: number }) {
   const [file, setFile] = useState<EnAttente[]>([]);
   const [charge, setCharge] = useState(false);
@@ -64,6 +67,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   );
 }
 
+/** Ligne d'information avec icône (e-mail, entreprise, serveur). */
 function Ligne({ icone, libelle, valeur, dernier }: { icone: NomIcone; libelle: string; valeur: string; dernier?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: dernier ? 0 : 1, borderBottomColor: C.traitFin }}>

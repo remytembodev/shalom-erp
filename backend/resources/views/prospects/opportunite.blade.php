@@ -1,3 +1,4 @@
+{{-- Fiche d'une opportunité : étape, montant, devis. OpportuniteController::show ($o). --}}
 @extends('layouts.app')
 @section('titre', $o->titre)
 @section('contenu')

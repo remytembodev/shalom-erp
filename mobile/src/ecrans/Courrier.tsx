@@ -44,6 +44,7 @@ function Orientation({ services, service, personne, onService, onPersonne }: {
   );
 }
 
+/** Liste des courriers par vue (confiés à moi, mon service…), avec recherche. */
 export function ListeCourriers({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState('mes');
   const [q, setQ] = useState('');
@@ -79,6 +80,7 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
   );
 }
 
+/** Fiche d'un courrier : copie, traitement, circuit d'annotations, réponse. */
 export function FicheCourrier({ id, reference, onMessage, aller }: { id: number; reference: any; onMessage: (m: string) => void; aller: Aller }) {
   const { donnees: c, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/courriers/${id}`), [id]);
   const [ouvert, setOuvert] = useState(false);
@@ -200,10 +202,12 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
   );
 }
 
+/** Ligne libellé / valeur de la fiche. */
 const Ligne = ({ libelle, valeur }: { libelle: string; valeur: string }) => (
   <View style={{ marginBottom: 10 }}><Note>{libelle}</Note><T style={{ fontSize: 15 }}>{valeur}</T></View>
 );
 
+/** Étape du circuit d'annotations. */
 function Etape({ icone, titre, mentions, texte, bas }: { icone: NomIcone; titre: string; mentions?: string[]; texte?: string | null; bas: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}>
@@ -218,6 +222,7 @@ function Etape({ icone, titre, mentions, texte, bas }: { icone: NomIcone; titre:
   );
 }
 
+/** Enregistrement d'un courrier reçu ou envoyé (photo de la copie, même hors ligne). */
 export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origine }: { reference: any; onTermine: (m: string) => void; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }) {
   const ref = reference?.courrier ?? { types: ['Lettre'], modes: [], services: [] };
   const sortant = sens === 'sortant';

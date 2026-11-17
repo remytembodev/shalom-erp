@@ -1,3 +1,4 @@
+// Écran de connexion : identifiant, mot de passe, code 2FA si demandé, choix du serveur.
 import React, { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +7,7 @@ import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
 
 const SERVEUR_PAR_DEFAUT = 'app.shalomekenge.com';
 
+/** Écran de connexion ; le code 2FA est demandé seulement si le serveur l'exige. */
 export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => void }) {
   const [serveur, setServeur] = useState(SERVEUR_PAR_DEFAUT);
   const [modifierServeur, setModifierServeur] = useState(false);

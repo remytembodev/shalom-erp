@@ -1,3 +1,4 @@
+{{-- Tableau de bord : indicateurs, alertes, relances, mes tâches, pipeline, projets prioritaires. Données de App\Support\TableauDeBord. --}}
 @extends('layouts.app')
 @section('contenu')
 @php

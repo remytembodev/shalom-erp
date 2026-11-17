@@ -1,3 +1,4 @@
+{{-- Panneau latéral qui s'ouvre par-dessus la page (<x-panneau id="...">), ouvert par un bouton data-ouvrir="id". --}}
 @props(['id', 'titre', 'large' => false])
 @php
   // Panneau latéral de saisie. Il se rouvre tout seul si le formulaire qu'il contient vient d'être refusé.

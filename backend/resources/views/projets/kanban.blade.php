@@ -1,3 +1,4 @@
+{{-- Tableau des tâches d'un projet par état. ProjetController::kanban ($p). --}}
 @extends('layouts.app')
 @section('titre', 'Tâches — '.$p->nom)
 @section('contenu')

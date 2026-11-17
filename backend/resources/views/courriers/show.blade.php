@@ -1,3 +1,4 @@
+{{-- Fiche d'un courrier : copie, circuit d'annotations, traitement, réponses. CourrierController::show ($c). --}}
 @extends('layouts.app')
 @section('titre', $c->numero)
 @section('fil')<a href="/courriers">Courrier</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">{{ $c->numero }}</span>@endsection

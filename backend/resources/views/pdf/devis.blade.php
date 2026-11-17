@@ -1,3 +1,4 @@
+{{-- PDF d'un devis. PdfController::devisPdf ($d). --}}
 @extends('pdf._base')
 @section('cartouche')<h2>DEVIS</h2>N° <b>{{ $d->numero }}</b><br>Date : {{ $d->date->format('d/m/Y') }}<br>Valable 30 jours @include('pdf._client', ['t' => $d->tiers])@endsection
 @section('corps')

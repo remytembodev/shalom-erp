@@ -1,3 +1,4 @@
+{{-- Liste des factures filtrable par statut. FactureController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Factures')
 @section('contenu')

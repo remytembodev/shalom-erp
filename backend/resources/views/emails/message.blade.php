@@ -1,3 +1,4 @@
+{{-- Gabarit HTML unique des e-mails : titre, texte, lignes, bouton vers la page concernée (App\Mail\MessageErp). --}}
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"></head>
 <body style="margin:0;background:#F4F6F9;font-family:Arial,Helvetica,sans-serif;color:#0B1F3A">

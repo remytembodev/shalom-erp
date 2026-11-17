@@ -1,3 +1,4 @@
+{{-- Pipeline en colonnes (25 cartes par colonne), glisser-déposer pour changer d'étape. OpportuniteController::pipeline ($colonnes). --}}
 @extends('layouts.app')
 @section('titre', 'Pipeline commercial')
 @section('contenu')

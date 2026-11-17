@@ -1,3 +1,4 @@
+{{-- Version texte des e-mails (pour les messageries qui n'affichent pas le HTML). --}}
 {{ $sujet }}
 
 {{ $intro }}

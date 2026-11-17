@@ -1,3 +1,4 @@
+{{-- Registre du courrier : vues, filtres, liste paginée, panneaux d'enregistrement. CourrierController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Courrier')
 @section('fil')<span>Secrétariat</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Courrier</span>@endsection

@@ -11,6 +11,7 @@ const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('
 
 const VUES = [{ cle: '', libelle: 'Tous' }, { cle: 'alerte', libelle: 'Sous le seuil' }, { cle: 'rupture', libelle: 'En rupture' }];
 
+/** Articles en stock avec recherche et onglets (tous, sous le seuil, en rupture). */
 export function ListeStock({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState('');
   const [q, setQ] = useState('');
@@ -46,6 +47,7 @@ const TYPES: { cle: string; libelle: string }[] = [
   { cle: 'sortie', libelle: 'Sortie' }, { cle: 'retour', libelle: 'Retour' }, { cle: 'entree', libelle: 'Entrée' }, { cle: 'inventaire', libelle: 'Inventaire' },
 ];
 
+/** Fiche article et mouvement depuis le chantier (même hors ligne). */
 export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: string) => void }) {
   const { donnees: a, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/stock/${id}`), [id]);
   const [type, setType] = useState('sortie');

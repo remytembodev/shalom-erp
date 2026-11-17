@@ -1,3 +1,4 @@
+{{-- Connexion, 2e étape : code de double authentification ou code de secours. AuthController::formulaireCode. --}}
 @extends('layouts.nu')
 @section('titre', 'Code de vérification')
 @section('contenu')

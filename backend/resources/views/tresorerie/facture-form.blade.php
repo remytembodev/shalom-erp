@@ -1,3 +1,4 @@
+{{-- Création d'une facture (éventuellement pour un jalon). FactureController. --}}
 @extends('layouts.app')
 @section('titre', 'Nouvelle facture')
 @section('contenu')

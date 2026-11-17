@@ -1,3 +1,4 @@
+{{-- Journal des mouvements de stock filtrable. StockController::mouvements. --}}
 @extends('layouts.app')
 @section('titre', 'Mouvements de stock')
 @section('fil')<span>Opérations</span><span class="sep" aria-hidden="true">›</span><a href="/stock">Stock</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Mouvements</span>@endsection

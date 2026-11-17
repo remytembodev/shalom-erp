@@ -1,3 +1,4 @@
+{{-- Demandes de dépense : suivi, validation et décaissement selon les droits. DemandeController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Demandes de dépense')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Dépenses</span>@endsection

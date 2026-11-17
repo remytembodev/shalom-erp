@@ -1,3 +1,4 @@
+{{-- Fiche d'une facture : lignes, paiements, encaissement, envoi par e-mail. FactureController::show ($f). --}}
 @extends('layouts.app')
 @section('titre', 'Facture '.$f->numero)
 @section('contenu')

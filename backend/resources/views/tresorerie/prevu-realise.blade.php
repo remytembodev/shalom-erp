@@ -1,3 +1,4 @@
+{{-- Prévu / réalisé par catégorie pour un mois. TresorerieController. --}}
 @extends('layouts.app')
 @section('titre', 'Prévu / réalisé')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Prévu / réalisé</span>@endsection

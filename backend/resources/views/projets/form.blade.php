@@ -1,3 +1,4 @@
+{{-- Création d'un projet, avec choix d'un modèle. ProjetController::create. --}}
 @extends('layouts.app')
 @section('titre', 'Nouveau projet')
 @section('contenu')

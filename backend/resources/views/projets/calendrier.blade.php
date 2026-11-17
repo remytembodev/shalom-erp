@@ -1,3 +1,4 @@
+{{-- Calendrier du mois en grille ; bouton « Voir tout » seulement avec le droit calendrier_equipe. PlanningController::calendrier. --}}
 @extends('layouts.app')
 @section('titre', 'Calendrier')
 @section('contenu')

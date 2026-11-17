@@ -1,3 +1,4 @@
+{{-- Page de connexion (messages volontairement identiques que le compte existe ou non). AuthController::formulaire. --}}
 @extends('layouts.nu')
 @section('titre', 'Connexion')
 @section('contenu')

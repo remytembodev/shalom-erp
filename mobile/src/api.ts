@@ -30,15 +30,19 @@ export class ErreurApi extends Error {
 }
 export class ErreurReseau extends Error {}
 
+/** Vrai si l'utilisateur a le droit demandé : peut('stock') pour lire, peut('stock', 'w') pour modifier. */
 export const peut = (module: string, niveau: 'r' | 'w' = 'r') => {
   const d = session?.utilisateur.droits[module];
   return !!d && (d === true || niveau === 'r' || d === 'rw');
 };
+/** Session en mémoire (null si déconnecté). */
 export const sessionCourante = () => session;
 /** Image protégée du serveur (copie d'un courrier) : adresse et en-tête d'authentification pour <Image>. */
 export const imageProtegee = (chemin: string) => (session ? { uri: `${session.serveur}/api${chemin}`, headers: { Authorization: `Bearer ${session.token}` } } : null);
+/** Fonction appelée quand le serveur répond 401 (session expirée) : retour à l'écran de connexion. */
 export const definirExpiration = (f: () => void) => { surExpiration = f; };
 
+/** Adresse du serveur sans / final ; https:// ajouté si aucun protocole n'est indiqué. */
 export function normaliserServeur(url: string) {
   let u = url.trim().replace(/\/+$/, '');
   if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
@@ -48,6 +52,7 @@ export function normaliserServeur(url: string) {
 /** Ancienne file commune à tous les comptes (versions précédentes) : son auteur est inconnu, elle est supprimée. */
 const purgerAncienneFile = () => AsyncStorage.removeItem(CLE_FILE).catch(() => {});
 
+/** Relit la session enregistrée dans le coffre du téléphone au démarrage. */
 export async function chargerSession(): Promise<Session | null> {
   purgerAncienneFile();
   try {
@@ -56,6 +61,7 @@ export async function chargerSession(): Promise<Session | null> {
   } catch { session = null; }
   return session;
 }
+/** Dernière adresse de serveur utilisée (pré-remplie à la connexion). */
 export const dernierServeur = () => AsyncStorage.getItem(CLE_SERVEUR);
 
 /** Fichier joint à une saisie (photo prise sur le téléphone). */
@@ -70,6 +76,7 @@ async function formulaire(champs: Record<string, any>, fichier: Fichier): Promis
   return f;
 }
 
+/** Appel HTTP brut au serveur : JSON ou multipart, erreurs traduites en ErreurApi / ErreurReseau. */
 async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string } = {}) {
   let reponse: Response;
   const multipart = typeof FormData !== 'undefined' && options.corps instanceof FormData;
@@ -123,12 +130,14 @@ export async function rafraichirProfil(): Promise<void> {
   } catch { /* hors ligne : on garde le profil connu */ }
 }
 
+/** Supprime le jeton sur le serveur (si possible) et efface la session locale. */
 export async function deconnecter() {
   if (session) await requete(session.serveur, '/deconnexion', { methode: 'POST', token: session.token }).catch(() => {});
   session = null;
   await coffre.effacer(CLE_SESSION);
 }
 
+/** Appel authentifié avec le jeton de la session ; une réponse 401 déconnecte l'utilisateur. */
 async function appel(chemin: string, methode = 'GET', corps?: any) {
   if (!session) throw new ErreurApi('Session expirée.', 401);
   try {
@@ -157,17 +166,20 @@ export type EnAttente = { id: string; chemin: string; corps: any; libelle: strin
  */
 const cleFile = () => (session ? `${CLE_FILE}:${session.utilisateur.id}@${session.serveur}` : null);
 
+/** Saisies hors ligne en attente du compte connecté (jamais celles d'un autre compte). */
 export async function fileAttente(): Promise<EnAttente[]> {
   const cle = cleFile();
   if (!cle) return [];
   try { return JSON.parse((await AsyncStorage.getItem(cle)) ?? '[]'); } catch { return []; }
 }
+/** Enregistre la file hors ligne du compte connecté. */
 const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, JSON.stringify(f)); };
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
 /** Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard. */
 const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && (e.statut === 429 || e.statut >= 500));
 
+/** Envoie une saisie ; sans réseau ou si le serveur est indisponible, la garde dans la file pour plus tard. */
 export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
   try {
     return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps) };
@@ -198,17 +210,22 @@ export async function synchroniser(): Promise<{ envoyees: number; restantes: num
   await ecrireFile(restantes);
   return { envoyees, restantes: restantes.length };
 }
+/** Retire une saisie de la file (refusée par le serveur). */
 export async function retirerEnAttente(id: string) {
   await ecrireFile((await fileAttente()).filter((e) => e.id !== id));
 }
 
+/** Formate un montant : 1 234,50 (avec la devise si donnée). */
 export const fmt = (n: number | null | undefined, devise?: string) =>
   (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (devise ? ' ' + devise : '');
+/** Date lisible jj/mm/aaaa à partir d'une date ISO. */
 export const jour = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
+/** Date du jour au format aaaa-mm-jj (heure locale). */
 export const aujourdhui = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/** Date dans n jours au format aaaa-mm-jj. */
 export const dansJours = (n: number) => {
   const d = new Date(); d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

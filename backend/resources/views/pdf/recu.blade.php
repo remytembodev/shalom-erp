@@ -1,3 +1,4 @@
+{{-- PDF du reçu d'un paiement (A5). PdfController::recu ($op, $f). --}}
 @extends('pdf._base')
 @section('cartouche')<h2>REÇU</h2>N° <b>{{ $op->id }}</b><br>Date : {{ $op->date->format('d/m/Y') }}@endsection
 @section('corps')

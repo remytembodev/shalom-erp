@@ -1,3 +1,4 @@
+{{-- Diagramme de Gantt d'un projet (tâches, dépendances, jalons). PlanningController::gantt ($p). --}}
 @extends('layouts.app')
 @section('titre', 'Gantt — '.$p->nom)
 @section('contenu')

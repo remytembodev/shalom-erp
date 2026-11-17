@@ -1,3 +1,4 @@
+{{-- Graphique SVG des entrées et sorties de trésorerie par période (<x-graphique-flux>). --}}
 @props(['mois'])
 @php
   // Barres groupées (entrées / sorties) + courbe du solde de fin de mois, sur une échelle commune en USD

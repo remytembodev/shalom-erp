@@ -1,3 +1,4 @@
+{{-- Rapports commerciaux d'une période, limités au périmètre de l'utilisateur. ProspectController::rapports. --}}
 @extends('layouts.app')
 @section('titre', 'Rapports commerciaux')
 @section('fil')<span>Commercial</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Rapports commerciaux</span>@endsection

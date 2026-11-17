@@ -1,3 +1,4 @@
+{{-- PDF d'une facture. PdfController::facturePdf ($f). --}}
 @extends('pdf._base')
 @section('cartouche')<h2>FACTURE</h2>N° <b>{{ $f->numero }}</b><br>Date : {{ $f->date->format('d/m/Y') }}<br>Échéance : {{ $f->echeance->format('d/m/Y') }} @include('pdf._client', ['t' => $f->tiers])@endsection
 @section('corps')

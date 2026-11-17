@@ -1,3 +1,4 @@
+{{-- Panneau de création ou de modification d'un article ($a) ; stock initial seulement avec le droit couts_stock. --}}
 @php
   // Création ou modification d'un article. $a : article existant (modification) ou null (création).
   $a = $a ?? null;

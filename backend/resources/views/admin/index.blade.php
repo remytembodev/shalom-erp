@@ -1,3 +1,4 @@
+{{-- Administration : utilisateurs, services internes, paramètres, catalogue de services, catégories. AdminController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Administration')
 @section('contenu')

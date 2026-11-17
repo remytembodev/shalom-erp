@@ -1,3 +1,4 @@
+{{-- Rapprochement bancaire : import du relevé, pointage (200 écritures au plus affichées, total exact). RapprochementController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Rapprochement bancaire')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Rapprochement</span>@endsection

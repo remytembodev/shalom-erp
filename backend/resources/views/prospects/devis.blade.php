@@ -1,3 +1,4 @@
+{{-- Fiche d'un devis : lignes, totaux, PDF, envoi par e-mail. DevisController::show ($d). --}}
 @extends('layouts.app')
 @section('titre', 'Devis '.$d->numero)
 @section('contenu')

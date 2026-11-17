@@ -1,3 +1,4 @@
+{{-- Fiche d'une tâche : commentaires, photos, temps, planification ; lien vers le projet seulement si $voitProjet. TacheController::show ($t). --}}
 @extends('layouts.app')
 @section('titre', $t->titre)
 @section('contenu')

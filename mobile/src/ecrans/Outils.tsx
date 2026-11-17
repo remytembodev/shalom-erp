@@ -8,12 +8,15 @@ import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, 
 
 const TON: Record<string, 'ok' | 'danger' | 'alerte' | 'marque' | 'neutre'> = { ok: 'ok', danger: 'danger', alerte: 'alerte', marque: 'marque' };
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+/** Convertit aaaa-mm-jj en Date locale. */
 const versDate = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+/** Mois précédent ou suivant au format aaaa-mm. */
 const decalerMois = (mois: string, n: number) => {
   const d = new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 1 + n, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
+/** Calendrier du mois ; bascule Toutes / Les miennes seulement avec le droit calendrier_equipe. */
 export function Calendrier({ aller }: { aller: Aller }) {
   const [mois, setMois] = useState(aujourdhui().slice(0, 7));
   const equipe = peut('calendrier_equipe');
@@ -53,6 +56,7 @@ export function Calendrier({ aller }: { aller: Aller }) {
   );
 }
 
+/** Recherche globale (limitée par le serveur aux droits de l'utilisateur). */
 export function Recherche({ aller }: { aller: Aller }) {
   const [q, setQ] = useState('');
   const [lance, setLance] = useState('');
@@ -80,6 +84,7 @@ export function Recherche({ aller }: { aller: Aller }) {
   );
 }
 
+/** Bouton rond avec une icône (navigation du calendrier). */
 function BoutonIcone({ icone, libelle, onPress }: { icone: NomIcone; libelle: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} hitSlop={6}
@@ -89,6 +94,7 @@ function BoutonIcone({ icone, libelle, onPress }: { icone: NomIcone; libelle: st
   );
 }
 
+/** État vide : icône et texte. */
 function Vide({ icone, texte }: { icone: NomIcone; texte: string }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, gap: 10 }}>
@@ -101,6 +107,7 @@ function Vide({ icone, texte }: { icone: NomIcone; texte: string }) {
 const JOUR_PX = 12;
 const NOM_PX = 130;
 
+/** Diagramme de Gantt d'un projet, défilable horizontalement. */
 export function Gantt({ id, aller }: { id: number; aller: Aller }) {
   const { donnees: p, erreur, charge } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
   if (!p) return charge ? <Chargement /> : <Message texte={erreur} />;
@@ -176,6 +183,7 @@ export function Gantt({ id, aller }: { id: number; aller: Aller }) {
   );
 }
 
+/** Charge de travail par personne. */
 export function Charge({ aller }: { aller: Aller }) {
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get('/charge'), []);
   if (!donnees) return charge ? <Chargement /> : <Message texte={erreur} />;

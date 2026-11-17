@@ -1,3 +1,4 @@
+{{-- Gabarit des pages sans menu (connexion, installation, code 2FA) : panneau de marque à gauche, formulaire à droite. --}}
 <!DOCTYPE html>
 <html lang="fr">
 <head>

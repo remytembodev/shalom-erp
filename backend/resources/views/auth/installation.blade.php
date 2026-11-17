@@ -1,3 +1,4 @@
+{{-- Premier lancement : création du compte administrateur. AuthController. --}}
 @extends('layouts.nu')
 @section('titre', 'Installation')
 @section('contenu')

@@ -1,3 +1,4 @@
+{{-- Liste des articles et indicateurs ; prix et valeur seulement avec le droit couts_stock. StockController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Stock')
 @section('fil')<span>Opérations</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Stock</span>@endsection

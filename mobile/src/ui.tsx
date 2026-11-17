@@ -25,9 +25,11 @@ export const P = {
 };
 
 export type NomIcone = React.ComponentProps<typeof Feather>['name'];
+/** Icône Feather, masquée des lecteurs d'écran (décorative). */
 export const Icone = ({ nom, taille = 20, couleur = C.texte }: { nom: NomIcone; taille?: number; couleur?: string }) =>
   <Feather name={nom} size={taille} color={couleur} accessibilityElementsHidden importantForAccessibility="no" />;
 
+/** Carte blanche ; cliquable si onPress est fourni. */
 export function Carte({ children, style, onPress, accessibilityLabel }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; accessibilityLabel?: string }) {
   if (onPress) {
     return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
@@ -66,6 +68,7 @@ export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, 
   );
 }
 
+/** Champ de saisie avec libellé, icône facultative et bordure bleu nuit au focus. */
 export function Champ({ libelle, icone, ...props }: TextInputProps & { libelle: string; icone?: NomIcone }) {
   const [focus, setFocus] = React.useState(false);
   return (
@@ -124,6 +127,7 @@ export function Onglets<V extends string>({ options, valeur, onChange }: { optio
   );
 }
 
+/** Bascule courte (période, Toutes / Les miennes) : piste grise et pastille blanche. */
 export function Segment<V extends string>({ options, valeur, onChange }: { options: { valeur: V; texte: string }[]; valeur: V; onChange: (v: V) => void }) {
   return (
     <View accessibilityRole="tablist" style={s.segment}>
@@ -342,6 +346,7 @@ export function Toast({ texte, onFin }: { texte: string | null; onFin: () => voi
   );
 }
 
+/** Petite étiquette de statut : neutre, ok, danger, alerte, marque. */
 export function Badge({ texte, ton = 'neutre' }: { texte: string; ton?: 'neutre' | 'ok' | 'danger' | 'alerte' | 'marque' }) {
   const [fond, coul] = {
     neutre: [C.traitFin, C.texte2], ok: [C.okFond, C.ok], danger: [C.dangerFond, C.danger], alerte: [C.alerteFond, C.alerte], marque: [C.bleuClair, C.bleu],
@@ -349,6 +354,7 @@ export function Badge({ texte, ton = 'neutre' }: { texte: string; ton?: 'neutre'
   return <View style={[s.badge, { backgroundColor: fond }]}><Text style={{ color: coul, fontSize: 12, fontFamily: P.texteGras }}>{texte}</Text></View>;
 }
 
+/** Message d'erreur, d'alerte ou de succès avec icône (annoncé aux lecteurs d'écran). */
 export function Message({ texte, ton = 'danger' }: { texte: string | null; ton?: 'ok' | 'danger' | 'alerte' }) {
   if (!texte) return null;
   const [fond, coul, bord, icone] = ({
@@ -362,6 +368,7 @@ export function Message({ texte, ton = 'danger' }: { texte: string | null; ton?:
   );
 }
 
+/** Barre de progression (avancement d'un projet, budget). */
 export function Barre({ pct, ton }: { pct: number; ton?: 'alerte' | 'danger' | null }) {
   return (
     <View style={s.barre} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}>
@@ -378,7 +385,9 @@ export function T({ style, ...props }: React.ComponentProps<typeof Text>) {
   return <Text {...props} style={[{ fontFamily: P.texte, color: C.texte, fontSize: 15 }, plat, { fontFamily: famille, fontWeight: undefined }]} />;
 }
 
+/** Titre de section (rôle « en-tête » pour l'accessibilité). */
 export const Titre = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.titre}>{children}</Text>;
+/** Texte secondaire gris. */
 export const Note = ({ children }: { children: React.ReactNode }) => <Text style={s.note}>{children}</Text>;
 /** Chargement : des blocs gris à la forme du contenu, plutôt qu'une roue qui tourne. */
 export const Chargement = ({ lignes = 3 }: { lignes?: number }) => (

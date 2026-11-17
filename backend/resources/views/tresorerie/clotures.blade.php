@@ -1,3 +1,4 @@
+{{-- Clôtures de caisse : comptage, écart, historique. TresorerieController::clotures. --}}
 @extends('layouts.app')
 @section('titre', 'Clôtures de caisse')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Clôtures de caisse</span>@endsection

@@ -1,3 +1,4 @@
+{{-- Journal des opérations filtrable, export CSV. TresorerieController::operations. --}}
 @extends('layouts.app')
 @section('titre', 'Journal des opérations')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><a href="/tresorerie">Trésorerie</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Opérations</span>@endsection

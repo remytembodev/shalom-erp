@@ -1,3 +1,4 @@
+{{-- Trésorerie : soldes, flux, à recouvrer, dernières opérations, panneaux de saisie. TresorerieController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Trésorerie')
 @section('fil')<span>Finances</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Trésorerie</span>@endsection

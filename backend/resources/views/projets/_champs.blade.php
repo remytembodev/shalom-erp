@@ -1,3 +1,4 @@
+{{-- Champs communs du formulaire de projet (création et modification). --}}
 <div class="champs">
   <label class="large">Nom du projet<input name="nom" value="{{ old('nom', $p->nom) }}" required placeholder="Ex. : Vidéosurveillance Hôtel Bel Horizon"></label>
   <label>Client<select name="tiers_id"><option value="">—</option>@foreach ($clients as $c)<option value="{{ $c->id }}" @selected(old('tiers_id', $p->tiers_id) == $c->id)>{{ $c->nom }}</option>@endforeach</select></label>

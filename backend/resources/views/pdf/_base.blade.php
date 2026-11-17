@@ -1,3 +1,4 @@
+{{-- Gabarit commun des PDF (dompdf) : bandeau, pied de page avec les mentions de l'entreprise. --}}
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <style>

@@ -1,3 +1,4 @@
+{{-- Matrice des droits (profil × module : niveau et portée). AdminController ; reçoit la matrice effective et les valeurs par défaut. --}}
 @extends('layouts.app')
 @section('titre', "Droits d'accès")
 @section('fil')<a href="/admin">Administration</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Droits d'accès</span>@endsection

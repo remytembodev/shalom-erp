@@ -1,3 +1,4 @@
+{{-- Panneau d'enregistrement d'un courrier reçu ou envoyé, éventuellement en réponse à un autre ($sens, $origine). --}}
 @php
   // Formulaire d'enregistrement, dans un panneau latéral. $origine : courrier auquel celui-ci répond (facultatif) —
   // un courrier reçu pour une réponse envoyée, un courrier envoyé pour une réponse reçue.

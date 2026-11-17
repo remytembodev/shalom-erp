@@ -7,6 +7,7 @@ import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
 
+/** « Mes tâches » groupées par urgence (onglet du technicien). */
 export function MesTaches({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/mes-taches?vue=${vue}`), [vue, version]);
@@ -47,6 +48,7 @@ export function MesTaches({ aller, version }: { aller: Aller; version: number })
   );
 }
 
+/** Fiche d'une tâche : état, photos d'intervention, commentaires, temps passé. */
 export default function FicheTache({ id, statuts, aller, onMessage }: { id: number; statuts: string[]; aller: Aller; onMessage: (m: string) => void }) {
   const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/taches/${id}`), [id]);
   const [commentaire, setCommentaire] = useState('');

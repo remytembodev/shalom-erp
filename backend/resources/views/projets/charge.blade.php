@@ -1,3 +1,4 @@
+{{-- Charge par personne sur 4 semaines : tâches, retards, heures saisies. PlanningController::charge. --}}
 @extends('layouts.app')
 @section('titre', 'Charge par personne')
 @section('contenu')

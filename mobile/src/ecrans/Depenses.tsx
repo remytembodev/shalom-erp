@@ -1,3 +1,4 @@
+// Demandes de dépense : liste, validation et décaissement selon les droits, nouvelle demande avec justificatif photo.
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
@@ -8,6 +9,7 @@ import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
+/** Demandes de dépense avec validation et décaissement selon les droits. */
 export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; version: number; onMessage: (m: string) => void }) {
   const { donnees, erreur, charge, recharger } = useDonnees<any[]>(() => api.get('/demandes'), [version]);
   const [occupe, setOccupe] = useState<number | null>(null);
@@ -82,6 +84,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
   );
 }
 
+/** Nouvelle demande de dépense avec justificatif photo (même hors ligne). */
 export function NouvelleDemande({ reference, onTermine }: { reference: any; onTermine: (message: string) => void }) {
   const [montant, setMontant] = useState('');
   const [devise, setDevise] = useState('USD');

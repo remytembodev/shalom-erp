@@ -1,3 +1,4 @@
+// Tableau de bord mobile : raccourcis selon les droits, période, alertes, trésorerie, relances, tâches, pipeline, projets.
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { fmt, jour, peut } from '../api';
@@ -6,6 +7,7 @@ import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, Segment, T
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
+/** Tableau de bord : chaque bloc n'apparaît que si les données sont fournies (donc autorisées) par le serveur. */
 export default function Accueil({ d, aller, onglets, charge, periode, choisirPeriode, onRelanceFaite }: { d: any; aller: Aller; onglets: Onglet[]; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
   const t = d.tresorerie;
   const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
@@ -140,6 +142,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
   );
 }
 
+/** Tuile de raccourci de la grille (quatre par ligne). */
 function Raccourci({ icone, libelle, onPress, cle }: { icone: NomIcone; libelle: string; onPress: () => void; cle?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }, pressed && { opacity: 0.7 }]}>

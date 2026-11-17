@@ -1,3 +1,4 @@
+// Projets : liste des projets visibles et fiche d'un projet (tâches, jalons, chiffres selon les droits).
 import React from 'react';
 import { Text, View } from 'react-native';
 import { api, fmt, jour } from '../api';
@@ -7,6 +8,7 @@ import { Badge, Barre, Bouton, Carte, Chargement, Message, Note, P, T, Titre, s 
 
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { 'En cours': 'marque', 'Terminé': 'ok', 'Suspendu': 'alerte' };
 
+/** Liste des projets visibles. */
 export function ListeProjets({ aller, version }: { aller: Aller; version: number }) {
   const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get('/projets'), [version]);
   return (
@@ -26,6 +28,7 @@ export function ListeProjets({ aller, version }: { aller: Aller; version: number
   );
 }
 
+/** Fiche d'un projet : tâches, jalons, chiffres selon les droits. */
 export function FicheProjet({ id, aller }: { id: number; aller: Aller }) {
   const { donnees: p, erreur, charge } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
 

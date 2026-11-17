@@ -1,3 +1,4 @@
+{{-- Création d'une fiche, avec avertissement des doublons possibles. ProspectController::create / store. --}}
 @extends('layouts.app')
 @section('titre', 'Nouveau prospect')
 @section('contenu')

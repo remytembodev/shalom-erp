@@ -1,3 +1,4 @@
+{{-- Champs communs d'une fiche client, prospect ou fournisseur. --}}
 <div class="champs">
   <label>Type<select name="type">@foreach (['prospect' => 'Prospect', 'client' => 'Client', 'fournisseur' => 'Fournisseur'] as $k => $v)<option value="{{ $k }}" @selected(old('type', $t->type) === $k)>{{ $v }}</option>@endforeach</select></label>
   <label>Nom (entreprise ou particulier)<input name="nom" value="{{ old('nom', $t->nom) }}" required placeholder="Ex. : Hôtel Bel Horizon"></label>

@@ -1,3 +1,4 @@
+{{-- Liste paginée des projets visibles. ProjetController::index ($projets). --}}
 @extends('layouts.app')
 @section('titre', 'Projets')
 @section('contenu')

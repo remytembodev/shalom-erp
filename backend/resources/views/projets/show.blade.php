@@ -1,3 +1,4 @@
+{{-- Fiche projet : tâches, documents, jalons, budget, matériel prélevé ; montants selon les droits. ProjetController::show ($p, $fin). --}}
 @extends('layouts.app')
 @section('titre', $p->nom)
 @section('contenu')

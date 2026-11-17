@@ -1,3 +1,4 @@
+{{-- Tableau d'opérations de trésorerie (réutilisé par l'accueil de la trésorerie et le journal). --}}
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <table data-triable>
   <thead><tr><th>N°</th><th>Date</th><th>Libellé</th><th>Compte</th><th>Catégorie</th><th>Projet</th><th class="n">Entrée</th><th class="n">Sortie</th><th data-sans-tri class="no-print"><span class="visuellement-cache">Actions</span></th></tr></thead>

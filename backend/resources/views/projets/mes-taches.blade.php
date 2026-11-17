@@ -1,3 +1,4 @@
+{{-- « Mes tâches » groupées par urgence (40 au plus par groupe). TacheController::mesTaches ($groupes, $reste). --}}
 @extends('layouts.app')
 @section('titre', 'Mes tâches')
 @section('contenu')

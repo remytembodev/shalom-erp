@@ -1,3 +1,4 @@
+{{-- Liste des prospects et clients : filtres, compteurs, import, nouvelle fiche. ProspectController::index ($tiers). --}}
 @extends('layouts.app')
 @section('titre', 'Prospects et clients')
 @section('fil')<span>Commercial</span><span class="sep" aria-hidden="true">›</span><span aria-current="page">Prospects et clients</span>@endsection

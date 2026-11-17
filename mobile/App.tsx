@@ -1,3 +1,5 @@
+// Point d'entrée de l'application : polices, session, animation d'ouverture, puis connexion ou application.
+// Application : onglets choisis selon les droits, pile d'écrans de détail, rafraîchissement et file hors ligne.
 import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat/800ExtraBold';
 import { OpenSans_400Regular } from '@expo-google-fonts/open-sans/400Regular';
@@ -41,6 +43,7 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
 // L'écran natif reste affiché jusqu'à ce que l'animation d'ouverture prenne le relais, sans clignotement
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+/** Racine : charge la session et les polices ; l'animation d'ouverture reste affichée pendant ce temps. */
 export default function App() {
   const [pret, setPret] = useState(false);
   const [intro, setIntro] = useState(true);
@@ -70,6 +73,7 @@ export default function App() {
   );
 }
 
+/** Application connectée : onglets selon les droits, pile d'écrans, synchronisation des saisies hors ligne. */
 function Application({ session, onDeconnexion }: { session: Session; onDeconnexion: () => void }) {
   const [onglet, setOnglet] = useState<Onglet>('accueil');
   const [pile, setPile] = useState<Ecran[]>([]);

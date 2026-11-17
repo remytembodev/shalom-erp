@@ -1,3 +1,4 @@
+{{-- PDF du rapport d'avancement d'un projet ; coûts internes seulement si $interne. PdfController::rapport. --}}
 @extends('pdf._base')
 @section('cartouche')<h2>RAPPORT D'AVANCEMENT</h2>Au {{ today()->format('d/m/Y') }} @if ($p->tiers)@include('pdf._client', ['t' => $p->tiers])@endif @endsection
 @section('corps')

@@ -1,3 +1,4 @@
+{{-- Onglets de la section Trésorerie. --}}
 @php
   $onglets = [
     'tresorerie' => 'Comptes', 'tresorerie/operations' => 'Opérations', 'tresorerie/echeancier' => 'Échéancier',

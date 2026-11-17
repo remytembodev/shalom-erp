@@ -1,3 +1,4 @@
+{{-- Journal des actions sensibles, avec recherche et pagination. AdminController::journal ($lignes). --}}
 @extends('layouts.app')
 @section('titre', "Journal d'audit")
 @section('contenu')

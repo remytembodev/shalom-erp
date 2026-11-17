@@ -1,3 +1,4 @@
+{{-- Reçu d'un paiement (version écran). FactureController::recu ($op). --}}
 @extends('layouts.app')
 @section('titre', 'Reçu n° '.$op->id)
 @section('contenu')

@@ -1,3 +1,4 @@
+{{-- Gabarit commun des pages d'erreur, aux couleurs de la charte, sans dépendance au reste de l'interface. --}}
 <!DOCTYPE html>
 <html lang="fr">
 <head>

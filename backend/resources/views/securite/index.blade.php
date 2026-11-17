@@ -1,3 +1,4 @@
+{{-- « Ma sécurité » : double authentification (QR code), codes de secours, mot de passe, notifications. SecuriteController::index. --}}
 @extends('layouts.app')
 @section('titre', 'Ma sécurité')
 @section('contenu')

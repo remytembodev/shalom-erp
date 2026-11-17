@@ -1,3 +1,4 @@
+{{-- Résultats de la recherche globale, regroupés par type. RechercheController ($groupes). --}}
 @extends('layouts.app')
 @section('titre', 'Recherche')
 @section('contenu')

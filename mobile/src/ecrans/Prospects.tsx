@@ -1,3 +1,4 @@
+// Prospects et clients : liste, création sur le terrain (même hors ligne), fiche avec échanges et relances.
 import React, { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, peut } from '../api';
@@ -5,6 +6,7 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
+/** Liste des prospects et clients avec recherche. */
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
@@ -25,6 +27,7 @@ export function ListeProspects({ aller, version }: { aller: Aller; version: numb
   );
 }
 
+/** Création d'une fiche sur le terrain, avec alerte de doublon. */
 export function NouveauProspect({ origines, onTermine }: { origines: string[]; onTermine: (message: string, id?: number) => void }) {
   const [f, setF] = useState({ nom: '', contact: '', telephone: '', email: '', adresse: '', secteur: '', origine: 'Terrain' });
   const [erreur, setErreur] = useState<string | null>(null);
@@ -62,6 +65,7 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
   );
 }
 
+/** Fiche client : appel, WhatsApp, relances, échanges, opportunités. */
 export function FicheProspect({ id, types, onMessage, aller }: { id: number; types: string[]; onMessage: (m: string) => void; aller: Aller }) {
   const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
   const [type, setType] = useState(types[0] ?? 'Appel');
@@ -153,6 +157,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
   );
 }
 
+/** Bouton de contact (appeler, WhatsApp, e-mail). */
 function Contact({ icone, libelle, onPress, plein }: { icone: NomIcone; libelle: string; onPress: () => void; plein?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle}
