@@ -57,7 +57,11 @@ export const definirConfidentialiteRequise = (f: () => void) => { surConfidentia
 /** Adresse du serveur sans / final ; https:// ajouté si aucun protocole n'est indiqué. */
 export function normaliserServeur(url: string) {
   let u = url.trim().replace(/\/+$/, '');
-  if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+  if (u && !/^https?:\/\//i.test(u)) {
+    // Ordinateur du réseau local (serveur de test « php artisan serve ») : il ne parle pas https
+    const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(u);
+    u = (local ? 'http://' : 'https://') + u;
+  }
   return u;
 }
 

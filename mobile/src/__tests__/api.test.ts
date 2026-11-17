@@ -46,6 +46,11 @@ describe('formatage', () => {
   test('adresse du serveur : https ajouté, / final retiré', () => {
     expect(api.normaliserServeur('app.exemple.cd/')).toBe('https://app.exemple.cd');
     expect(api.normaliserServeur(' http://192.168.1.25:8000 ')).toBe('http://192.168.1.25:8000');
+    // Adresse du réseau local saisie sans protocole : http (le serveur de test ne parle pas https)
+    expect(api.normaliserServeur('10.78.22.129:8000')).toBe('http://10.78.22.129:8000');
+    expect(api.normaliserServeur('192.168.1.25:8000/')).toBe('http://192.168.1.25:8000');
+    expect(api.normaliserServeur('172.20.0.5:8000')).toBe('http://172.20.0.5:8000');
+    expect(api.normaliserServeur('172.40.0.5')).toBe('https://172.40.0.5');
   });
 });
 
