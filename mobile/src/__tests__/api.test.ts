@@ -13,7 +13,7 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => Uint8Array.from(require('crypto').randomBytes(n)) }));
+jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => Uint8Array.from(require('crypto').randomBytes(n)), randomUUID: () => require('crypto').randomUUID() }));
 
 // Réponse simulée du serveur
 const reponse = (statut: number, corps: unknown) => Promise.resolve({ ok: statut < 400, status: statut, json: async () => corps } as Response);
@@ -141,6 +141,22 @@ describe('file des saisies hors ligne', () => {
     const altere = `${v}:${n}:${contenu.slice(0, -4)}AAAA`;
     await expect(api.dechiffrer(altere)).rejects.toThrow('illisible');
     expect(await api.dechiffrer(c)).toBe('secret');
+  });
+
+  test('la même clé d\'unicité accompagne la saisie à chaque tentative (pas de doublon si la réponse s\'est perdue)', async () => {
+    await connecter(1);
+    // 1re tentative : le serveur a peut-être enregistré, mais la réponse se perd
+    (global.fetch as jest.Mock).mockImplementationOnce(() => Promise.reject(new TypeError('Network request failed')));
+    await api.envoyerOuDifferer('/demandes', { montant: 650 }, 'Demande');
+    // 2e tentative à la synchronisation, puis un envoi concurrent signalé « en cours » (409) reste en file
+    (global.fetch as jest.Mock).mockImplementationOnce(() => reponse(409, { message: 'Envoi en cours' }));
+    expect(await api.synchroniser()).toEqual({ envoyees: 0, restantes: 1 });
+    (global.fetch as jest.Mock).mockImplementationOnce(() => reponse(201, { ok: true }));
+    expect(await api.synchroniser()).toEqual({ envoyees: 1, restantes: 0 });
+    const cles = (global.fetch as jest.Mock).mock.calls.filter((c) => String(c[0]).endsWith('/demandes')).map((c) => c[1].headers['Idempotency-Key']);
+    expect(cles).toHaveLength(3);
+    expect(new Set(cles).size).toBe(1);
+    expect(cles[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   test('au retour du réseau, la file est envoyée dans l\'ordre', async () => {

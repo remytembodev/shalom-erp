@@ -7,6 +7,7 @@ use App\Support\Sauvegarde;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -65,6 +66,7 @@ class DeploiementController extends Controller
             Erp::definir('rappels_envoyes_le', today()->toDateString());
             Artisan::call('erp:rappels');
             Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
+            DB::table('requetes_traitees')->where('created_at', '<', now()->subDays(7))->delete();
             $fait[] = 'récapitulatif quotidien';
         }
 

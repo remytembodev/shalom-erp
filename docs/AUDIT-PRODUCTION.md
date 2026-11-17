@@ -66,6 +66,7 @@ essais de pannes (réseau coupé, serveur en maintenance).
 | S10 | Un seul environnement (production) | Moyenne | Un sous-domaine de préproduction (ex. `test.shalomekenge.com`) avec une base séparée pour valider chaque version. |
 | S11 | Pas de test d'intrusion externe | Moyenne | Faire passer un scan automatique (OWASP ZAP, gratuit) sur la préproduction, puis un audit externe annuel si le budget le permet. |
 | S12 | Dépendances mobiles : alertes modérées dans les outils de construction Expo | Faible | Passer à la prochaine version majeure d'Expo lors de la prochaine compilation de l'application. |
+| S13 | ~~Doublons possibles quand la réponse du serveur se perd (3G) et que le téléphone renvoie la saisie~~ | ✅ Corrigé | Clé d'unicité par saisie (UUID généré sur le téléphone) ; le serveur mémorise les requêtes traitées 7 jours et renvoie la réponse d'origine. Vérifié avec une réponse perdue simulée : un seul enregistrement. Les identifiants de la base restent numériques : un passage général aux UUID n'apporterait qu'un gain de sécurité marginal pour un coût élevé. |
 
 ## 4. Maintenabilité
 

@@ -89,7 +89,7 @@ async function formulaire(champs: Record<string, any>, fichier: Fichier): Promis
 }
 
 /** Appel HTTP brut au serveur : JSON ou multipart, erreurs traduites en ErreurApi / ErreurReseau. */
-async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string } = {}) {
+async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string; cle?: string } = {}) {
   let reponse: Response;
   const multipart = typeof FormData !== 'undefined' && options.corps instanceof FormData;
   const controle = new AbortController();
@@ -101,6 +101,8 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
         Accept: 'application/json',
         ...(options.corps && !multipart ? { 'Content-Type': 'application/json' } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        // Clé d'unicité : le serveur n'enregistre qu'une fois une saisie renvoyée après une coupure
+        ...(options.cle ? { 'Idempotency-Key': options.cle } : {}),
       },
       body: options.corps ? (multipart ? options.corps : JSON.stringify(options.corps)) : undefined,
       signal: controle.signal,
@@ -150,10 +152,10 @@ export async function deconnecter() {
 }
 
 /** Appel authentifié avec le jeton de la session ; une réponse 401 déconnecte l'utilisateur. */
-async function appel(chemin: string, methode = 'GET', corps?: any) {
+async function appel(chemin: string, methode = 'GET', corps?: any, cle?: string) {
   if (!session) throw new ErreurApi('Session expirée.', 401);
   try {
-    return await requete(session.serveur, chemin, { methode, corps, token: session.token });
+    return await requete(session.serveur, chemin, { methode, corps, token: session.token, cle });
   } catch (e) {
     if (e instanceof ErreurApi && e.statut === 403 && e.donnees?.code === 'confidentialite_requise') surConfidentialite?.();
     if (e instanceof ErreurApi && e.statut === 401) {
@@ -167,7 +169,7 @@ async function appel(chemin: string, methode = 'GET', corps?: any) {
 
 export const api = {
   get: (chemin: string) => appel(chemin),
-  post: (chemin: string, corps?: any) => appel(chemin, 'POST', corps ?? {}),
+  post: (chemin: string, corps?: any, cle?: string) => appel(chemin, 'POST', corps ?? {}, cle),
 };
 
 // --- File d'attente : une saisie faite sans réseau est conservée puis envoyée plus tard ---
@@ -223,17 +225,19 @@ const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) a
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
 /** Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard. */
-const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && (e.statut === 429 || e.statut >= 500));
+const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && (e.statut === 409 || e.statut === 429 || e.statut >= 500));
 
 /** Envoie une saisie ; sans réseau ou si le serveur est indisponible, la garde dans la file pour plus tard. */
 export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
+  // La même clé accompagne la saisie à chaque tentative : si le serveur l'a déjà enregistrée, il ne la double pas
+  const id = Crypto.randomUUID();
   try {
-    return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps) };
+    return { differe: false, donnees: await api.post(chemin, fichier ? await formulaire(corps, fichier) : corps, id) };
   } catch (e) {
     if (!passagere(e)) throw e;
     if (!cleFile()) throw e;
     const f = await fileAttente();
-    f.push({ id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`, chemin, corps, libelle, date: new Date().toISOString(), ...(fichier ? { fichier } : {}) });
+    f.push({ id, chemin, corps, libelle, date: new Date().toISOString(), ...(fichier ? { fichier } : {}) });
     await ecrireFile(f);
     return { differe: true };
   }
@@ -247,7 +251,7 @@ export async function synchroniser(): Promise<{ envoyees: number; restantes: num
   let coupure = false;
   for (const e of f) {
     if (coupure || e.erreur) { restantes.push(e); continue; }
-    try { await api.post(e.chemin, e.fichier ? await formulaire(e.corps, e.fichier) : e.corps); envoyees++; }
+    try { await api.post(e.chemin, e.fichier ? await formulaire(e.corps, e.fichier) : e.corps, e.id); envoyees++; }
     catch (err) {
       if (passagere(err)) { coupure = true; restantes.push(e); }
       else restantes.push({ ...e, erreur: err instanceof Error ? err.message : 'Refusée par le serveur' });

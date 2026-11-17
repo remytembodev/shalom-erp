@@ -21,7 +21,7 @@ Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'in
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
-Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:300,1'])->group(function () {
+Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:300,1', 'idempotence'])->group(function () {
     Route::get('/confidentialite', [ConfidentialiteController::class, 'texte']);
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [M::class, 'deconnexion']);

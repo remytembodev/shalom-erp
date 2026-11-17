@@ -79,7 +79,7 @@ cd mobile && npm run verifier && npm run lint && npm test   # types, règles, te
 
 **Ajouter un profil** : `User::ROLES` + une entrée dans `Permissions::DEFAUTS` (tout à `aucun`, puis ouvrir au strict nécessaire) + un compte dans `DemoSeeder` + un test.
 
-**Ajouter un écran mobile** : type dans `nav.ts` (`Ecran`), titre dans `TITRES_ECRAN` (`App.tsx`), rendu dans la chaîne `contenu`, appel d'API via `api.get/post` ou `envoyerOuDifferer` (saisie possible hors ligne).
+**Ajouter un écran mobile** : type dans `nav.ts` (`Ecran`), titre dans `TITRES_ECRAN` (`App.tsx`), rendu dans la chaîne `contenu`, appel d'API via `api.get/post` ou `envoyerOuDifferer` (saisie possible hors ligne). Les saisies passent par `envoyerOuDifferer`, qui leur donne une clé d'unicité (en-tête `Idempotency-Key`) : un renvoi après coupure n'est jamais enregistré deux fois (middleware `Idempotence`, table `requetes_traitees`).
 
 **Publier**
 - Automatique : un envoi sur `main` lance les tests MySQL puis la mise en ligne (si les secrets FTP sont configurés).
