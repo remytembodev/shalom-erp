@@ -94,7 +94,11 @@ class TacheController extends Controller
             'Sans échéance' => $taches->filter(fn ($t) => ! $t->echeance),
         ];
 
-        return ['vue' => $vue, 'groupes' => array_filter($groupes, fn ($g) => $g->isNotEmpty()),
+        $groupes = array_filter($groupes, fn ($g) => $g->isNotEmpty());
+        $reste = array_map(fn ($g) => max(0, $g->count() - 40), $groupes);
+        $groupes = array_map(fn ($g) => $g->take(40)->values(), $groupes);
+
+        return ['vue' => $vue, 'groupes' => $groupes, 'reste' => $reste,
             'nb_ouvertes' => Tache::where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->count()];
     }
 

@@ -17,6 +17,49 @@
     if (document.readyState === 'complete') finir(); else window.addEventListener('load', finir);
   }
 
+  // Choix dans une longue liste (clients, fournisseurs, articles) : recherche au fil de la saisie
+  $$('.choix-distant').forEach(function (bloc) {
+    var cache = bloc.querySelector('input[type=hidden]'), saisie = bloc.querySelector('.choix-distant-saisie'), liste = bloc.querySelector('.choix-distant-liste');
+    var id = 'cd-' + Math.random().toString(36).slice(2); liste.id = id; saisie.setAttribute('aria-controls', id);
+    var resultats = [], actif = -1, minuterie = null, demande = 0;
+    var fermer = function () { liste.hidden = true; saisie.setAttribute('aria-expanded', 'false'); actif = -1; };
+    var choisir = function (r) { cache.value = r.id; saisie.value = r.nom; saisie.setCustomValidity(''); fermer(); cache.dispatchEvent(new Event('change', { bubbles: true })); };
+    var afficher = function () {
+      liste.textContent = '';
+      if (!resultats.length) { var v = document.createElement('li'); v.className = 'vide'; v.textContent = 'Aucun résultat'; liste.appendChild(v); }
+      resultats.forEach(function (r, i) {
+        var li = document.createElement('li'); li.setAttribute('role', 'option'); li.id = id + '-' + i;
+        li.setAttribute('aria-selected', i === actif ? 'true' : 'false');
+        var b = document.createElement('b'); b.textContent = r.nom; li.appendChild(b);
+        if (r.detail) { var s = document.createElement('span'); s.textContent = r.detail; li.appendChild(s); }
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); choisir(r); });
+        liste.appendChild(li);
+      });
+      liste.hidden = false; saisie.setAttribute('aria-expanded', 'true');
+      if (actif >= 0) saisie.setAttribute('aria-activedescendant', id + '-' + actif); else saisie.removeAttribute('aria-activedescendant');
+    };
+    var chercher = function () {
+      var n = ++demande;
+      fetch(bloc.dataset.liste + '?q=' + encodeURIComponent(saisie.value.trim()), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (d) { if (n !== demande) return; resultats = d; actif = d.length ? 0 : -1; afficher(); })
+        .catch(function () {});
+    };
+    saisie.addEventListener('input', function () { cache.value = ''; clearTimeout(minuterie); minuterie = setTimeout(chercher, 200); });
+    saisie.addEventListener('focus', function () { if (!cache.value) chercher(); });
+    saisie.addEventListener('blur', function () { setTimeout(fermer, 120); if (!cache.value) saisie.value = ''; });
+    saisie.addEventListener('keydown', function (e) {
+      if (liste.hidden && e.key === 'ArrowDown') { chercher(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!resultats.length) return; actif = (actif + (e.key === 'ArrowDown' ? 1 : -1) + resultats.length) % resultats.length; afficher(); }
+      else if (e.key === 'Enter' && !liste.hidden && actif >= 0) { e.preventDefault(); choisir(resultats[actif]); }
+      else if (e.key === 'Escape') { fermer(); }
+    });
+    var form = bloc.closest('form');
+    if (form && saisie.hasAttribute('data-requis')) form.addEventListener('submit', function (e) {
+      if (!cache.value) { e.preventDefault(); saisie.setCustomValidity('Choisissez un élément dans la liste.'); saisie.reportValidity(); }
+    }, true);
+  });
+
   // Afficher / masquer le mot de passe
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-voir-mdp]');

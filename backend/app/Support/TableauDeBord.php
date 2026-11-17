@@ -93,19 +93,22 @@ class TableauDeBord
         if ($u->peut('projets')) {
             $projets = Projet::with(['tiers', 'taches', 'budgets', 'chef'])->where('statut', 'En cours')->get()->filter->visiblePar($u);
             $finances = $u->peut('finances_projets'); // coûts internes : seulement pour les profils qui y ont droit
-            $d['projets'] = $projets->map(function ($p) use (&$d, $finances) {
-                $retards = $p->taches->filter->enRetard()->count();
+            // Alertes calculées sur tous les projets (rapide : le budget est déjà chargé) ; détail financier
+            // calculé seulement pour les 8 projets affichés, ceux qui demandent le plus d'attention
+            $suivis = $projets->map(function ($p) use (&$d, $finances) {
                 $alerte = $finances ? $p->alerteBudget() : null;
                 if ($alerte) {
                     $d['alertes'][] = $alerte === 'depasse' ? "Projet {$p->nom} : le budget est dépassé." : "Projet {$p->nom} : 80 % du budget est consommé.";
                 }
 
-                return [
-                    'id' => $p->id, 'nom' => $p->nom, 'client' => $p->tiers?->nom, 'avancement' => $p->avancement(), 'retards' => $retards,
-                    'budget' => $finances ? $p->budgetTotal() : null, 'depenses' => $finances ? $p->depenses() : null, 'devise' => $p->devise, 'alerte_budget' => $alerte,
-                    'fin' => $p->fin?->toDateString(),
-                ];
-            })->values()->all();
+                return ['p' => $p, 'alerte' => $alerte, 'retards' => $p->taches->filter->enRetard()->count()];
+            })->sortByDesc(fn ($x) => ($x['alerte'] === 'depasse' ? 2000 : ($x['alerte'] ? 1000 : 0)) + $x['retards'])->take(8);
+            $d['projets'] = $suivis->map(fn ($x) => [
+                'id' => $x['p']->id, 'nom' => $x['p']->nom, 'client' => $x['p']->tiers?->nom, 'avancement' => $x['p']->avancement(), 'retards' => $x['retards'],
+                'budget' => $finances ? $x['p']->budgetTotal() : null, 'depenses' => $finances ? $x['p']->depenses() : null, 'devise' => $x['p']->devise,
+                'alerte_budget' => $x['alerte'], 'fin' => $x['p']->fin?->toDateString(),
+            ])->values()->all();
+            $d['nb_projets'] = $projets->count();
         }
 
         $d['mes_taches'] = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->orderBy('echeance')->limit(20)->get()

@@ -97,7 +97,7 @@
 
   @if ($projets !== null)
   <section class="carte">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Projets en cours</h2><a href="/projets" style="font-weight:600;font-size:.9rem">Tous les projets</a></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Projets en cours</h2><a href="/projets" style="font-weight:600;font-size:.9rem">{{ ($nb_projets ?? 0) > count($projets) ? 'Voir les '.$nb_projets.' projets' : 'Tous les projets' }}</a></div>
     @forelse ($projets as $p)
       @php $pct = $finances && $p['budget'] > 0 ? round(100 * $p['depenses'] / $p['budget']) : null; @endphp
       <a href="/projets/{{ $p['id'] }}" style="display:flex;flex-direction:column;gap:8px;padding:14px;margin-bottom:10px;border:1px solid var(--trait);border-radius:10px;text-decoration:none;color:inherit">

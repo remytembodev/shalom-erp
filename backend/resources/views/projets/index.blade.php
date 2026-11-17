@@ -2,7 +2,7 @@
 @section('titre', 'Projets')
 @section('contenu')
 <div class="entete">
-  <div><h1>Projets</h1><p>{{ $projets->count() }} projet(s)</p></div>
+  <div><h1>Projets</h1><p>{{ $projets->total() }} projet(s)</p></div>
   <div class="actions">
     <form class="ligne" method="get"><input name="q" value="{{ request('q') }}" placeholder="Rechercher" style="width:160px">
       <select name="statut" style="width:auto"><option value="">Tous les statuts</option>@foreach (\App\Models\Projet::STATUTS as $s)<option @selected(request('statut') === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Filtrer</button></form>
@@ -20,4 +20,5 @@
   @empty <tr data-fixe><td colspan="7"><x-vide icone="mallette" titre="Aucun projet" /></td></tr>
   @endforelse
 </tbody></table></div></div>
+{{ $projets->links() }}
 @endsection

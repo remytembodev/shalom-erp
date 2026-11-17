@@ -22,6 +22,7 @@
         <span class="badge {{ $t->statut === 'Terminé' ? 'ok' : ($t->enRetard() ? 'danger' : ($t->statut === 'En cours' ? 'marque' : '')) }}">{{ $t->statut }}{{ $t->echeance ? ' · '.jour($t->echeance) : '' }}</span>
       </a>
     @endforeach
+    @if (($reste[$titre] ?? 0) > 0)<p class="note" style="margin:8px 0 0">+ {{ $reste[$titre] }} autres tâches</p>@endif
   </section>
 @empty
   <div class="carte"><x-vide icone="liste" :titre="$vue === 'terminees' ? 'Aucune tâche terminée' : 'Aucune tâche à faire'" /></div>

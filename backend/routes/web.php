@@ -8,6 +8,7 @@ use App\Http\Controllers\DemandeController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FichierController;
+use App\Http\Controllers\ListeController;
 use App\Http\Controllers\OpportuniteController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\PlanningController;
@@ -144,6 +145,7 @@ Route::middleware(['auth', 'compte_actif', 'deux_facteurs'])->group(function () 
     });
     // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
     Route::get('/mes-taches', [TacheController::class, 'mesTaches']);
+    Route::get('/listes/{liste}', [ListeController::class, 'chercher'])->middleware('throttle:120,1');
     Route::post('/taches/{tache}', [ProjetController::class, 'majTache']);
     Route::get('/taches/{tache}', [TacheController::class, 'show']);
     Route::post('/taches/{tache}/commentaires', [TacheController::class, 'commenter']);

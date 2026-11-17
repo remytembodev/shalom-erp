@@ -24,11 +24,13 @@ class RapprochementController extends Controller
         if (! $compte) {
             return view('tresorerie.rapprochement', ['comptes' => $comptes, 'compte' => null]);
         }
-        $ops = Operation::where('compte_id', $compte->id)->whereNull('rapproche_le')->orderBy('date')->orderBy('id')->get();
+        $base = Operation::where('compte_id', $compte->id)->whereNull('rapproche_le');
+        $nbOps = (clone $base)->count();
+        $ops = $base->orderBy('date')->orderBy('id')->limit(200)->get();
         $lignes = ReleveLigne::where('compte_id', $compte->id)->whereNull('operation_id')->orderBy('date')->get();
         $pointe = round($compte->solde_initial + Operation::where('compte_id', $compte->id)->whereNotNull('rapproche_le')->get()->sum(fn ($o) => $this->signe($o)), 2);
 
-        return view('tresorerie.rapprochement', ['comptes' => $comptes, 'compte' => $compte, 'ops' => $ops, 'lignes' => $lignes, 'solde' => $compte->solde(), 'pointe' => $pointe,
+        return view('tresorerie.rapprochement', ['comptes' => $comptes, 'compte' => $compte, 'ops' => $ops, 'nbOps' => $nbOps, 'lignes' => $lignes, 'solde' => $compte->solde(), 'pointe' => $pointe,
             'recents' => Operation::where('compte_id', $compte->id)->whereNotNull('rapproche_le')->orderByDesc('rapproche_le')->orderByDesc('id')->limit(15)->get()]);
     }
 

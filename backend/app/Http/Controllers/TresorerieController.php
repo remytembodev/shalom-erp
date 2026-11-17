@@ -26,7 +26,7 @@ class TresorerieController extends Controller
     {
         return [
             'comptes' => Compte::orderBy('type')->orderBy('nom')->get(), 'categories' => Categorie::orderBy('sens')->orderBy('nom')->get(),
-            'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(), 'tiersListe' => Tiers::orderBy('nom')->get(['id', 'nom', 'type']),
+            'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(),
         ];
     }
 

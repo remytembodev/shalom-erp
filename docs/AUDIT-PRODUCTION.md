@@ -137,3 +137,44 @@ L'application traite des données personnelles (clients, contacts, numéros What
 - informer les employés et les clients de l'usage de leurs données (mention dans les devis et factures) ;
 - définir une durée de conservation (ex. prospects inactifs depuis 3 ans) et qui peut exporter les données ;
 - recueillir l'accord des personnes avant de leur envoyer des messages WhatsApp.
+
+## 8. Performance (mesures du 17/11/2026)
+
+### Méthode
+- Base de test remplie comme après plusieurs années d'usage : 3 000 clients et prospects, 25 000 opérations de trésorerie,
+  400 projets, 6 000 tâches, 4 000 courriers, 800 articles, 30 000 mouvements de stock, 40 000 lignes de journal.
+- Temps serveur de chaque page web et de chaque adresse de l'API mobile, pour 4 profils (médiane de 3 essais).
+- Ressenti dans un navigateur avec réseau simulé : **4G moyenne** (9 Mbit/s, processeur ÷2) et **3G rapide**
+  (1,6 Mbit/s, 150 ms de latence, processeur ÷4, proche d'un téléphone d'entrée de gamme).
+
+### Problèmes trouvés et corrigés
+| Problème | Avant | Après |
+|---|---|---|
+| Formulaires avec des listes déroulantes de **tous** les clients (3 009) et articles (808) | Courrier 356 Ko, Trésorerie 216 Ko, Stock 216 Ko | 88 Ko, 83 Ko, 76 Ko : recherche au fil de la saisie (20 résultats) |
+| Pipeline : toutes les opportunités affichées | 861 Ko, 1 064 cartes | 127 Ko : 25 par colonne + compteur |
+| Rapprochement bancaire : toutes les écritures non pointées | 2,5 Mo | 109 Ko : 200 premières + total exact |
+| Tableau de bord : tous les projets en cours et leurs dépenses | 204 Ko, 268 requêtes | 47 Ko, 61 requêtes : 8 projets prioritaires |
+| Liste des prospects : comptage des relances sans index | 368 ms en base | 4 ms (index composés) |
+| Liste des projets non paginée | 180 Ko | 50 Ko (30 par page) |
+| Mes tâches (technicien très chargé) | 719 Ko | 56 Ko (40 par groupe) ; API 285 Ko → 17 Ko |
+| API mobile « tableau de bord » | 38 Ko | 5 Ko |
+| PDF | 940 Ko | 108 Ko |
+| Logo de la page de connexion | 88 Ko | 9 Ko |
+| Fichiers statiques (styles, script, polices) retéléchargés à chaque page, pages non compressées | ~180 Ko par page | Règles de cache (1 an, fichiers versionnés) et de compression dans `public/.htaccess` : ~10 Ko par page après la première visite |
+
+### Résultats (base volumineuse, temps serveur)
+- Pages web : médiane ~90 ms ; les plus lentes autour de 300 ms (tableau de bord de l'administrateur, charge par personne, rapports).
+- API mobile : 20 à 320 ms ; ouverture de l'application = profil + tableau de bord + listes en parallèle, moins de 20 Ko au total.
+- Ressenti en 3G rapide : premier affichage en ~1 s sur les pages lourdes (1,2 à 1,4 s avant). Avec le cache et la compression
+  du serveur LWS, une page déjà visitée transfère ~10 Ko : compter **0,5 à 0,8 s** en 3G.
+- Application mobile : 1,9 Mo de code compilé et 1,1 Mo de polices, installés avec l'application (aucun téléchargement à l'ouverture).
+
+### Animation d'ouverture
+- Mobile : 1,9 s minimum à chaque ouverture ; le tableau de bord se charge pendant ce temps, il n'y a donc pas d'attente supplémentaire
+  sauf si le réseau est très rapide. Pour la raccourcir : `DUREE_MINIMALE` dans `mobile/src/Lancement.tsx`.
+- Web : une seule fois par session de navigateur, jamais pendant la navigation entre les pages.
+
+### À surveiller
+- Le tableau de bord de la direction charge tous les projets en cours pour calculer les alertes : au-delà de ~500 projets actifs,
+  mettre ce calcul en cache (10 minutes) ou le faire en tâche planifiée.
+- Vérifier en production que LWS applique bien la compression (`Content-Encoding: gzip` dans les en-têtes d'une page).

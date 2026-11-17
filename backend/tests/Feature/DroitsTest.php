@@ -261,4 +261,23 @@ class DroitsTest extends TestCase
         $this->getJson('/api/calendrier', ['Authorization' => "Bearer $jeton"])->assertUnauthorized();
         $this->assertSame(0, $chef->tokens()->count());
     }
+
+    public function test_recherche_dans_les_longues_listes(): void
+    {
+        foreach (range(1, 30) as $i) {
+            Tiers::create(['type' => $i % 2 ? 'client' : 'fournisseur', 'nom' => "Société $i"]);
+        }
+        Article::create(['reference' => 'ART-0001', 'nom' => 'Caméra', 'categorie' => 'Câblage', 'unite' => 'pièce']);
+
+        // 20 résultats au plus, filtrés par le texte et par le type
+        $this->actingAs($this->user('secretariat'));
+        $this->getJson('/listes/tiers')->assertOk()->assertJsonCount(20);
+        $this->getJson('/listes/tiers?q=Société 7')->assertOk()->assertJsonPath('0.nom', 'Société 7');
+        $this->assertSame(['Fournisseur'], collect($this->getJson('/listes/fournisseurs')->json())->pluck('detail')->unique()->values()->all());
+        // Les articles exigent le droit Stock ; le technicien n'a accès à aucune liste
+        $this->getJson('/listes/articles')->assertForbidden();
+        $this->actingAs($this->user('chef_projet'))->getJson('/listes/articles?q=cam')->assertOk()->assertJsonPath('0.nom', 'Caméra');
+        $this->actingAs($this->user('technicien'))->getJson('/listes/tiers')->assertForbidden();
+        $this->getJson('/listes/inconnue')->assertNotFound();
+    }
 }

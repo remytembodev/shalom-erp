@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class ProjetController extends Controller
 {
@@ -21,7 +22,10 @@ class ProjetController extends Controller
         $projets = Projet::with(['tiers', 'chef', 'taches', 'budgets'])
             ->when($r->filled('statut'), fn ($q) => $q->where('statut', $r->statut))
             ->when($r->filled('q'), fn ($q) => $q->where('nom', 'like', '%'.$r->q.'%'))
-            ->orderByDesc('id')->get()->filter->visiblePar($r->user());
+            ->orderByDesc('id')->get()->filter->visiblePar($r->user())->values();
+        $page = max(1, (int) $r->query('page', 1));
+        $projets = new LengthAwarePaginator($projets->forPage($page, 30)->values(), $projets->count(), 30, $page,
+            ['path' => $r->url(), 'query' => $r->query()]);
 
         return view('projets.index', ['projets' => $projets]);
     }

@@ -7,7 +7,6 @@ use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
 use App\Models\Departement;
 use App\Models\Projet;
-use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
@@ -56,7 +55,6 @@ class CourrierController extends Controller
         return [
             'departements' => Departement::with(['responsable', 'membres' => fn ($q) => $q->where('actif', true)->orderBy('name')])->where('actif', true)->orderBy('nom')->get(),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(['id', 'name', 'role']),
-            'tiersListe' => Tiers::orderBy('nom')->get(['id', 'nom', 'type']),
             'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(['id', 'nom']),
         ];
     }

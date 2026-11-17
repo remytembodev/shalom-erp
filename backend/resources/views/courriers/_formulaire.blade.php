@@ -16,7 +16,8 @@
         <label>Type<select name="type">@foreach (\App\Models\Courrier::TYPES as $t)<option @selected($val('type', 'Lettre') === $t)>{{ $t }}</option>@endforeach</select></label>
       </div>
       <label>{{ $entrant ? 'Expéditeur (fiche existante)' : 'Destinataire (fiche existante)' }}
-        <select name="tiers_id"><option value="">— Aucune fiche, saisir le nom ci-dessous —</option>@foreach ($tiersListe as $t)<option value="{{ $t->id }}" @selected($val('tiers_id', $origine?->tiers_id) == $t->id)>{{ $t->nom }}</option>@endforeach</select></label>
+        @php $tiersChoisi = $val('tiers_id', $origine?->tiers_id); @endphp
+        <x-choix-distant name="tiers_id" liste="tiers" :valeur="$tiersChoisi" :libelle="$tiersChoisi ? \App\Models\Tiers::find($tiersChoisi)?->nom : null" placeholder="Tapez le nom d'un client ou d'un fournisseur" /></label>
       <label>{{ $entrant ? "ou nom de l'expéditeur" : 'ou nom du destinataire' }}<input name="correspondant" value="{{ $val('correspondant', $origine && ! $origine->tiers_id ? $origine->correspondant : null) }}" placeholder="Ex. : Mairie de Matadi, Direction générale des impôts"></label>
       <label>Objet<input name="objet" value="{{ $val('objet', $origine ? 'Réponse : '.$origine->objet : null) }}" required placeholder="{{ $entrant ? "Demande de devis pour l'installation de caméras" : 'Envoi de notre offre technique et financière' }}"></label>
       <div class="champs">

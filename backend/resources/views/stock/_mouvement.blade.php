@@ -13,7 +13,7 @@
       @if ($article)
         <p class="encart-stock">En stock : <b>{{ \App\Support\Stock::qte($article->quantite) }} {{ $article->unite }}</b>@if (auth()->user()->peut('couts_stock')) · coût moyen {{ fmt($article->cmp) }} $@endif</p>
       @else
-        <label>Article<select name="article_id" required><option value="">Choisir un article…</option>@foreach ($tousArticles as $x)<option value="{{ $x->id }}" @selected($val('article_id') == $x->id)>{{ $x->nom }} · {{ $x->reference }} · stock {{ \App\Support\Stock::qte($x->quantite) }} {{ $x->unite }}</option>@endforeach</select></label>
+        <label>Article<x-choix-distant name="article_id" liste="articles" :valeur="$val('article_id')" :libelle="$val('article_id') ? \App\Models\Article::find($val('article_id'))?->nom : null" placeholder="Tapez un nom ou une référence" required /></label>
       @endif
       <div class="champs">
         <label>{{ $type === 'inventaire' ? 'Quantité comptée' : 'Quantité' }}<input name="quantite" value="{{ $val('quantite') }}" inputmode="decimal" required placeholder="0" style="font-size:1.1rem;font-weight:700"></label>
@@ -21,7 +21,7 @@
       </div>
       <label>Date<input type="date" name="date" value="{{ $val('date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-raccourcis required></label>
       @if ($type === 'entree')
-        <label>Fournisseur<select name="tiers_id"><option value="">—</option>@foreach ($fournisseurs as $f)<option value="{{ $f->id }}" @selected($val('tiers_id') == $f->id)>{{ $f->nom }}</option>@endforeach</select></label>
+        <label>Fournisseur<x-choix-distant name="tiers_id" liste="fournisseurs" :valeur="$val('tiers_id')" :libelle="$val('tiers_id') ? \App\Models\Tiers::find($val('tiers_id'))?->nom : null" placeholder="Tapez le nom du fournisseur" /></label>
         <label>N° de bon de livraison ou de facture<input name="reference" value="{{ $val('reference') }}" placeholder="Ex. : BL-2026-014"></label>
       @elseif ($type === 'sortie' || $type === 'retour')
         <label>Projet {{ $type === 'retour' ? "d'où revient le matériel" : 'qui utilise le matériel' }}<select name="projet_id" @if ($type === 'retour') required @endif><option value="">{{ $type === 'retour' ? 'Choisir un projet…' : 'Aucun (usage interne)' }}</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected($val('projet_id') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>

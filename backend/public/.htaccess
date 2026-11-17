@@ -1,3 +1,15 @@
+# Performance : compression des pages et des fichiers texte
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript application/json image/svg+xml
+</IfModule>
+
+# Performance : les fichiers statiques portent un numéro de version (?v=…) et peuvent rester un an en cache
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|woff2|png|jpg|jpeg|webp|svg|ico)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/img/pilote.svg">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/app.css?v=17">
+<link rel="stylesheet" href="/css/app.css?v=18">
 <script>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
 <body>
@@ -22,7 +22,7 @@
       <h2>Protéger aujourd'hui,<br><span>sécuriser demain.</span></h2>
 
     </div>
-    <p class="par-entreprise">Une application de <img src="/img/logo.png" alt="{{ \App\Support\Erp::param('entreprise') }}" width="120" height="55"></p>
+    <p class="par-entreprise">Une application de <img src="/img/logo.png?v=2" alt="{{ \App\Support\Erp::param('entreprise') }}" width="120" height="55"></p>
     <img class="filigrane" src="/img/pilote.svg" alt="" aria-hidden="true">
   </section>
   <section class="formulaire">
@@ -32,6 +32,6 @@
     </div>
   </section>
 </div>
-<script src="/js/app.js?v=7"></script>
+<script src="/js/app.js?v=8"></script>
 </body>
 </html>

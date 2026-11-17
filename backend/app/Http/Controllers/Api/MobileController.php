@@ -309,7 +309,7 @@ class MobileController extends Controller
     {
         $d = TacheController::mesTachesDonnees($r->user(), (string) $r->query('vue', 'ouvertes'));
 
-        return ['vue' => $d['vue'], 'nb_ouvertes' => $d['nb_ouvertes'], 'groupes' => collect($d['groupes'])->map(fn ($ts, $titre) => ['titre' => $titre,
+        return ['vue' => $d['vue'], 'nb_ouvertes' => $d['nb_ouvertes'], 'groupes' => collect($d['groupes'])->map(fn ($ts, $titre) => ['titre' => $titre, 'reste' => $d['reste'][$titre] ?? 0,
             'taches' => $ts->map(fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'statut' => $t->statut, 'priorite' => $t->priorite, 'projet' => $t->projet->nom,
                 'lieu' => $t->projet->tiers?->nom, 'echeance' => $t->echeance?->toDateString(), 'retard' => $t->enRetard(), 'bloquee' => $t->bloquee(),
                 'photos' => $t->photos_count])->values()])->values()];

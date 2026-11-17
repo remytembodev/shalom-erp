@@ -12,7 +12,7 @@
 <div class="grille">
   <div class="carte"><div class="etiquette">Solde dans Ekenge Pilote</div><div class="chiffre">{{ fmt($solde) }} <small>{{ $compte->devise }}</small></div></div>
   <div class="carte"><div class="etiquette">Solde pointé</div><div class="chiffre">{{ fmt($pointe) }} <small>{{ $compte->devise }}</small></div><div class="note">Doit être égal au solde du relevé</div></div>
-  <div class="carte"><div class="etiquette">Écritures non pointées</div><div class="chiffre">{{ $ops->count() }}</div><div class="note">{{ fmt($solde - $pointe, $compte->devise) }}</div></div>
+  <div class="carte"><div class="etiquette">Écritures non pointées</div><div class="chiffre">{{ $nbOps }}</div><div class="note">{{ fmt($solde - $pointe, $compte->devise) }}</div></div>
   <div class="carte"><div class="etiquette">Lignes du relevé sans écriture</div><div class="chiffre">{{ $lignes->count() }}</div></div>
 </div>
 @if ($ecrire)

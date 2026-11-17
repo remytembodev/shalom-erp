@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Article;
 use App\Models\MouvementStock;
 use App\Models\Projet;
-use App\Models\Tiers;
 use App\Support\Erp;
 use App\Support\Stock;
 use Illuminate\Http\Request;
@@ -29,7 +28,6 @@ class StockController extends Controller
     {
         return [
             'projets' => Projet::whereNotIn('statut', ['Terminé', 'Annulé'])->orderBy('nom')->get(['id', 'nom']),
-            'fournisseurs' => Tiers::where('type', 'fournisseur')->orderBy('nom')->get(['id', 'nom']),
         ];
     }
 
@@ -51,7 +49,6 @@ class StockController extends Controller
 
         return view('stock.index', $this->listes() + [
             'articles' => $articles,
-            'tousArticles' => $tous->sortBy('nom')->values(),
             'kpi' => [
                 'valeur' => round($tous->sum->valeur(), 2), 'nombre' => $tous->count(),
                 'alerte' => $tous->filter->sousSeuil()->count(), 'rupture' => $tous->filter->enRupture()->count(),

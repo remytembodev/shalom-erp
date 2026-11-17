@@ -88,7 +88,7 @@
       <details @if (old('tiers_id') || old('projet_id') || old('mode')) open @endif><summary>Mode de paiement, tiers et projet</summary>
         <div class="champs">
           <label>Mode de paiement<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option @selected(old('mode') === $m)>{{ $m }}</option>@endforeach</select></label>
-          <label>Tiers<select name="tiers_id"><option value="">—</option>@foreach ($tiersListe as $t)<option value="{{ $t->id }}" @selected(old('tiers_id') == $t->id)>{{ $t->nom }}</option>@endforeach</select></label>
+          <label>Tiers<x-choix-distant name="tiers_id" liste="tiers" :valeur="old('tiers_id')" :libelle="old('tiers_id') ? \App\Models\Tiers::find(old('tiers_id'))?->nom : null" placeholder="Tapez le nom d'un client ou d'un fournisseur" /></label>
           <label>Projet concerné<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected(old('projet_id') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
           <label>Poste budgétaire<select name="poste"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected(old('poste') === $po)>{{ $po }}</option>@endforeach</select></label>
         </div>
