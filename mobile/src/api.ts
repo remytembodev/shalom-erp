@@ -1,6 +1,9 @@
 // Client de l'API, stockage du jeton et file d'attente hors connexion
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import nacl from 'tweetnacl';
+import { decodeBase64, decodeUTF8, encodeBase64, encodeUTF8 } from 'tweetnacl-util';
 import { Platform } from 'react-native';
 
 export type Utilisateur = {
@@ -14,6 +17,10 @@ export type Session = { serveur: string; token: string; utilisateur: Utilisateur
 const CLE_SESSION = 'shalom_session';
 const CLE_SERVEUR = 'shalom_serveur';
 const CLE_FILE = 'shalom_file_attente';
+const CLE_CHIFFREMENT = 'shalom_cle_file';
+
+// Aléa du système (expo-crypto) pour les clés et les nonces du chiffrement
+nacl.setPRNG((x, n) => { const b = Crypto.getRandomBytes(n); for (let i = 0; i < n; i++) x[i] = b[i]; });
 
 // Le jeton est chiffré par le téléphone ; sur le web (tests), on retombe sur le stockage du navigateur
 const coffre = {
@@ -166,14 +173,47 @@ export type EnAttente = { id: string; chemin: string; corps: any; libelle: strin
  */
 const cleFile = () => (session ? `${CLE_FILE}:${session.utilisateur.id}@${session.serveur}` : null);
 
-/** Saisies hors ligne en attente du compte connecté (jamais celles d'un autre compte). */
+/*
+ * Chiffrement de la file hors ligne : les saisies (montants, clients, commentaires) sont chiffrées avant d'être écrites
+ * dans le stockage de l'application (XSalsa20-Poly1305, tweetnacl). La clé, propre au téléphone, est dans le coffre
+ * sécurisé (SecureStore), jamais à côté des données.
+ */
+let cleChiffrement: Uint8Array | null = null;
+async function cleDeChiffrement(): Promise<Uint8Array> {
+  if (cleChiffrement) return cleChiffrement;
+  const enregistree = await coffre.lire(CLE_CHIFFREMENT);
+  if (enregistree) return (cleChiffrement = decodeBase64(enregistree));
+  const nouvelle = nacl.randomBytes(nacl.secretbox.keyLength);
+  await coffre.ecrire(CLE_CHIFFREMENT, encodeBase64(nouvelle));
+  return (cleChiffrement = nouvelle);
+}
+
+/** Chiffre un texte : « v1:nonce:contenu » en base64. */
+export async function chiffrer(texte: string): Promise<string> {
+  const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+  return `v1:${encodeBase64(nonce)}:${encodeBase64(nacl.secretbox(decodeUTF8(texte), nonce, await cleDeChiffrement()))}`;
+}
+
+/** Déchiffre un texte produit par chiffrer() ; un ancien contenu en clair (avant chiffrement) est rendu tel quel. */
+export async function dechiffrer(valeur: string): Promise<string> {
+  if (!valeur.startsWith('v1:')) return valeur;
+  const [, nonce, contenu] = valeur.split(':');
+  const clair = nacl.secretbox.open(decodeBase64(contenu), decodeBase64(nonce), await cleDeChiffrement());
+  if (!clair) throw new Error('File hors ligne illisible');
+  return encodeUTF8(clair);
+}
+
+/** Saisies hors ligne en attente du compte connecté (jamais celles d'un autre compte), déchiffrées. */
 export async function fileAttente(): Promise<EnAttente[]> {
   const cle = cleFile();
   if (!cle) return [];
-  try { return JSON.parse((await AsyncStorage.getItem(cle)) ?? '[]'); } catch { return []; }
+  try {
+    const brut = await AsyncStorage.getItem(cle);
+    return brut ? JSON.parse(await dechiffrer(brut)) : [];
+  } catch { return []; }
 }
-/** Enregistre la file hors ligne du compte connecté. */
-const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, JSON.stringify(f)); };
+/** Enregistre la file hors ligne du compte connecté, chiffrée. */
+const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, await chiffrer(JSON.stringify(f))); };
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
 /** Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard. */

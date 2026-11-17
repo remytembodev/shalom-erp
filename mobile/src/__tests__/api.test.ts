@@ -1,5 +1,7 @@
+/// <reference types="jest" />
+/// <reference types="node" />
 // Tests de src/api.ts : formatage, session et file des saisies hors ligne (isolée par compte, reprise après une panne)
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import type AsyncStorageType from '@react-native-async-storage/async-storage';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-secure-store', () => {
@@ -11,14 +13,19 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => Uint8Array.from(require('crypto').randomBytes(n)) }));
+
 // Réponse simulée du serveur
 const reponse = (statut: number, corps: unknown) => Promise.resolve({ ok: statut < 400, status: statut, json: async () => corps } as Response);
 const profil = (id: number) => ({ id, nom: `Utilisateur ${id}`, email: `u${id}@test.cd`, role: 'commercial', role_libelle: 'Commercial', droits: { prospects: 'rw' } });
 
 let api: typeof import('../api');
+// Même instance de stockage simulé que celle utilisée par api.ts (recréée à chaque test par resetModules)
+let AsyncStorage: typeof AsyncStorageType;
 
 beforeEach(async () => {
   jest.resetModules();
+  AsyncStorage = require('@react-native-async-storage/async-storage').default ?? require('@react-native-async-storage/async-storage');
   await AsyncStorage.clear();
   global.fetch = jest.fn();
   api = require('../api');
@@ -101,6 +108,39 @@ describe('file des saisies hors ligne', () => {
     await api.deconnecter();
     await connecter(1);
     expect((await api.fileAttente()).map((e) => e.libelle)).toEqual(['Saisie du compte 1']);
+  });
+
+  test('la file est chiffrée dans le stockage du téléphone, et la clé est ailleurs', async () => {
+    await connecter(1);
+    (global.fetch as jest.Mock).mockImplementationOnce(() => Promise.reject(new TypeError('Network request failed')));
+    await api.envoyerOuDifferer('/demandes', { montant: 650, motif: 'Location nacelle Hôtel Bel Horizon' }, 'Demande : nacelle');
+    const cles = await AsyncStorage.getAllKeys();
+    const brut = (await AsyncStorage.multiGet(cles)).map(([, v]) => v ?? '').join(' ');
+    expect(brut).toContain('v1:');
+    expect(brut).not.toContain('nacelle');
+    expect(brut).not.toContain('650');
+    expect(cles.some((k) => k.includes('cle_file'))).toBe(false); // la clé est dans le coffre sécurisé, pas ici
+    expect((await api.fileAttente())[0].corps.motif).toBe('Location nacelle Hôtel Bel Horizon');
+  });
+
+  test('une file en clair (version précédente) reste lisible et repart chiffrée', async () => {
+    await connecter(1);
+    expect(await api.fileAttente()).toEqual([]); // aucune file encore
+    const ancienne = [{ id: 'a', chemin: '/x', corps: { texte: 'ancienne' }, libelle: 'Ancienne saisie', date: '2026-11-01' }];
+    await AsyncStorage.setItem('shalom_file_attente:1@https://erp.test', JSON.stringify(ancienne));
+    expect((await api.fileAttente())[0].libelle).toBe('Ancienne saisie');
+    (global.fetch as jest.Mock).mockImplementationOnce(() => Promise.reject(new TypeError('Network request failed')));
+    await api.envoyerOuDifferer('/y', {}, 'Nouvelle');
+    expect(await AsyncStorage.getItem('shalom_file_attente:1@https://erp.test')).toMatch(/^v1:/);
+    expect((await api.fileAttente()).map((e) => e.libelle)).toEqual(['Ancienne saisie', 'Nouvelle']);
+  });
+
+  test('un contenu altéré est rejeté (chiffrement authentifié)', async () => {
+    const c = await api.chiffrer('secret');
+    const [v, n, contenu] = c.split(':');
+    const altere = `${v}:${n}:${contenu.slice(0, -4)}AAAA`;
+    await expect(api.dechiffrer(altere)).rejects.toThrow('illisible');
+    expect(await api.dechiffrer(c)).toBe('secret');
   });
 
   test('au retour du réseau, la file est envoyée dans l\'ordre', async () => {
