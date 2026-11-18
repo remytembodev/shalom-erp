@@ -82,6 +82,7 @@ cd mobile && npm run verifier && npm run lint && npm test   # types, règles, te
 **Ajouter un écran mobile** : type dans `nav.ts` (`Ecran`), titre dans `TITRES_ECRAN` (`App.tsx`), rendu dans la chaîne `contenu`, appel d'API via `api.get/post` ou `envoyerOuDifferer` (saisie possible hors ligne). Les saisies passent par `envoyerOuDifferer`, qui leur donne une clé d'unicité (en-tête `Idempotency-Key`) : un renvoi après coupure n'est jamais enregistré deux fois (middleware `Idempotence`, table `requetes_traitees`).
 
 **Publier**
+- Branches : le travail se fait sur `developpement` (jamais directement sur `main`). Pour mettre en ligne, ouvrir une demande de fusion `developpement` → `main` sur GitHub : les contrôles de qualité s'y lancent, et la fusion déclenche la mise en ligne.
 - Automatique : un envoi sur `main` lance les tests MySQL puis la mise en ligne (si les secrets FTP sont configurés).
 - Manuel : `scripts/construire-paquet-lws.sh` produit `erp-lws.zip` à partir du dernier commit (voir `DEPLOIEMENT.md`).
 - Application mobile : `eas build -p android --profile test` (APK de test) ou `--profile production`.
