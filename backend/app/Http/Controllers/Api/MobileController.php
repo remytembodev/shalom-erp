@@ -300,7 +300,13 @@ class MobileController extends Controller
                 'echeance' => $t->echeance?->toDateString(), 'retard' => $t->enRetard(), 'responsable' => $t->responsable?->name,
                 'modifiable' => $modifiable || $t->responsable_id === $u->id])->values(),
             'jalons' => $projet->jalons->map(fn ($j) => ['id' => $j->id, 'nom' => $j->nom, 'echeance' => $j->echeance?->toDateString(), 'atteint' => $j->atteint])->values(),
+            'modifiable' => $modifiable,
         ];
+        // Pour ajouter une tâche : phases du projet et personnes à qui la confier
+        if ($modifiable) {
+            $d['phases'] = $projet->phases->map(fn ($ph) => ['id' => $ph->id, 'nom' => $ph->nom])->values();
+            $d['equipe'] = User::where('actif', true)->orderBy('name')->get(['id', 'name'])->map(fn ($x) => ['id' => $x->id, 'nom' => $x->name])->values();
+        }
         // Les chiffres financiers ne sont pas communiqués au profil commercial
         if ($u->peut('finances_projets')) {
             $f = ProjetController::finances($projet);
@@ -309,6 +315,17 @@ class MobileController extends Controller
         }
 
         return $d;
+    }
+
+    /**
+     * Ajoute une tâche au projet (chef du projet, ou portée « tout » en écriture).
+     * POST /api/projets/{projet}/taches
+     */
+    public function creerTache(Request $r, Projet $projet)
+    {
+        $t = ProjetController::creerTache($r, $projet);
+
+        return response()->json(['ok' => true, 'id' => $t->id], 201);
     }
 
     /**

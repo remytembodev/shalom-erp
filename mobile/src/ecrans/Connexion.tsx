@@ -1,5 +1,5 @@
 // Écran de connexion : identifiant, mot de passe et code 2FA si demandé (le serveur est fixe).
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { connecter, ErreurApi, SERVEUR, Session } from '../api';

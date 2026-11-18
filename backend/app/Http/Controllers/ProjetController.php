@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\MessageErp;
 use App\Models\Budget;
 use App\Models\Document;
 use App\Models\Jalon;
@@ -14,6 +15,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\Rule;
 
 /** Projets : liste, fiche, tâches, phases, jalons, budget, documents et modèles. */
 class ProjetController extends Controller
@@ -237,12 +239,32 @@ class ProjetController extends Controller
      */
     public function tache(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
-        $d = $r->validate(['titre' => 'required|string|max:190', 'phase_id' => 'nullable|exists:phases,id', 'responsable_id' => 'nullable|exists:users,id',
-            'debut' => 'nullable|date', 'echeance' => 'nullable|date|after_or_equal:debut', 'priorite' => 'required|in:'.implode(',', Tache::PRIORITES)]);
-        $projet->taches()->create($d);
+        self::creerTache($r, $projet);
 
         return back()->with('ok', 'Tâche ajoutée.');
+    }
+
+    /**
+     * Crée une tâche dans le projet (partagé avec l'API mobile) : réservé à qui peut modifier le projet
+     * (chef du projet, ou portée « tout »). La phase doit appartenir au projet, le responsable être un compte actif ;
+     * il est prévenu s'il n'a pas créé la tâche lui-même.
+     */
+    public static function creerTache(Request $r, Projet $projet): Tache
+    {
+        abort_unless($projet->modifiablePar($r->user()), 403);
+        $d = $r->validate(['titre' => 'required|string|max:190',
+            'phase_id' => ['nullable', Rule::exists('phases', 'id')->where('projet_id', $projet->id)],
+            'responsable_id' => ['nullable', Rule::exists('users', 'id')->where('actif', true)],
+            'debut' => 'nullable|date', 'echeance' => 'nullable|date|after_or_equal:debut', 'priorite' => 'required|in:'.implode(',', Tache::PRIORITES)]);
+        $t = $projet->taches()->create($d);
+        if ($t->responsable_id && $t->responsable_id !== $r->user()->id) {
+            Notifier::utilisateurs(User::whereKey($t->responsable_id)->get(), new MessageErp(
+                "Nouvelle tâche : {$t->titre}", "{$r->user()->name} vous a confié la tâche « {$t->titre} » du projet {$projet->nom}"
+                .($t->echeance ? ', à terminer pour le '.$t->echeance->format('d/m/Y') : '').'.',
+                [], Notifier::url("/taches/{$t->id}"), 'Voir la tâche'));
+        }
+
+        return $t;
     }
 
     /** Le chef de projet et le responsable de la tâche peuvent en changer l'état. */

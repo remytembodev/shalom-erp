@@ -153,7 +153,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'facture') contenu = <FicheFacture key={ecran.id} id={ecran.id} onMessage={notifier} />;
   else if (ecran?.nom === 'demandes') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (ecran?.nom === 'nouveauProspect') contenu = <NouveauProspect origines={reference?.origines ?? ['Terrain']} onTermine={terminer} />;
-  else if (ecran?.nom === 'projet') contenu = <FicheProjet id={ecran.id} aller={aller} />;
+  else if (ecran?.nom === 'projet') contenu = <FicheProjet key={`pr${ecran.id}-${version}`} id={ecran.id} aller={aller} onMessage={notifier} />;
   else if (ecran?.nom === 'tache') contenu = <FicheTache key={ecran.id} id={ecran.id} statuts={reference?.statuts_tache ?? []} aller={aller} onMessage={notifier} />;
   else if (ecran?.nom === 'gantt') contenu = <Gantt id={ecran.id} aller={aller} />;
   else if (ecran?.nom === 'calendrier') contenu = <Calendrier aller={aller} />;

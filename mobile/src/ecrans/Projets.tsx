@@ -1,10 +1,10 @@
-// Projets : liste des projets visibles et fiche d'un projet (tâches, jalons, chiffres selon les droits).
-import React from 'react';
+// Projets : liste des projets visibles et fiche d'un projet (tâches, jalons, chiffres selon les droits, ajout de tâches pour le chef du projet).
+import React, { useState } from 'react';
 import { View } from 'react-native';
-import { api, fmt, jour } from '../api';
+import { api, dansJours, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Barre, Bouton, Carte, Chargement, Message, Note, T, Titre, s } from '../ui';
+import { Badge, Barre, Bouton, Carte, Champ, Chargement, Choix, Message, Note, T, Titre, s } from '../ui';
 
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { 'En cours': 'marque', 'Terminé': 'ok', 'Suspendu': 'alerte' };
 
@@ -29,8 +29,9 @@ export function ListeProjets({ aller, version }: { aller: Aller; version: number
 }
 
 /** Fiche d'un projet : tâches, jalons, chiffres selon les droits. */
-export function FicheProjet({ id, aller }: { id: number; aller: Aller }) {
-  const { donnees: p, erreur, charge } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
+export function FicheProjet({ id, aller, onMessage }: { id: number; aller: Aller; onMessage?: (m: string) => void }) {
+  const { donnees: p, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/projets/${id}`), [id]);
+  const [ajout, setAjout] = useState(false);
 
   if (!p) return charge ? <Chargement /> : <Message texte={erreur} />;
   const f = p.finances;
@@ -56,7 +57,12 @@ export function FicheProjet({ id, aller }: { id: number; aller: Aller }) {
       )}
 
       <Carte>
-        <Titre>Tâches</Titre>
+        <View style={s.ligne}>
+          <View style={{ flex: 1 }}><Titre>Tâches</Titre></View>
+          {p.modifiable && !ajout && <Bouton titre="Ajouter" icone="plus" variante="clair" onPress={() => setAjout(true)} />}
+        </View>
+        {ajout && <NouvelleTache projet={p} onFermer={() => setAjout(false)}
+          onTermine={(m) => { setAjout(false); onMessage?.(m); recharger(); }} />}
         <Note>Touchez une tâche pour changer son état, commenter ou saisir du temps.</Note>
         {p.taches.length === 0 && <Note>Aucune tâche.</Note>}
         {p.taches.map((t: any) => (
@@ -83,6 +89,49 @@ export function FicheProjet({ id, aller }: { id: number; aller: Aller }) {
           ))}
         </Carte>
       )}
+    </View>
+  );
+}
+
+const ECHEANCES = [{ valeur: 0, texte: 'Aucune' }, { valeur: 3, texte: '3 jours' }, { valeur: 7, texte: '1 semaine' }, { valeur: 14, texte: '2 semaines' }, { valeur: 30, texte: '1 mois' }];
+const PRIORITES = ['Basse', 'Normale', 'Haute'].map((v) => ({ valeur: v, texte: v }));
+
+/** Formulaire d'ajout d'une tâche (chef du projet) : titre, responsable, phase, échéance, priorité. Gardée pour plus tard sans réseau. */
+function NouvelleTache({ projet, onFermer, onTermine }: { projet: any; onFermer: () => void; onTermine: (m: string) => void }) {
+  const [titre, setTitre] = useState('');
+  const [responsable, setResponsable] = useState<number | null>(null);
+  const [phase, setPhase] = useState<number | null>(null);
+  const [delai, setDelai] = useState(7);
+  const [priorite, setPriorite] = useState('Normale');
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [charge, setCharge] = useState(false);
+
+  async function enregistrer() {
+    if (!titre.trim()) { setErreur('Indiquez le titre de la tâche.'); return; }
+    setCharge(true); setErreur(null);
+    try {
+      const corps: any = { titre: titre.trim(), priorite };
+      if (responsable) corps.responsable_id = responsable;
+      if (phase) corps.phase_id = phase;
+      if (delai) corps.echeance = dansJours(delai);
+      const r = await envoyerOuDifferer(`/projets/${projet.id}/taches`, corps, `Tâche : ${titre.trim()}`);
+      onTermine(r.differe ? 'Pas de réseau : la tâche sera créée à la prochaine connexion.' : 'Tâche ajoutée.');
+    } catch (e) { setErreur(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
+    finally { setCharge(false); }
+  }
+
+  return (
+    <View style={{ marginVertical: 10 }}>
+      <Message texte={erreur} />
+      <Champ libelle="Titre" placeholder="Ex. : tirage des câbles au 2e étage" value={titre} onChangeText={setTitre} autoFocus />
+      <Choix libelle="Confier à" mode="feuille" valeur={responsable} onChange={setResponsable}
+        options={[{ valeur: null, texte: 'Personne pour l’instant' }, ...(projet.equipe ?? []).map((u: any) => ({ valeur: u.id, texte: u.nom }))]} />
+      {projet.phases?.length > 0 && <Choix libelle="Phase" valeur={phase} onChange={setPhase}
+        options={[{ valeur: null, texte: 'Aucune' }, ...projet.phases.map((ph: any) => ({ valeur: ph.id, texte: ph.nom }))]} />}
+      <Choix libelle="À terminer dans" valeur={delai} onChange={setDelai} options={ECHEANCES} />
+      <Choix libelle="Priorité" valeur={priorite} onChange={setPriorite} options={PRIORITES} />
+      <Bouton titre="Enregistrer la tâche" icone="check" onPress={enregistrer} charge={charge} />
+      <View style={{ marginTop: 8 }}><Bouton titre="Annuler" variante="clair" onPress={onFermer} /></View>
     </View>
   );
 }

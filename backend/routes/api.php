@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::middleware('droit:projets')->group(function () {
         Route::get('/projets', [M::class, 'projets']);
         Route::get('/projets/{projet}', [M::class, 'projet']);
+        Route::post('/projets/{projet}/taches', [M::class, 'creerTache']);
         Route::get('/charge', [M::class, 'charge']);
     });
 
