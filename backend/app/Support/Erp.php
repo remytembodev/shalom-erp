@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Journal;
 use App\Models\Parametre;
 use App\Models\Taux;
+use Illuminate\Database\Eloquent\Model;
 
 /** Fonctions communes de l'ERP : paramètres, devises, numérotation, journal d'audit. */
 class Erp
@@ -100,7 +101,20 @@ class Erp
     {
         Journal::create([
             'user_id' => auth()->id(), 'action' => $action, 'entite' => $entite, 'entite_id' => $id,
-            'detail' => $detail ? mb_substr($detail, 0, 500) : null, 'created_at' => now(),
+            'detail' => $detail ? mb_substr($detail, 0, 4000) : null, 'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Changements d'un modèle pas encore enregistré, lisibles : « objet : "ancien" → "nouveau" ; … ».
+     * À appeler avant save() : le journal garde ainsi l'ancienne valeur, que l'administrateur peut remettre.
+     */
+    public static function ecarts(Model $m, array $ignorer = ['updated_at', 'password', 'remember_token']): string
+    {
+        $court = fn ($v) => $v === null || $v === '' ? '(vide)' : '« '.mb_strimwidth(is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE), 0, 300, '…').' »';
+
+        return collect($m->getDirty())->except($ignorer)
+            ->map(fn ($nouveau, $champ) => $champ.' : '.$court($m->getRawOriginal($champ)).' → '.$court($nouveau))
+            ->implode(' ; ');
     }
 }

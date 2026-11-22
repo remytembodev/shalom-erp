@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /** Service interne de l'entreprise (Commercial, Technique, Finances…), avec son chef de service. */
 class Departement extends Model
 {
+    use JournaliseModifications;
+
     protected $guarded = [];
 
     protected $casts = ['actif' => 'boolean'];

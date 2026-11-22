@@ -8,7 +8,9 @@
     <p>@if ($f->projet)Projet : <a href="/projets/{{ $f->projet_id }}">{{ $f->projet->nom }}</a> · @endif Reste à payer : <b>{{ fmt($f->reste(), $f->devise) }}</b></p></div>
   <div class="actions">
     @if (session('recu'))<a class="btn clair" href="/recus/{{ session('recu') }}/pdf" target="_blank">Reçu PDF</a>@endif
-    @if ($ecrire && ! $f->annulee && $f->paye() == 0)<form method="post" action="/factures/{{ $f->id }}/annuler" data-confirmer="Annuler cette facture ?">@csrf<button class="btn danger">Annuler la facture</button></form>@endif
+    {{-- Annuler ou rétablir une facture : administrateur seulement --}}
+    @if (auth()->user()->estAdmin() && ! $f->annulee && $f->paye() == 0)<form method="post" action="/factures/{{ $f->id }}/annuler" data-confirmer="La facture restera visible, marquée annulée ; vous pourrez la rétablir.">@csrf<button class="btn danger">Annuler la facture</button></form>@endif
+    @if (auth()->user()->estAdmin() && $f->annulee)<form method="post" action="/factures/{{ $f->id }}/retablir" data-confirmer="La facture redevient due par le client.">@csrf<button class="btn clair">Rétablir la facture</button></form>@endif
     <a class="btn clair" href="/factures/{{ $f->id }}/pdf" target="_blank"><x-icone nom="telecharger" taille="18" />Télécharger le PDF</a>
   </div>
 </div>

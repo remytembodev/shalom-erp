@@ -118,9 +118,10 @@ class ProjetController extends Controller
      */
     public function supprimerModele(Modele $modele)
     {
-        $modele->delete();
+        $modele->delete(); // mise de côté : l'administrateur peut le rétablir
+        Erp::journal('Suppression de modèle', 'modele', $modele->id, $modele->nom);
 
-        return back()->with('ok', 'Modèle supprimé.');
+        return back()->with('ok', 'Modèle supprimé (rétablissable).');
     }
 
     /** Recopie le contenu d'un modèle dans un projet en recalculant les dates. */
@@ -254,11 +255,14 @@ class ProjetController extends Controller
     {
         abort_unless($phase->projet->modifiablePar($r->user()), 403);
         \DB::transaction(function () use ($phase) {
+            // Les tâches sont gardées (sans phase) ; leur liste est conservée pour un rétablissement
+            $phase->update(['taches_detachees' => Tache::where('phase_id', $phase->id)->pluck('id')->all()]);
             Tache::where('phase_id', $phase->id)->update(['phase_id' => null]);
             $phase->delete();
         });
+        Erp::journal('Suppression de phase', 'projet', $phase->projet_id, $phase->nom);
 
-        return back()->with('ok', "Phase « {$phase->nom} » supprimée ; ses tâches sont conservées.");
+        return back()->with('ok', "Phase « {$phase->nom} » supprimée ; ses tâches sont conservées. Elle reste rétablissable.");
     }
 
     /**

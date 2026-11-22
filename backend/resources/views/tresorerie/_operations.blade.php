@@ -1,5 +1,9 @@
 {{-- Tableau d'opérations de trésorerie (réutilisé par l'accueil de la trésorerie et le journal). --}}
-@php $ecrire = auth()->user()->peut('tresorerie', 'w'); $listeProjets = $ecrire ? \App\Models\Projet::orderBy('nom')->get(['id', 'nom']) : collect(); @endphp
+@php
+  // Corrections (annuler, rétablir, changer le projet) : administrateur seulement ; les autres profils lui signalent l'erreur
+  $admin = auth()->user()->estAdmin();
+  $listeProjets = $admin ? \App\Models\Projet::orderBy('nom')->get(['id', 'nom']) : collect();
+@endphp
 <table data-triable>
   <thead><tr><th>N°</th><th>Date</th><th>Libellé</th><th>Compte</th><th>Catégorie</th><th>Projet</th><th class="n">Entrée</th><th class="n">Sortie</th><th data-sans-tri class="no-print"><span class="visuellement-cache">Actions</span></th></tr></thead>
   <tbody>
@@ -15,8 +19,8 @@
     <td class="n {{ $barre ? '' : 'montant-entree' }}">{{ $o->sens === 'entree' ? '+ '.fmt($o->montant, $o->compte->devise) : '' }}</td>
     <td class="n {{ $barre ? '' : 'montant-sortie' }}">{{ $o->sens === 'sortie' ? '− '.fmt($o->montant, $o->compte->devise) : '' }}</td>
     <td class="actions-ligne no-print">
-      @php $recu = $o->facture_id && ! $barre; $annulable = $ecrire && ! $barre; $imputable = $annulable && ! $o->transfert_id && ! $o->facture_id; @endphp
-      @if ($o->justificatif || $recu || $annulable)
+      @php $recu = $o->facture_id && ! $barre; $annulable = $admin && ! $barre; $imputable = $annulable && ! $o->transfert_id && ! $o->facture_id; $retablissable = $admin && $o->annulee && ! $o->annule_de; @endphp
+      @if ($o->justificatif || $recu || $annulable || $retablissable)
       <details class="deroulant">
         <summary class="btn-icone" aria-label="Actions pour l'opération {{ $o->id }}"><x-icone nom="points" taille="18" trait="2" /></summary>
         <div class="deroulant-panneau" style="width:260px">
@@ -28,6 +32,13 @@
             <label style="font-size:.76rem">Projet concerné<select name="projet_id" style="min-height:36px"><option value="">Aucun projet</option>@foreach ($listeProjets as $p)<option value="{{ $p->id }}" @selected($o->projet_id === $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
             <label style="font-size:.76rem">Poste<select name="poste" style="min-height:36px"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected($o->poste === $po)>{{ $po }}</option>@endforeach</select></label>
             <button class="btn clair petit" style="width:100%;margin-top:6px">Changer le projet</button>
+          </form>
+          @endif
+          @if ($retablissable)
+          {{-- Annulation faite par erreur : l'écriture d'annulation est annulée à son tour --}}
+          <form method="post" action="/tresorerie/operations/{{ $o->id }}/retablir" style="padding:6px 6px 4px;border-top:1px solid var(--trait-fin);margin-top:4px">@csrf
+            <label style="font-size:.76rem">Rétablir l'écriture<input name="motif" placeholder="Pourquoi la rétablir ?" required style="min-height:36px"></label>
+            <button class="btn clair petit" style="width:100%;margin-top:6px">Rétablir l'écriture</button>
           </form>
           @endif
           @if ($annulable)
@@ -44,3 +55,6 @@
   @endforelse
   </tbody>
 </table>
+@if (! $admin && auth()->user()->peut('tresorerie', 'w'))
+<p class="note no-print">Une opération erronée ? Seul l'administrateur peut l'annuler ou changer son projet : signalez-lui son numéro (colonne N°) et l'erreur.</p>
+@endif

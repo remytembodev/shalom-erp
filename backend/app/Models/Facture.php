@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /** Facture client : lignes, paiements (opérations de trésorerie), reste à encaisser et statut calculés. */
 class Facture extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'factures';
 
     protected $guarded = [];

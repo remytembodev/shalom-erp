@@ -11,7 +11,7 @@
   <h2>Utilisateurs</h2>
   <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Service</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>
   @foreach ($utilisateurs as $x)
-  <tr><form method="post" action="/admin/utilisateurs/{{ $x->id }}">@csrf
+  <tr><form method="post" action="/admin/utilisateurs/{{ $x->id }}" data-compte-admin="{{ $x->role === 'admin' ? 1 : 0 }}" data-role="{{ $x->role }}" data-actif="{{ $x->actif ? 1 : 0 }}">@csrf
     <td><input name="name" value="{{ $x->name }}" required placeholder="Prénom et nom"></td><td>{{ $x->email }}<br>@if (\App\Support\Confidentialite::acceptee($x))<span class="note" style="font-size:.75rem">Confidentialité acceptée le {{ $x->confidentialite_acceptee_le->format('d/m/Y') }}</span>@else<span class="badge alerte" style="font-size:.7rem">Confidentialité à accepter</span>@endif</td>
     <td><select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></td>
     <td><select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></td>
@@ -24,7 +24,7 @@
   @endforeach
   </table>
   <h3>Ajouter un utilisateur</h3>
-  <form class="ligne" method="post" action="/admin/utilisateurs">@csrf
+  <form class="ligne" method="post" action="/admin/utilisateurs" data-compte-admin="0" data-role="" data-actif="1" data-creation>@csrf
     <label>Nom<input name="name" required placeholder="Prénom et nom"></label><label>E-mail<input type="email" name="email" required placeholder="prenom.nom@exemple.cd"></label>
     <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></label>
     <label>Service<select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
@@ -98,4 +98,13 @@
     </div>
   </div>
 </div>
+{{-- Confirmation par mot de passe : activer, désactiver, créer ou modifier un compte administrateur --}}
+<dialog class="dialogue" id="confirmer-mdp" aria-labelledby="confirmer-mdp-titre">
+  <form method="dialog">
+    <h2 id="confirmer-mdp-titre">Confirmez avec votre mot de passe</h2>
+    <p class="note" style="margin-top:0">Ce changement concerne un compte administrateur.</p>
+    <label>Votre mot de passe<input type="password" name="mdp" autocomplete="current-password"></label>
+    <p style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:0"><button type="button" class="btn clair" data-annuler>Annuler</button><button class="btn" value="ok">Confirmer</button></p>
+  </form>
+</dialog>
 @endsection

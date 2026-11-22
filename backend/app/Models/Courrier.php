@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
  */
 class Courrier extends Model
 {
+    use JournaliseModifications;
+
     public const TYPES = ['Lettre', 'Facture', 'Bon de commande', "Appel d'offres", 'Contrat', 'Courrier officiel', 'Réclamation', 'Invitation', 'Autre'];
 
     public const MODES = ['Main propre', 'Coursier', 'Poste / DHL', 'E-mail', 'WhatsApp'];

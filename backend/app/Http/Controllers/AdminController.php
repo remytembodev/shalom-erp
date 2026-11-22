@@ -15,6 +15,8 @@ use App\Support\Permissions;
 use App\Support\Sauvegarde;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -44,6 +46,10 @@ class AdminController extends Controller
             'role' => ['required', Rule::in(array_keys(User::ROLES))], 'password' => ['required', Password::defaults()],
             'departement_id' => 'nullable|exists:departements,id']);
         $d['email'] = mb_strtolower($d['email']);
+        // Créer un compte administrateur : l'administrateur confirme avec son propre mot de passe
+        if ($d['role'] === 'admin' && ! self::motDePasseConfirme($r)) {
+            return back()->withInput($r->except('password', 'confirmation'))->withErrors(['confirmation' => self::MESSAGE_CONFIRMATION]);
+        }
         $u = User::create($d);
         Erp::journal('Création d\'utilisateur', 'utilisateur', $u->id, "{$u->email} ({$u->role})");
 
@@ -59,6 +65,12 @@ class AdminController extends Controller
         $d = $r->validate(['name' => 'required|string|max:120', 'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'actif' => 'nullable|boolean', 'password' => ['nullable', Password::defaults()], 'departement_id' => 'nullable|exists:departements,id']);
         $d['actif'] = $r->boolean('actif');
+        // Compte administrateur activé, désactivé, promu, rétrogradé ou dont le mot de passe change : confirmation par mot de passe
+        $sensible = ($user->role === 'admin' || $d['role'] === 'admin')
+            && ($d['actif'] !== (bool) $user->actif || $d['role'] !== $user->role || ! empty($d['password']));
+        if ($sensible && ! self::motDePasseConfirme($r)) {
+            return back()->withErrors(['confirmation' => self::MESSAGE_CONFIRMATION]);
+        }
         // Il doit toujours rester au moins un administrateur actif
         if (($d['role'] !== 'admin' || ! $d['actif']) && $user->role === 'admin' && User::where('role', 'admin')->where('actif', true)->where('id', '!=', $user->id)->doesntExist()) {
             return back()->withErrors(['role' => 'Il doit rester au moins un administrateur actif.']);
@@ -71,9 +83,27 @@ class AdminController extends Controller
             $user->tokens()->delete();
             DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $r->session()->getId())->delete();
         }
-        Erp::journal('Modification d\'utilisateur', 'utilisateur', $user->id, "{$user->email} ({$user->role})".($d['actif'] ? '' : ' désactivé'));
+        Erp::journal('Modification d\'utilisateur', 'utilisateur', $user->id, "{$user->email} ({$user->role})".($d['actif'] ? '' : ' désactivé').($sensible ? ' · confirmé par mot de passe' : ''));
 
         return back()->with('ok', 'Utilisateur mis à jour.');
+    }
+
+    private const MESSAGE_CONFIRMATION = 'Pour un compte administrateur, confirmez avec votre propre mot de passe.';
+
+    /** Le mot de passe de l'administrateur connecté est-il confirmé (champ « confirmation ») ? 5 essais par minute. */
+    private static function motDePasseConfirme(Request $r): bool
+    {
+        $cle = 'confirmation-admin:'.$r->user()->id;
+        if (RateLimiter::tooManyAttempts($cle, 5)) {
+            return false;
+        }
+        $ok = Hash::check((string) $r->input('confirmation'), $r->user()->password);
+        if (! $ok) {
+            RateLimiter::hit($cle, 60);
+            Erp::journal('Confirmation par mot de passe refusée', 'utilisateur', $r->user()->id);
+        }
+
+        return $ok;
     }
 
     /** Téléphone perdu : l'utilisateur devra configurer à nouveau son application à la prochaine connexion. */

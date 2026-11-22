@@ -75,8 +75,47 @@ class Caisse
                 if ($o->dette_id) {
                     Dette::whereKey($o->dette_id)->update(['payee' => false]);
                 }
-                Demande::where('operation_id', $o->id)->update(['statut' => 'Approuvée', 'operation_id' => null]);
+                // La demande redevient à payer ; le lien est gardé pour un éventuel rétablissement
+                Demande::where('operation_id', $o->id)->update(['statut' => 'Approuvée', 'operation_id' => null, 'operation_annulee_id' => $o->id]);
                 Erp::journal('Annulation d\'écriture', 'operation', $o->id, $motif);
+            }
+        });
+    }
+
+    /**
+     * Rétablit une écriture annulée par erreur (administrateur) : l'écriture d'annulation est à son tour
+     * annulée par une écriture inverse. Rien n'est supprimé ; les soldes, la dette et la demande payée reviennent.
+     */
+    public static function retablir(Operation $op, string $motif): void
+    {
+        if (! $op->annulee || $op->annule_de) {
+            throw ValidationException::withMessages(['motif' => 'Seule une écriture annulée peut être rétablie.']);
+        }
+        DB::transaction(function () use ($op, $motif) {
+            $lot = $op->transfert_id ? Operation::where('transfert_id', $op->transfert_id)->whereNull('annule_de')->where('annulee', true)->get() : collect([$op]);
+            foreach ($lot as $o) {
+                $annulation = Operation::where('annule_de', $o->id)->where('annulee', false)->latest('id')->first();
+                if (! $annulation) {
+                    throw ValidationException::withMessages(['motif' => "L'écriture d'annulation de l'opération n° {$o->id} est introuvable."]);
+                }
+                // Une demande payée à nouveau entre-temps ne peut pas l'être deux fois
+                $demande = Demande::where('operation_annulee_id', $o->id)->first();
+                if ($demande && $demande->operation_id) {
+                    throw ValidationException::withMessages(['motif' => "La demande liée a déjà été payée par l'opération n° {$demande->operation_id} : annulez d'abord celle-ci."]);
+                }
+                Operation::create([
+                    'date' => today()->toDateString(), 'compte_id' => $o->compte_id, 'sens' => $o->sens,
+                    'montant' => $o->montant, 'montant_usd' => $o->montant_usd, 'categorie_id' => $o->categorie_id, 'projet_id' => $o->projet_id,
+                    'libelle' => "Rétablissement de l'écriture n° {$o->id} : {$motif}", 'transfert_id' => $o->transfert_id,
+                    'annule_de' => $annulation->id, 'user_id' => auth()->id(),
+                ]);
+                $annulation->update(['annulee' => true]);
+                $o->update(['annulee' => false]);
+                if ($o->dette_id) {
+                    Dette::whereKey($o->dette_id)->update(['payee' => true]);
+                }
+                $demande?->update(['statut' => 'Payée', 'operation_id' => $o->id, 'operation_annulee_id' => null]);
+                Erp::journal("Rétablissement d'écriture", 'operation', $o->id, $motif);
             }
         });
     }

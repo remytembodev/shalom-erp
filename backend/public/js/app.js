@@ -311,6 +311,33 @@
     maj(false);
   });
 
+  // ---------- Comptes administrateur : confirmation par mot de passe ----------
+  // Activer, désactiver, promouvoir, rétrograder un administrateur ou changer son mot de passe : le mot de passe
+  // de l'administrateur connecté est demandé avant l'envoi (le serveur le vérifie de toute façon).
+  (function () {
+    var dlg = $('#confirmer-mdp');
+    if (!dlg) return;
+    $$('form[data-compte-admin]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        // Dans une ligne de tableau, les champs ne sont pas DANS le formulaire : on passe par form.elements
+        if (f.elements.namedItem('confirmation')) return;
+        var role = f.elements.namedItem('role'), actif = f.elements.namedItem('actif'), mdp = f.elements.namedItem('password');
+        var etaitAdmin = f.dataset.compteAdmin === '1', devientAdmin = role && role.value === 'admin';
+        var change = f.hasAttribute('data-creation') || (actif && (actif.checked ? '1' : '0') !== f.dataset.actif) || (role && role.value !== f.dataset.role) || (mdp && mdp.value !== '');
+        if (!(etaitAdmin || devientAdmin) || !change) return;
+        e.preventDefault();
+        var champ = dlg.querySelector('[name=mdp]'); champ.value = '';
+        dlg.showModal(); champ.focus();
+        dlg.onclose = function () {
+          if (dlg.returnValue !== 'ok' || !champ.value) return;
+          var cache = document.createElement('input'); cache.type = 'hidden'; cache.name = 'confirmation'; cache.value = champ.value;
+          f.appendChild(cache); champ.value = ''; f.submit();
+        };
+      });
+    });
+    dlg.querySelector('[data-annuler]').addEventListener('click', function () { dlg.close(''); });
+  })();
+
   // ---------- Déconnexion après inactivité ----------
   // L'activité est partagée entre les onglets (localStorage). Une minute avant la limite, un bandeau prévient ;
   // à la limite, le formulaire de déconnexion est envoyé. Pendant une saisie, le serveur est prévenu (GET /activite).

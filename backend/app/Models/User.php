@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -14,6 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
+    use JournaliseModifications;
 
     public const ROLES = [
         'direction' => 'Direction', 'commercial' => 'Commercial', 'financier' => 'Caissier / Financier',
@@ -36,6 +38,12 @@ class User extends Authenticatable
     }
 
     /** Vrai si le profil a le droit demandé : peut('stock') pour lire, peut('stock', 'w') pour modifier. */
+    /** Administrateur : seul à pouvoir corriger après coup (annulations, retours en arrière, suppressions). */
+    public function estAdmin(): bool
+    {
+        return $this->role === 'admin' && $this->actif;
+    }
+
     public function peut(string $module, string $niveau = 'r'): bool
     {
         $d = Permissions::droit($this->role, $module);

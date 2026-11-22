@@ -177,7 +177,10 @@ class ScenarioCompletTest extends TestCase
 
         // 8. Annulation par écriture inverse : rien n'est supprimé, les soldes et la demande sont rétablis
         $op = Operation::find($grosse->fresh()->operation_id);
-        $this->post("/tresorerie/operations/{$op->id}/annuler", ['motif' => 'Erreur de caisse'])->assertRedirect();
+        // La caisse ne corrige pas elle-même : elle signale l'erreur à l'administrateur
+        $this->post("/tresorerie/operations/{$op->id}/annuler", ['motif' => 'Erreur de caisse'])->assertForbidden();
+        $this->actingAs($admin = $this->utilisateur('admin'))->post("/tresorerie/operations/{$op->id}/annuler", ['motif' => 'Erreur de caisse'])->assertRedirect();
+        $this->actingAs($financier);
         $this->assertEquals(2000 - 150, $caisse->solde());
         $this->assertTrue($op->fresh()->annulee);
         $this->assertSame('Approuvée', $grosse->fresh()->statut);
@@ -206,7 +209,6 @@ class ScenarioCompletTest extends TestCase
         foreach (['/pipeline', '/prospects/rapports', "/prospects/{$tiers->id}", "/opportunites/{$opp->id}", "/projets/{$projet->id}/kanban", "/projets/{$projet->id}/rapport", '/prospects/export'] as $url) {
             $this->get($url)->assertOk();
         }
-        $admin = $this->utilisateur('admin');
         $this->actingAs($admin);
         $this->get('/admin')->assertOk();
         $this->get('/admin/journal')->assertOk()->assertSee('Opportunité gagnée');

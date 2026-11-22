@@ -17,11 +17,19 @@
 </div>
 @endif
 <div class="carte defile"><table>
-  <tr><th>Date</th><th>Caisse</th><th class="n">Solde calculé</th><th class="n">Solde compté</th><th class="n">Écart</th><th>Justification</th><th>Par</th></tr>
+  <tr><th>Date</th><th>Caisse</th><th class="n">Solde calculé</th><th class="n">Solde compté</th><th class="n">Écart</th><th>Justification</th><th>Par</th>@if ($admin = auth()->user()->estAdmin())<th class="no-print"><span class="visuellement-cache">Actions</span></th>@endif</tr>
   @forelse ($clotures as $c)
-  <tr><td>{{ jour($c->date) }}</td><td>{{ $c->compte->nom }}</td><td class="n">{{ fmt($c->theorique, $c->compte->devise) }}</td><td class="n">{{ fmt($c->compte_reel) }}</td>
-    <td class="n">@if (abs($c->ecart) > 0.005)<span class="badge danger">{{ fmt($c->ecart) }}</span>@else<span class="badge ok">0,00</span>@endif</td><td>{{ $c->justification }}</td><td>{{ $c->user?->name }}</td></tr>
-  @empty <tr><td colspan="7" class="note">Aucune clôture enregistrée.</td></tr>
+  <tr class="{{ $c->annulee ? 'barre' : '' }}"><td>{{ jour($c->date) }}@if ($c->annulee)<span class="badge danger">Annulée</span>@endif</td><td>{{ $c->compte->nom }}</td><td class="n">{{ fmt($c->theorique, $c->compte->devise) }}</td><td class="n">{{ fmt($c->compte_reel) }}</td>
+    <td class="n">@if (abs($c->ecart) > 0.005)<span class="badge danger">{{ fmt($c->ecart) }}</span>@else<span class="badge ok">0,00</span>@endif</td><td>{{ $c->justification }}@if ($c->annulee)<div class="note">Annulée : {{ $c->motif_annulation }}</div>@endif</td><td>{{ $c->user?->name }}</td>
+    @if ($admin)
+    {{-- Administrateur : annuler une clôture saisie par erreur, ou la rétablir --}}
+    <td class="no-print"><form method="post" action="/tresorerie/clotures/{{ $c->id }}/annuler" class="ligne" style="min-width:200px">@csrf
+      @if ($c->annulee)<button class="btn clair petit">Rétablir</button>
+      @else<input name="motif" placeholder="Motif" required style="margin:0;min-height:34px;flex:1 1 100px"><button class="btn danger petit">Annuler</button>@endif
+    </form></td>
+    @endif
+    </tr>
+  @empty <tr><td colspan="8" class="note">Aucune clôture enregistrée.</td></tr>
   @endforelse
 </table></div>
 @endsection

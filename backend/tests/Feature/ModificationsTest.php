@@ -48,14 +48,15 @@ class ModificationsTest extends TestCase
         $o = Operation::firstOrFail();
         $this->assertSame([$a->id, 'Matériel'], [$o->projet_id, $o->poste]);
 
-        // Erreur de projet : on corrige sans toucher au montant
-        $this->post("/tresorerie/operations/{$o->id}/projet", ['projet_id' => $b->id, 'poste' => 'Transport'])->assertSessionHasNoErrors();
+        // Erreur de projet : la caisse ne corrige pas elle-même ; l'administrateur corrige sans toucher au montant
+        $this->post("/tresorerie/operations/{$o->id}/projet", ['projet_id' => $b->id, 'poste' => 'Transport'])->assertForbidden();
+        $this->actingAs($this->compte('admin'))->post("/tresorerie/operations/{$o->id}/projet", ['projet_id' => $b->id, 'poste' => 'Transport'])->assertSessionHasNoErrors();
         $this->assertSame([$b->id, 'Transport', 40.0], [$o->fresh()->projet_id, $o->fresh()->poste, (float) $o->fresh()->montant]);
         $this->post("/tresorerie/operations/{$o->id}/projet", ['projet_id' => ''])->assertSessionHasNoErrors();
         $this->assertNull($o->fresh()->projet_id);
         $this->assertNull($o->fresh()->poste);
 
-        // Réservé à qui écrit en trésorerie
+        // Réservé à l'administrateur
         $this->actingAs($this->compte('commercial'))->post("/tresorerie/operations/{$o->id}/projet", ['projet_id' => $a->id])->assertForbidden();
     }
 
@@ -107,9 +108,17 @@ class ModificationsTest extends TestCase
         $this->actingAs($autreChef)->post("/phases/{$ph->id}", ['nom' => 'Piraté'])->assertForbidden();
         $this->actingAs($autreChef)->post("/phases/{$ph->id}/supprimer")->assertForbidden();
 
-        $this->actingAs($chef)->post("/phases/{$ph->id}/supprimer")->assertSessionHasNoErrors();
+        // Le chef renomme, mais ne supprime pas : c'est l'administrateur qui supprime, et qui peut rétablir
+        $this->actingAs($chef)->post("/phases/{$ph->id}/supprimer")->assertForbidden();
+        $admin = $this->compte('admin');
+        $this->actingAs($admin)->post("/phases/{$ph->id}/supprimer")->assertSessionHasNoErrors();
         $this->assertNull(Phase::find($ph->id));
         $this->assertNull($t->fresh()->phase_id);
+        $this->get("/projets/{$p->id}")->assertSee('Phases supprimées');
+        $this->post("/phases/{$ph->id}/retablir")->assertSessionHasNoErrors();
+        $this->assertSame('Études', Phase::find($ph->id)?->nom);
+        $this->assertSame($ph->id, $t->fresh()->phase_id);
+        $this->actingAs($chef)->post("/phases/{$ph->id}/retablir")->assertForbidden();
     }
 
     public function test_deconnexion_apres_inactivite(): void

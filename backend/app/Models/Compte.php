@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /** Compte de trésorerie : caisse, banque ou mobile money, dans une devise (USD ou CDF). */
 class Compte extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'comptes';
 
     protected $guarded = [];

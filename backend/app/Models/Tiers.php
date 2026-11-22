@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Tiers extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'tiers';
 
     protected $guarded = [];

@@ -11,7 +11,7 @@ class Cloture extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['date' => 'date', 'theorique' => 'float', 'compte_reel' => 'float', 'ecart' => 'float'];
+    protected $casts = ['date' => 'date', 'theorique' => 'float', 'compte_reel' => 'float', 'ecart' => 'float', 'annulee' => 'boolean'];
 
     // --- Relations ---
     public function compte()

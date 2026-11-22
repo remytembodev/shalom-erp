@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Projet extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'projets';
 
     protected $guarded = [];

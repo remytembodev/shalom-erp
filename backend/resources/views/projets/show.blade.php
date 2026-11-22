@@ -41,10 +41,12 @@
               <label style="font-size:.8rem">Nom de la phase<input name="nom" value="{{ $phase->nom }}" required maxlength="120" style="min-height:36px"></label>
               <button class="btn petit" style="width:100%;margin-top:6px">Renommer</button>
             </form>
+            @if ($u->estAdmin())
             <form method="post" action="/phases/{{ $phase->id }}/supprimer" style="margin-top:8px;border-top:1px solid var(--trait-fin);padding-top:8px"
               data-confirmer="Ses tâches sont conservées et passent dans « Sans phase »." data-confirmer-titre="Supprimer la phase « {{ $phase->nom }} » ?" data-confirmer-bouton="Supprimer la phase" data-danger>@csrf
               <button class="btn danger petit" style="width:100%">Supprimer la phase</button>
             </form>
+            @endif
           </div>
         </details>
       </div>
@@ -77,6 +79,12 @@
           <label>Priorité<select name="priorite">@foreach (\App\Models\Tache::PRIORITES as $pr)<option @selected($pr === 'Normale')>{{ $pr }}</option>@endforeach</select></label>
         </div><p><button class="btn">Ajouter la tâche</button></p>
       </form></details>
+    @php $phasesSupprimees = $u->estAdmin() ? \App\Models\Phase::onlyTrashed()->where('projet_id', $p->id)->get() : collect(); @endphp
+    @if ($phasesSupprimees->isNotEmpty())
+    {{-- Administrateur : phases supprimées, rétablissables avec leurs tâches --}}
+    <p class="note" style="margin:14px 0 6px">Phases supprimées :</p>
+    @foreach ($phasesSupprimees as $ph)<form class="ligne" method="post" action="/phases/{{ $ph->id }}/retablir" style="margin-bottom:6px;align-items:center">@csrf<span style="flex:1">{{ $ph->nom }} <span class="note">supprimée le {{ jour($ph->deleted_at) }}</span></span><button class="btn clair petit">Rétablir</button></form>@endforeach
+    @endif
     <form class="ligne" method="post" action="/projets/{{ $p->id }}/phases">@csrf<label>Nouvelle phase<input name="nom" placeholder="Études, Réalisation, Livraison…" required></label><button class="btn clair">Ajouter la phase</button></form>
     @endif
   </div>

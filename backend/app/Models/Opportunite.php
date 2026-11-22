@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /** Opportunité commerciale : étape du pipeline, montant, probabilité, commercial. */
 class Opportunite extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'opportunites';
 
     protected $guarded = [];

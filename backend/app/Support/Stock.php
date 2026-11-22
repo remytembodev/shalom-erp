@@ -67,6 +67,47 @@ class Stock
         });
     }
 
+    /**
+     * Annule un mouvement par un mouvement inverse (administrateur). Annuler une annulation rétablit le mouvement d'origine.
+     * Le coût moyen d'une entrée annulée est recalculé ; un stock qui deviendrait négatif est refusé.
+     */
+    public static function annuler(MouvementStock $m, string $motif): MouvementStock
+    {
+        if ($m->annule) {
+            throw ValidationException::withMessages(['motif' => 'Ce mouvement est déjà annulé.']);
+        }
+
+        return DB::transaction(function () use ($m, $motif) {
+            $a = Article::whereKey($m->article_id)->lockForUpdate()->firstOrFail();
+            $stock = (float) $a->quantite;
+            $cmp = (float) $a->cmp;
+            $variation = -$m->quantite;
+            $apres = round($stock + $variation, 3);
+            if ($apres < -0.0005) {
+                throw ValidationException::withMessages(['motif' => 'Annulation impossible : le stock de « '.$a->nom.' » deviendrait négatif ('.self::qte($apres).' '.$a->unite.').']);
+            }
+            if ($m->type === 'entree' && $variation < 0 && $apres > 0) {
+                $cmp = max(0, ($stock * $cmp + $variation * $m->prix_unitaire) / $apres); // l'entrée annulée sort du coût moyen
+            }
+            $a->update(['quantite' => $apres, 'cmp' => round($cmp, 4)]);
+            $inverse = MouvementStock::create([
+                'article_id' => $a->id, 'type' => $m->type, 'quantite' => $variation, 'prix_unitaire' => $m->prix_unitaire,
+                'valeur' => round($variation * $m->prix_unitaire, 2), 'stock_apres' => $apres, 'date' => today()->toDateString(),
+                'projet_id' => $m->projet_id, 'tiers_id' => $m->tiers_id, 'reference' => $m->reference,
+                'motif' => ($m->annule_de ? "Rétablissement du mouvement n° {$m->annule_de}" : "Annulation du mouvement n° {$m->id}").' : '.$motif,
+                'annule_de' => $m->id, 'user_id' => auth()->id(),
+            ]);
+            $m->update(['annule' => true]);
+            if ($m->annule_de) {
+                MouvementStock::whereKey($m->annule_de)->update(['annule' => false]); // annulation annulée : l'original revaut
+            }
+            Erp::journal($m->annule_de ? 'Rétablissement de mouvement de stock' : 'Annulation de mouvement de stock', 'article', $a->id,
+                "Mouvement n° {$m->id} · {$a->nom} · stock ".self::qte($apres).' · '.$motif);
+
+            return $inverse;
+        });
+    }
+
     /** Quantité lisible : 12, 3,5 (sans zéros inutiles). */
     public static function qte(float $q): string
     {

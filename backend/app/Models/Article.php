@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Article extends Model
 {
+    use JournaliseModifications;
+
     public const CATEGORIES = ['Caméras et enregistreurs', 'Câblage', 'Réseau et wifi', 'Alarme et détection', "Contrôle d'accès", 'Énergie', 'Consommables', 'Outillage', 'Autre'];
 
     public const UNITES = ['pièce', 'mètre', 'rouleau', 'boîte', 'lot', 'paire', 'litre'];

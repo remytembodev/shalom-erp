@@ -15,7 +15,7 @@ class MouvementStock extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['date' => 'date', 'quantite' => 'float', 'prix_unitaire' => 'float', 'valeur' => 'float', 'stock_apres' => 'float'];
+    protected $casts = ['date' => 'date', 'quantite' => 'float', 'prix_unitaire' => 'float', 'valeur' => 'float', 'stock_apres' => 'float', 'annule' => 'boolean'];
 
     // --- Relations ---
     public function article()

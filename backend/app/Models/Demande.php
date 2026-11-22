@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Demande extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'demandes';
 
     protected $guarded = [];

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JournaliseModifications;
 use Illuminate\Database\Eloquent\Model;
 
 /** Devis commercial rattaché à une opportunité ; le total TTC est calculé par App\Support\Vente::totalDevis. */
 class Devis extends Model
 {
+    use JournaliseModifications;
+
     protected $table = 'devis';
 
     protected $guarded = [];

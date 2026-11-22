@@ -41,20 +41,37 @@
   @endif
   <div class="defile">
   <table data-triable>
-    <thead><tr><th>Date</th><th>Article</th><th>Mouvement</th><th class="n">Quantité</th>@if ($couts)<th class="n">Valeur (USD)</th>@endif<th class="n">Stock après</th><th>Détail</th></tr></thead>
+    <thead><tr><th>Date</th><th>Article</th><th>Mouvement</th><th class="n">Quantité</th>@if ($couts)<th class="n">Valeur (USD)</th>@endif<th class="n">Stock après</th><th>Détail</th>@if ($admin = auth()->user()->estAdmin())<th data-sans-tri class="no-print"><span class="visuellement-cache">Actions</span></th>@endif</tr></thead>
     <tbody>
     @forelse ($mouvements as $m)
-      <tr data-href="/stock/{{ $m->article_id }}">
+      <tr data-href="/stock/{{ $m->article_id }}" class="{{ $m->annule || $m->annule_de ? 'barre' : '' }}">
         <td data-valeur="{{ $m->date->format('Ymd') }}{{ str_pad($m->id, 8, '0', STR_PAD_LEFT) }}" style="white-space:nowrap">{{ jour($m->date) }}</td>
         <td><a href="/stock/{{ $m->article_id }}"><b style="font-weight:600">{{ $m->article->nom }}</b></a><div class="note">{{ $m->article->reference }}</div></td>
-        <td><span class="badge {{ ['entree' => 'ok', 'sortie' => 'marque', 'retour' => 'ok', 'inventaire' => 'alerte'][$m->type] ?? '' }}">{{ $m->libelleType() }}</span></td>
+        <td><span class="badge {{ ['entree' => 'ok', 'sortie' => 'marque', 'retour' => 'ok', 'inventaire' => 'alerte'][$m->type] ?? '' }}">{{ $m->libelleType() }}</span>
+          @if ($m->annule)<span class="badge danger">Annulé</span>@elseif ($m->annule_de)<span class="badge">Correction</span>@endif</td>
         <td class="n {{ $m->quantite >= 0 ? 'montant-entree' : 'montant-sortie' }}" data-valeur="{{ $m->quantite }}">{{ $m->quantite > 0 ? '+ ' : ($m->quantite < 0 ? '− ' : '') }}{{ \App\Support\Stock::qte(abs($m->quantite)) }} <span class="note">{{ $m->article->unite }}</span></td>
         @if ($couts)<td class="n" data-valeur="{{ $m->valeur }}">{{ fmt($m->valeur) }}</td>@endif
         <td class="n" data-valeur="{{ $m->stock_apres }}">{{ \App\Support\Stock::qte($m->stock_apres) }}</td>
         <td>{{ collect([$m->projet ? 'Projet : '.$m->projet->nom : null, $m->tiers?->nom, $m->reference ? 'Bon '.$m->reference : null, $m->motif])->filter()->implode(' · ') ?: '—' }}<div class="note">{{ $m->user?->name }}</div></td>
+        @if ($admin)
+        <td class="actions-ligne no-print">
+          @unless ($m->annule)
+          {{-- Administrateur : annuler un mouvement (ou une correction, ce qui rétablit le mouvement d'origine) --}}
+          <details class="deroulant">
+            <summary class="btn-icone" aria-label="Actions pour le mouvement {{ $m->id }}"><x-icone nom="points" taille="18" trait="2" /></summary>
+            <div class="deroulant-panneau" style="width:260px">
+              <form method="post" action="/stock/mouvements/{{ $m->id }}/annuler" style="padding:6px">@csrf
+                <label style="font-size:.76rem">{{ $m->annule_de ? 'Annuler cette correction' : 'Annuler le mouvement' }}<input name="motif" placeholder="Motif" required style="min-height:36px"></label>
+                <button class="btn danger petit" style="width:100%;margin-top:6px">{{ $m->annule_de ? 'Rétablir le mouvement d\'origine' : 'Annuler le mouvement' }}</button>
+              </form>
+            </div>
+          </details>
+          @endunless
+        </td>
+        @endif
       </tr>
     @empty
-      <tr data-fixe><td colspan="7"><x-vide icone="liste" titre="Aucun mouvement" texte="Aucun mouvement ne correspond à ces filtres." /></td></tr>
+      <tr data-fixe><td colspan="8"><x-vide icone="liste" titre="Aucun mouvement" texte="Aucun mouvement ne correspond à ces filtres." /></td></tr>
     @endforelse
     </tbody>
   </table>

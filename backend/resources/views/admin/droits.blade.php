@@ -12,8 +12,14 @@
 @endphp
 <div class="entete">
   <div><h1>Droits d'accès</h1><p>Chaque profil ne voit que ce qui sert à son travail. Les changements s'appliquent dès l'enregistrement, aussi dans l'application mobile.</p></div>
+  @if (\App\Support\Permissions::aUnePrecedente())
+  {{-- Retour à la matrice d'avant le dernier enregistrement ou la dernière réinitialisation (aller-retour possible) --}}
+  <form method="post" action="/admin/droits/precedents" data-confirmer="Les droits reviennent à leur version d'avant le dernier changement." data-confirmer-titre="Annuler le dernier changement des droits ?" data-confirmer-bouton="Revenir">@csrf
+    <button class="btn clair">Annuler le dernier changement</button>
+  </form>
+  @endif
   @if ($modifie)
-  <form method="post" action="/admin/droits/reinitialiser" data-confirmer="Tous les droits reviendront aux valeurs recommandées. Les modifications faites ici seront perdues." data-confirmer-titre="Revenir aux droits par défaut ?" data-confirmer-bouton="Réinitialiser" data-danger>@csrf
+  <form method="post" action="/admin/droits/reinitialiser" data-confirmer="Tous les droits reviendront aux valeurs recommandées. Vous pourrez revenir à la version actuelle avec « Annuler le dernier changement »." data-confirmer-titre="Revenir aux droits par défaut ?" data-confirmer-bouton="Réinitialiser" data-danger>@csrf
     <button class="btn clair">Revenir aux valeurs par défaut</button>
   </form>
   @endif

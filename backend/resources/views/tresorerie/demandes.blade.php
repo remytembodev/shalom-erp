@@ -47,6 +47,10 @@
       @elseif ($d->statut === 'Payée' && $d->operation?->user)
         <span class="note">Décaissée par {{ $d->operation->user->name }}</span>
       @endif
+      {{-- Décision prise par erreur : l'administrateur remet la demande en attente (une demande payée : annuler d'abord le décaissement) --}}
+      @if ($u->estAdmin() && in_array($d->statut, ['Approuvée', 'Rejetée'], true) && ! $d->operation_id)
+      <form method="post" action="/demandes/{{ $d->id }}/rouvrir" data-confirmer="La décision sera effacée et la demande repartira en validation." data-confirmer-titre="Remettre la demande n° {{ $d->id }} en attente ?" style="margin-top:6px">@csrf<button class="btn clair petit">Remettre en attente</button></form>
+      @endif
     </td></tr>
   @empty <tr data-fixe><td colspan="8"><x-vide icone="billet" titre="Aucune demande de dépense" texte="Les demandes envoyées depuis le web ou le téléphone apparaîtront ici."><button type="button" class="btn clair petit" data-ouvrir="nouvelle-demande">Nouvelle demande</button></x-vide></td></tr>
   @endforelse

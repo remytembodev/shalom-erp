@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConfidentialiteController;
+use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\CourrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandeController;
@@ -96,8 +97,9 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
         Route::get('/recus/{operation}/pdf', [PdfController::class, 'recu']);
         Route::middleware('droit:tresorerie,w')->group(function () {
             Route::post('/tresorerie/operations', [TresorerieController::class, 'storeOperation']);
-            Route::post('/tresorerie/operations/{operation}/annuler', [TresorerieController::class, 'annuler']);
-            Route::post('/tresorerie/operations/{operation}/projet', [TresorerieController::class, 'imputer']);
+            // Corrections après coup : administrateur seulement (les autres profils lui signalent l'erreur)
+            Route::post('/tresorerie/operations/{operation}/annuler', [TresorerieController::class, 'annuler'])->middleware('droit:admin');
+            Route::post('/tresorerie/operations/{operation}/projet', [TresorerieController::class, 'imputer'])->middleware('droit:admin');
             Route::post('/tresorerie/transferts', [TresorerieController::class, 'transfert']);
             Route::post('/tresorerie/taux', [TresorerieController::class, 'taux']);
             Route::post('/tresorerie/comptes', [TresorerieController::class, 'compte']);
@@ -114,7 +116,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::get('/factures/nouvelle', [FactureController::class, 'create']);
             Route::post('/factures', [FactureController::class, 'store']);
             Route::post('/factures/{facture}/paiements', [FactureController::class, 'paiement']);
-            Route::post('/factures/{facture}/annuler', [FactureController::class, 'annuler']);
+            Route::post('/factures/{facture}/annuler', [FactureController::class, 'annuler'])->middleware('droit:admin');
             Route::post('/factures/{facture}/envoyer', [PdfController::class, 'envoyerFacture']);
             Route::post('/demandes/{demande}/payer', [DemandeController::class, 'payer']);
         });
@@ -144,14 +146,14 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
         Route::post('/projets/{projet}', [ProjetController::class, 'update']);
         Route::post('/projets/{projet}/phases', [ProjetController::class, 'phase']);
         Route::post('/phases/{phase}', [ProjetController::class, 'modifierPhase']);
-        Route::post('/phases/{phase}/supprimer', [ProjetController::class, 'supprimerPhase']);
+        Route::post('/phases/{phase}/supprimer', [ProjetController::class, 'supprimerPhase'])->middleware('droit:admin');
         Route::post('/projets/{projet}/taches', [ProjetController::class, 'tache']);
         Route::post('/projets/{projet}/jalons', [ProjetController::class, 'jalon']);
         Route::post('/projets/{projet}/budgets', [ProjetController::class, 'budget']);
         Route::post('/projets/{projet}/documents', [ProjetController::class, 'document']);
         Route::post('/taches/{tache}/details', [TacheController::class, 'update']);
         Route::post('/projets/{projet}/modele', [ProjetController::class, 'enregistrerModele']);
-        Route::post('/modeles/{modele}/supprimer', [ProjetController::class, 'supprimerModele'])->middleware('droit:projets,w');
+        Route::post('/modeles/{modele}/supprimer', [ProjetController::class, 'supprimerModele'])->middleware('droit:admin');
         Route::post('/jalons/{jalon}/atteint', [ProjetController::class, 'jalonAtteint']);
     });
     // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
@@ -190,6 +192,18 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     });
 
     // --- Administration ---
+    // --- Retours en arrière : pour l'administrateur, aucune action n'est définitive ---
+    Route::middleware('droit:admin')->group(function () {
+        Route::post('/tresorerie/operations/{operation}/retablir', [CorrectionController::class, 'retablirOperation']);
+        Route::post('/factures/{facture}/retablir', [CorrectionController::class, 'retablirFacture']);
+        Route::post('/demandes/{demande}/rouvrir', [CorrectionController::class, 'rouvrirDemande']);
+        Route::post('/stock/mouvements/{mouvement}/annuler', [CorrectionController::class, 'annulerMouvement']);
+        Route::post('/tresorerie/clotures/{cloture}/annuler', [CorrectionController::class, 'basculerCloture']);
+        Route::post('/phases/{id}/retablir', [CorrectionController::class, 'retablirPhase'])->whereNumber('id');
+        Route::post('/modeles/{id}/retablir', [CorrectionController::class, 'retablirModele'])->whereNumber('id');
+        Route::post('/admin/droits/precedents', [CorrectionController::class, 'droitsPrecedents']);
+    });
+
     Route::middleware('droit:admin')->prefix('admin')->group(function () {
         Route::get('/', [AdminController::class, 'index']);
         Route::post('/utilisateurs', [AdminController::class, 'utilisateur']);

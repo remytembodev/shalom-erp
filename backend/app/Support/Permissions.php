@@ -178,6 +178,7 @@ class Permissions
     /** Enregistre la matrice choisie par l'administrateur (le profil administrateur n'est jamais modifiable). */
     public static function enregistrer(array $choix): void
     {
+        self::garderPrecedente();
         DB::transaction(function () use ($choix) {
             foreach (self::DEFAUTS as $role => $modules) {
                 foreach (self::MODULES as $module => [, , $type, $avecPortee]) {
@@ -199,7 +200,35 @@ class Permissions
     /** Supprime les choix de l'administrateur : retour aux valeurs par défaut. */
     public static function reinitialiser(): void
     {
+        self::garderPrecedente();
         DB::table('permissions')->delete();
+        self::oublier();
+    }
+
+    /** Garde la matrice actuelle (choix enregistrés) pour pouvoir y revenir. */
+    private static function garderPrecedente(): void
+    {
+        $lignes = DB::table('permissions')->get(['role', 'module', 'niveau', 'portee'])->map(fn ($p) => (array) $p)->all();
+        Erp::definir('droits_precedents', json_encode($lignes));
+    }
+
+    /** Une version précédente des droits est-elle gardée ? */
+    public static function aUnePrecedente(): bool
+    {
+        return Erp::param('droits_precedents') !== '';
+    }
+
+    /** Revient à la version précédente (et garde l'actuelle : on peut faire l'aller-retour). */
+    public static function revenir(): void
+    {
+        $precedente = json_decode((string) Erp::param('droits_precedents'), true) ?: [];
+        DB::transaction(function () use ($precedente) {
+            self::garderPrecedente();
+            DB::table('permissions')->delete();
+            foreach ($precedente as $p) {
+                DB::table('permissions')->insert($p + ['created_at' => now(), 'updated_at' => now()]);
+            }
+        });
         self::oublier();
     }
 }
