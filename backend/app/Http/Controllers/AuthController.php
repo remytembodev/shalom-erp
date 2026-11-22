@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DeconnexionInactivite;
 use App\Models\User;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
@@ -135,6 +136,9 @@ class AuthController extends Controller
         $r->session()->invalidate();
         $r->session()->regenerateToken();
 
-        return redirect('/connexion');
+        // Déconnexion déclenchée par le minuteur d'inactivité du navigateur
+        return $r->boolean('inactif')
+            ? redirect('/connexion')->withErrors(['email' => 'Vous avez été déconnecté après '.DeconnexionInactivite::minutes().' minutes d’inactivité. Reconnectez-vous pour continuer.'])
+            : redirect('/connexion');
     }
 }

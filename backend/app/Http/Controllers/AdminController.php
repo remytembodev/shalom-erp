@@ -113,7 +113,11 @@ class AdminController extends Controller
     {
         $d = $r->validate(['entreprise' => 'required|string|max:190', 'adresse' => 'nullable|string|max:250', 'telephone' => 'nullable|string|max:60',
             'email' => 'nullable|email|max:190', 'mentions' => 'nullable|string|max:1000', 'seuil_validation_usd' => 'required|numeric|min:0',
-            'taux_defaut' => 'required|numeric|min:1', 'delai_paiement_jours' => 'required|integer|min:0|max:365']);
+            'taux_defaut' => 'required|numeric|min:1', 'delai_paiement_jours' => 'required|integer|min:0|max:365',
+            'inactivite_minutes' => 'nullable|integer|min:5|max:480']);
+        if (empty($d['inactivite_minutes'])) {
+            unset($d['inactivite_minutes']); // champ absent : la valeur actuelle est conservée
+        }
         // Assouplissements de la séparation des tâches : cases à cocher (absentes = règle stricte)
         $d['caissier_decaisse_sa_demande'] = $r->boolean('caissier_decaisse_sa_demande') ? '1' : '0';
         $d['valideur_peut_decaisser'] = $r->boolean('valideur_peut_decaisser') ? '1' : '0';

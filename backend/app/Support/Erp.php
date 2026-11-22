@@ -23,6 +23,8 @@ class Erp
         'justificatif_sorties_directes' => '1',
         // Double authentification obligatoire pour tous les profils (sinon seulement direction, financier, admin)
         'deux_facteurs_tous' => '0',
+        // Déconnexion automatique après ce nombre de minutes sans activité (web et mobile)
+        'inactivite_minutes' => '30',
     ];
 
     private static ?array $cache = null;

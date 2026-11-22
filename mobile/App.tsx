@@ -10,9 +10,10 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { api, chargerSession, deconnecter, definirConfidentialiteRequise, definirExpiration, fileAttente, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
+import { api, chargerSession, deconnecter, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import Accueil from './src/ecrans/Accueil';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
@@ -62,18 +63,29 @@ export default function App() {
     const t = setTimeout(() => setIntro(false), 8000);
     return () => clearTimeout(t);
   }, []);
+
+  // Déconnexion après inactivité : vérifiée toutes les 15 secondes et au retour dans l'application
+  useEffect(() => {
+    if (!session) return;
+    const verifier = () => { if (inactiviteDepassee()) deconnecterInactif().then(() => { setAAccepter(false); setSession(null); }); };
+    const minuteur = setInterval(verifier, 15000);
+    const abonnement = AppState.addEventListener('change', (etat) => { if (etat === 'active') verifier(); else noterActivite(); });
+    return () => { clearInterval(minuteur); abonnement.remove(); };
+  }, [session]);
   const policesPretes = policesChargees || !!erreurPolices;
 
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
+      {/* Chaque toucher compte comme une activité (repousse la déconnexion automatique) */}
+      <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}
+        onStartShouldSetResponderCapture={() => { noterActivite(); return false; }}>
         {!pret || !policesPretes ? null
           : session && (aAccepter || session.utilisateur.confidentialite === false)
             ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
                 onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
           : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
-          : <Connexion onConnecte={setSession} />}
+          : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
       </View>
     </SafeAreaProvider>

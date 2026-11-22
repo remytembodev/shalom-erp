@@ -8,6 +8,7 @@ use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProjetController;
 use App\Http\Controllers\RechercheController;
 use App\Http\Controllers\TacheController;
+use App\Http\Middleware\DeconnexionInactivite;
 use App\Models\Categorie;
 use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
@@ -39,7 +40,9 @@ class MobileController extends Controller
             'droits' => Permissions::droits($u->role),
             'confidentialite' => Confidentialite::acceptee($u),
             // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
-            'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists()];
+            'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists(),
+            // Déconnexion de l'application après ce nombre de minutes sans activité
+            'inactivite' => DeconnexionInactivite::minutes()];
     }
 
     /**

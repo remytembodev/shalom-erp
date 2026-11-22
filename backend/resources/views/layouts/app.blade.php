@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B1F3A">
 <meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="inactivite" content="{{ \App\Http\Middleware\DeconnexionInactivite::minutes() }}">
 <title>@yield('titre', 'Tableau de bord') — {{ \App\Support\Erp::APPLICATION }}</title>
 <meta name="application-name" content="{{ \App\Support\Erp::APPLICATION }}">
 <meta name="apple-mobile-web-app-title" content="{{ \App\Support\Erp::APPLICATION }}">
@@ -158,7 +159,7 @@
         </summary>
         <div class="deroulant-panneau etroit">
           <a class="deroulant-lien" href="/securite"><x-icone nom="bouclier" taille="18" />Ma sécurité</a>
-          <form method="post" action="/deconnexion">@csrf<button type="submit" class="deroulant-lien"><x-icone nom="sortie" taille="18" />Se déconnecter</button></form>
+          <form method="post" action="/deconnexion" id="form-deconnexion">@csrf<input type="hidden" name="inactif" value="0"><button type="submit" class="deroulant-lien"><x-icone nom="sortie" taille="18" />Se déconnecter</button></form>
         </div>
       </details>
     </div>
@@ -201,6 +202,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=9"></script>
+<script src="/js/app.js?v=10"></script>
 </body>
 </html>

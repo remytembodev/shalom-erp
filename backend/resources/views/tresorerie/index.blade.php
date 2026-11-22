@@ -86,12 +86,15 @@
       </div>
       <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-raccourcis required></label>
       <label>Justificatif (PDF ou photo){{ \App\Support\Erp::param('justificatif_sorties_directes') === '1' ? ' · obligatoire pour un décaissement' : '' }}<input type="file" name="justificatif" accept=".pdf,image/*" data-aide="Facture, reçu ou photo · 10 Mo max."></label>
-      <details @if (old('tiers_id') || old('projet_id') || old('mode')) open @endif><summary>Mode de paiement, tiers et projet</summary>
+      {{-- Projet bien visible : l'opération est imputée au projet (dépenses réelles, marge, budget par poste) --}}
+      <div class="champs">
+        <label>Projet concerné<select name="projet_id"><option value="">Aucun projet (frais généraux)</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected(old('projet_id') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
+        <label>Poste budgétaire du projet<select name="poste"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected(old('poste') === $po)>{{ $po }}</option>@endforeach</select></label>
+      </div>
+      <details @if (old('tiers_id') || old('mode')) open @endif><summary>Mode de paiement et tiers</summary>
         <div class="champs">
           <label>Mode de paiement<select name="mode"><option value="">—</option>@foreach (\App\Models\Operation::MODES as $m)<option @selected(old('mode') === $m)>{{ $m }}</option>@endforeach</select></label>
           <label>Tiers<x-choix-distant name="tiers_id" liste="tiers" :valeur="old('tiers_id')" :libelle="old('tiers_id') ? \App\Models\Tiers::find(old('tiers_id'))?->nom : null" placeholder="Tapez le nom d'un client ou d'un fournisseur" /></label>
-          <label>Projet concerné<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected(old('projet_id') == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
-          <label>Poste budgétaire<select name="poste"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected(old('poste') === $po)>{{ $po }}</option>@endforeach</select></label>
         </div>
       </details>
     </div>

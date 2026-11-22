@@ -90,6 +90,7 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
   const [personne, setPersonne] = useState<number | null>(null);
   const [occupe, setOccupe] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const [edition, setEdition] = useState(false);
   const services: any[] = reference?.courrier?.services ?? [];
 
   function ouvrirAnnotation() {
@@ -132,9 +133,13 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
       </Carte>
 
       {!ouvert && <Message texte={erreurAction} />}
+      {edition && <ModifierCourrier c={c} reference={reference} onFermer={() => setEdition(false)}
+        onTermine={async (m) => { setEdition(false); onMessage(m); await recharger(); }} />}
+
       {(c.traitable && c.suivant) || c.reaffectable || c.repondable ? (
         <View style={{ gap: 8, marginBottom: 12 }}>
           {c.reaffectable && !ouvert && <Bouton titre={c.annotable ? 'Annoter / réaffecter' : 'Réaffecter'} variante="or" icone="edit-3" onPress={ouvrirAnnotation} />}
+          {c.modifiable && !edition && <Bouton titre="Modifier les informations" variante="clair" icone="edit" onPress={() => setEdition(true)} />}
           {c.traitable && c.suivant && <Bouton titre={`Marquer « ${c.suivant} »`} variante="clair" icone="check" charge={occupe === 'statut'} onPress={avancer} />}
           {c.repondable && !ouvert && <Bouton titre={c.sens === 'entrant' ? 'Enregistrer la réponse envoyée' : 'Enregistrer la réponse reçue'} variante="clair" icone={c.sens === 'entrant' ? 'send' : 'inbox'}
             onPress={() => aller({ nom: 'nouveauCourrier', sens: c.sens === 'entrant' ? 'sortant' : 'entrant', origine: { id: c.id, numero: c.numero, objet: c.objet, correspondant: c.correspondant, tiers_id: c.tiers_id } })} />}
@@ -322,3 +327,44 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
 
 /** Le courrier est-il accessible sur ce profil ? (pour les raccourcis) */
 export const voitCourrier = () => peut('courrier');
+
+/** Correction des informations d'un courrier déjà enregistré (objet, correspondant, référence, type, mode). */
+function ModifierCourrier({ c, reference, onFermer, onTermine }: { c: any; reference: any; onFermer: () => void; onTermine: (m: string) => void }) {
+  const ref = reference?.courrier ?? { types: [c.type], modes: [] };
+  const [objet, setObjet] = useState<string>(c.objet);
+  const [correspondant, setCorrespondant] = useState<string>(c.correspondant_libre ?? '');
+  const [reference_, setReference] = useState<string>(c.reference_externe ?? '');
+  const [type, setType] = useState<string>(c.type);
+  const [mode, setMode] = useState<string | null>(c.mode ?? null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [charge, setCharge] = useState(false);
+
+  async function enregistrer() {
+    if (!objet.trim() || (!c.tiers_id && !correspondant.trim())) { setErreur("Indiquez l'objet et le correspondant du courrier."); return; }
+    setCharge(true); setErreur(null);
+    try {
+      // Les champs non affichés sont renvoyés tels quels (date, fiche du correspondant, projet, consigne)
+      await api.post(`/courriers/${c.id}/modifier`, { date: c.date, type, tiers_id: c.tiers_id, correspondant: correspondant.trim() || null, objet: objet.trim(),
+        reference_externe: reference_.trim() || null, date_document: c.date_document, mode, projet_id: c.projet_id, instruction: c.instruction });
+      onTermine('Courrier modifié.');
+    } catch (e) { setErreur(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
+    finally { setCharge(false); }
+  }
+
+  return (
+    <Carte>
+      <Titre>Modifier le courrier</Titre>
+      <Message texte={erreur} />
+      <Champ libelle="Objet" value={objet} onChangeText={setObjet} />
+      {c.tiers_id ? <Note>{c.sens === 'entrant' ? 'Expéditeur' : 'Destinataire'} : {c.correspondant} (fiche client)</Note>
+        : <Champ libelle={c.sens === 'entrant' ? 'Expéditeur' : 'Destinataire'} value={correspondant} onChangeText={setCorrespondant} />}
+      <Champ libelle={c.sens === 'entrant' ? 'Référence du courrier' : 'Notre référence'} value={reference_} onChangeText={setReference} placeholder="N° porté sur le courrier" />
+      <Choix libelle="Type" valeur={type} onChange={setType} options={ref.types.map((x: string) => ({ valeur: x, texte: x }))} />
+      {ref.modes?.length > 0 && <Choix libelle="Mode" valeur={mode} onChange={setMode} options={[{ valeur: null, texte: '—' }, ...ref.modes.map((x: string) => ({ valeur: x, texte: x }))]} />}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+        <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={onFermer} /></View>
+        <View style={{ flex: 2 }}><Bouton titre="Enregistrer" charge={charge} onPress={enregistrer} /></View>
+      </View>
+    </Carte>
+  );
+}

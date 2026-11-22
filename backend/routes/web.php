@@ -33,7 +33,9 @@ Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middlew
 // Politique de confidentialité : lisible sans être connecté
 Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 
-Route::middleware(['auth', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
+Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
+    // Le navigateur signale une activité locale (formulaire en cours de saisie) : repousse la déconnexion automatique
+    Route::get('/activite', fn () => response()->noContent());
     Route::get('/confidentialite/accepter', [ConfidentialiteController::class, 'formulaire']);
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepter']);
     Route::post('/deconnexion', [AuthController::class, 'deconnecter']);
@@ -95,6 +97,7 @@ Route::middleware(['auth', 'compte_actif', 'confidentialite', 'deux_facteurs'])-
         Route::middleware('droit:tresorerie,w')->group(function () {
             Route::post('/tresorerie/operations', [TresorerieController::class, 'storeOperation']);
             Route::post('/tresorerie/operations/{operation}/annuler', [TresorerieController::class, 'annuler']);
+            Route::post('/tresorerie/operations/{operation}/projet', [TresorerieController::class, 'imputer']);
             Route::post('/tresorerie/transferts', [TresorerieController::class, 'transfert']);
             Route::post('/tresorerie/taux', [TresorerieController::class, 'taux']);
             Route::post('/tresorerie/comptes', [TresorerieController::class, 'compte']);
@@ -140,6 +143,8 @@ Route::middleware(['auth', 'compte_actif', 'confidentialite', 'deux_facteurs'])-
         Route::get('/projets/{projet}/rapport/pdf', [PdfController::class, 'rapport']);
         Route::post('/projets/{projet}', [ProjetController::class, 'update']);
         Route::post('/projets/{projet}/phases', [ProjetController::class, 'phase']);
+        Route::post('/phases/{phase}', [ProjetController::class, 'modifierPhase']);
+        Route::post('/phases/{phase}/supprimer', [ProjetController::class, 'supprimerPhase']);
         Route::post('/projets/{projet}/taches', [ProjetController::class, 'tache']);
         Route::post('/projets/{projet}/jalons', [ProjetController::class, 'jalon']);
         Route::post('/projets/{projet}/budgets', [ProjetController::class, 'budget']);
@@ -165,6 +170,7 @@ Route::middleware(['auth', 'compte_actif', 'confidentialite', 'deux_facteurs'])-
         Route::post('/courriers', [CourrierController::class, 'store'])->middleware('droit:courrier,w');
         Route::get('/courriers/{courrier}', [CourrierController::class, 'show']);
         Route::post('/courriers/{courrier}', [CourrierController::class, 'update']);
+        Route::post('/courriers/{courrier}/modifier', [CourrierController::class, 'modifier'])->middleware('droit:courrier,w');
         Route::post('/courriers/{courrier}/annoter', [CourrierController::class, 'annoter']);
         Route::get('/courriers/{courrier}/fichier', [CourrierController::class, 'fichier']);
         Route::post('/courriers/{courrier}/fichier', [CourrierController::class, 'joindre']);

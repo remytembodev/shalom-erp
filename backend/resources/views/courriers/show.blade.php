@@ -9,6 +9,7 @@
   $traiter = $c->traitablePar($u);
   $annoter = $c->annotablePar($u);
   $reaffecter = $c->reaffectablePar($u);
+  $modifier = $ecrire && $c->visiblePar($u);
   $entrant = $c->sens === 'entrant';
   $tonStatut = ['À traiter' => 'alerte', 'En cours' => 'marque', 'Traité' => 'ok', 'Classé' => '', 'À envoyer' => 'alerte', 'Envoyé' => 'ok'];
   $statuts = \App\Models\Courrier::STATUTS[$c->sens];
@@ -26,6 +27,7 @@
   </div>
   <div class="actions">
     @if ($c->fichier)<a class="btn clair" href="/courriers/{{ $c->id }}/fichier" target="_blank"><x-icone nom="oeil" taille="17" />Voir la copie</a>@endif
+    @if ($modifier)<button type="button" class="btn clair" data-ouvrir="modifier"><x-icone nom="crayon" taille="17" />Modifier</button>@endif
     @if ($traiter && $suivant)
       <form method="post" action="/courriers/{{ $c->id }}" style="margin:0">@csrf
         <input type="hidden" name="statut" value="{{ $suivant }}"><input type="hidden" name="notes" value="{{ $c->notes }}">
@@ -101,6 +103,7 @@
                 @case('transfert') <b>Transmis au service {{ $a->departement?->nom ?? '—' }}</b>@if ($a->destinataire) · à {{ $a->destinataire->name }}@endif @break
                 @case('imputation') <b>Confié à {{ $a->destinataire?->name ?? 'personne' }}</b> @break
                 @case('statut') <b>Passé à « {{ $a->statut }} »</b> @break
+                @case('modification') <b>Informations modifiées</b> @break
                 @default <b>Annotation</b>
               @endswitch
             </span>
@@ -167,6 +170,34 @@
       <label>Notes de suivi<textarea name="notes" rows="5" placeholder="Ce qui a été fait, où en est le dossier…">{{ old('notes', $c->notes) }}</textarea></label>
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer</button></div>
+  </form>
+</x-panneau>
+@endif
+@if ($modifier)
+{{-- Correction des informations saisies à l'enregistrement (le numéro et le sens ne changent pas ; la modification est inscrite dans le circuit) --}}
+@php $ancien = old('_panneau') === 'modifier'; $v = fn ($cle, $actuel) => $ancien ? old($cle) : $actuel; @endphp
+<x-panneau id="modifier" titre="Modifier le courrier {{ $c->numero }}">
+  <form method="post" action="/courriers/{{ $c->id }}/modifier">@csrf<input type="hidden" name="_panneau" value="modifier">
+    <div class="champs-panneau">
+      <div class="champs">
+        <label>{{ $entrant ? 'Reçu le' : 'Envoyé le' }}<input type="date" name="date" value="{{ $v('date', $c->date->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}" required></label>
+        <label>Type<select name="type">@foreach (\App\Models\Courrier::TYPES as $t)<option @selected($v('type', $c->type) === $t)>{{ $t }}</option>@endforeach</select></label>
+      </div>
+      @php $tiersChoisi = $v('tiers_id', $c->tiers_id); @endphp
+      <label>{{ $entrant ? 'Expéditeur (fiche existante)' : 'Destinataire (fiche existante)' }}
+        <x-choix-distant name="tiers_id" liste="tiers" :valeur="$tiersChoisi" :libelle="$tiersChoisi ? \App\Models\Tiers::find($tiersChoisi)?->nom : null" placeholder="Tapez le nom d'un client ou d'un fournisseur" /></label>
+      <label>{{ $entrant ? "ou nom de l'expéditeur" : 'ou nom du destinataire' }}<input name="correspondant" value="{{ $v('correspondant', $c->correspondant) }}"></label>
+      <label>Objet<input name="objet" value="{{ $v('objet', $c->objet) }}" required></label>
+      <div class="champs">
+        <label>{{ $entrant ? 'Référence du courrier' : 'Notre référence' }}<input name="reference_externe" value="{{ $v('reference_externe', $c->reference_externe) }}"></label>
+        <label>Date du document<input type="date" name="date_document" value="{{ $v('date_document', $c->date_document?->toDateString()) }}"></label>
+        <label>Mode<select name="mode"><option value="">—</option>@foreach (\App\Models\Courrier::MODES as $m)<option @selected($v('mode', $c->mode) === $m)>{{ $m }}</option>@endforeach</select></label>
+        <label>Projet concerné<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected($v('projet_id', $c->projet_id) == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
+      </div>
+      @if ($entrant)<label>Consigne<textarea name="instruction" rows="2">{{ $v('instruction', $c->instruction) }}</textarea></label>@endif
+      <p class="note">Le statut, la priorité et les notes se changent dans « Suivi » ; le service et la personne, dans « Réaffecter ».</p>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer les modifications</button></div>
   </form>
 </x-panneau>
 @endif

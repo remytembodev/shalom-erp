@@ -149,6 +149,23 @@ class TresorerieController extends Controller
     }
 
     /**
+     * Change le projet (et le poste budgétaire) d'une opération déjà enregistrée.
+     * Le montant, le compte et la date ne changent jamais : pour eux, on annule et on ressaisit.
+     * POST /tresorerie/operations/{operation}/projet
+     */
+    public function imputer(Request $r, Operation $operation)
+    {
+        abort_if($operation->annulee || $operation->annule_de || $operation->transfert_id || $operation->facture_id, 422, 'Cette opération ne peut pas être réimputée.');
+        $d = $r->validate(['projet_id' => 'nullable|exists:projets,id', 'poste' => 'nullable|in:'.implode(',', Projet::POSTES)]);
+        $d['poste'] = empty($d['projet_id']) ? null : ($d['poste'] ?? null);
+        $avant = $operation->projet?->nom ?? 'aucun projet';
+        $operation->update($d);
+        Erp::journal('Changement de projet', 'operation', $operation->id, "{$operation->libelle} : {$avant} → ".($operation->fresh()->projet?->nom ?? 'aucun projet'));
+
+        return back()->with('ok', "Projet de l'opération n° {$operation->id} mis à jour.");
+    }
+
+    /**
      * Transfert entre deux comptes, avec conversion si les devises diffèrent.
      * POST /tresorerie/transferts
      */

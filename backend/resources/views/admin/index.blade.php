@@ -78,6 +78,7 @@
       <p class="note" style="margin-top:0">Les décaissements saisis directement en trésorerie (hors demande de dépense) sont listés chaque matin dans le récapitulatif de la direction.</p>
       <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="justificatif_sorties_directes" value="1" @checked($params['justificatif_sorties_directes'] === '1') style="margin-top:4px">Exiger une pièce justificative (facture, reçu, photo) pour tout décaissement direct</label>
       <h3>Sécurité des comptes</h3>
+      <label style="max-width:360px">Déconnexion automatique après (minutes sans activité, web et mobile)<input type="number" name="inactivite_minutes" min="5" max="480" value="{{ $params['inactivite_minutes'] }}" required></label>
       <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="deux_facteurs_tous" value="1" @checked($params['deux_facteurs_tous'] === '1') style="margin-top:4px">Double authentification obligatoire pour tous les profils (sinon : direction, caisse et administration seulement)</label>
       <p><button class="btn">Enregistrer les paramètres</button></p>
     </form>

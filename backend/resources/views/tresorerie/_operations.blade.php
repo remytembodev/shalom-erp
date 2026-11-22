@@ -1,5 +1,5 @@
 {{-- Tableau d'opérations de trésorerie (réutilisé par l'accueil de la trésorerie et le journal). --}}
-@php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
+@php $ecrire = auth()->user()->peut('tresorerie', 'w'); $listeProjets = $ecrire ? \App\Models\Projet::orderBy('nom')->get(['id', 'nom']) : collect(); @endphp
 <table data-triable>
   <thead><tr><th>N°</th><th>Date</th><th>Libellé</th><th>Compte</th><th>Catégorie</th><th>Projet</th><th class="n">Entrée</th><th class="n">Sortie</th><th data-sans-tri class="no-print"><span class="visuellement-cache">Actions</span></th></tr></thead>
   <tbody>
@@ -15,13 +15,21 @@
     <td class="n {{ $barre ? '' : 'montant-entree' }}">{{ $o->sens === 'entree' ? '+ '.fmt($o->montant, $o->compte->devise) : '' }}</td>
     <td class="n {{ $barre ? '' : 'montant-sortie' }}">{{ $o->sens === 'sortie' ? '− '.fmt($o->montant, $o->compte->devise) : '' }}</td>
     <td class="actions-ligne no-print">
-      @php $recu = $o->facture_id && ! $barre; $annulable = $ecrire && ! $barre; @endphp
+      @php $recu = $o->facture_id && ! $barre; $annulable = $ecrire && ! $barre; $imputable = $annulable && ! $o->transfert_id && ! $o->facture_id; @endphp
       @if ($o->justificatif || $recu || $annulable)
       <details class="deroulant">
         <summary class="btn-icone" aria-label="Actions pour l'opération {{ $o->id }}"><x-icone nom="points" taille="18" trait="2" /></summary>
         <div class="deroulant-panneau" style="width:260px">
           @if ($o->justificatif)<a class="deroulant-lien" href="/justificatifs/{{ $o->id }}" target="_blank"><x-icone nom="oeil" taille="17" />Voir le justificatif</a>@endif
           @if ($recu)<a class="deroulant-lien" href="/recus/{{ $o->id }}/pdf" target="_blank"><x-icone nom="facture" taille="17" />Reçu PDF</a>@endif
+          @if ($imputable)
+          {{-- Imputation à un projet après coup (le montant, lui, ne se modifie pas : on annule et on ressaisit) --}}
+          <form method="post" action="/tresorerie/operations/{{ $o->id }}/projet" style="padding:6px 6px 4px;border-top:1px solid var(--trait-fin);margin-top:4px">@csrf
+            <label style="font-size:.76rem">Projet concerné<select name="projet_id" style="min-height:36px"><option value="">Aucun projet</option>@foreach ($listeProjets as $p)<option value="{{ $p->id }}" @selected($o->projet_id === $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
+            <label style="font-size:.76rem">Poste<select name="poste" style="min-height:36px"><option value="">—</option>@foreach (\App\Models\Projet::POSTES as $po)<option @selected($o->poste === $po)>{{ $po }}</option>@endforeach</select></label>
+            <button class="btn clair petit" style="width:100%;margin-top:6px">Changer le projet</button>
+          </form>
+          @endif
           @if ($annulable)
           <form method="post" action="/tresorerie/operations/{{ $o->id }}/annuler" data-confirmer="Une écriture inverse sera créée : l'opération reste visible dans le journal, barrée." data-confirmer-titre="Annuler l'opération n° {{ $o->id }} ?" data-confirmer-bouton="Annuler l'écriture" data-danger style="padding:6px 6px 4px;border-top:1px solid var(--trait-fin);margin-top:4px">@csrf
             <label style="font-size:.76rem">Annuler l'écriture<input name="motif" placeholder="Motif de l'annulation" required style="min-height:36px"></label>

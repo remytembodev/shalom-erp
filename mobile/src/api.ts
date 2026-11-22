@@ -13,6 +13,8 @@ export type Utilisateur = {
   taches?: boolean;
   /** Faux tant que la version en vigueur de la politique de confidentialité n'est pas acceptée. */
   confidentialite?: boolean;
+  /** Déconnexion automatique après ce nombre de minutes sans activité (réglé par l'administrateur). */
+  inactivite?: number;
 };
 export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
 
@@ -71,9 +73,46 @@ export async function chargerSession(): Promise<Session | null> {
     session = brut ? JSON.parse(brut) : null;
     // Session ouverte sur un autre serveur (ancienne version où l'adresse se choisissait) : reconnexion demandée
     if (session && session.serveur !== SERVEUR) { session = null; await coffre.effacer(CLE_SESSION); }
+    // Application fermée puis rouverte après la durée d'inactivité : déconnexion
+    if (session) {
+      const derniere = Number(await AsyncStorage.getItem(CLE_ACTIVITE)) || 0;
+      if (derniere) derniereActivite = derniere;
+      if (inactiviteDepassee()) { await deconnecter(); inactiviteConstatee = true; }
+    }
   } catch { session = null; }
   return session;
 }
+
+// --- Déconnexion après inactivité ---
+const CLE_ACTIVITE = 'shalom_derniere_activite';
+let derniereActivite = Date.now();
+let activiteEnregistree = 0;
+/** Vrai si la dernière session a été fermée pour inactivité (message sur l'écran de connexion). */
+export let inactiviteConstatee = false;
+
+/** Durée d'inactivité autorisée, en millisecondes (30 minutes si le serveur ne la précise pas). */
+export const limiteInactivite = () => Math.max(5, session?.utilisateur.inactivite ?? 30) * 60000;
+
+/** Note une action de l'utilisateur (toucher l'écran) ; gardée sur le téléphone au plus toutes les 30 secondes. */
+export function noterActivite() {
+  derniereActivite = Date.now();
+  if (derniereActivite - activiteEnregistree > 30000) {
+    activiteEnregistree = derniereActivite;
+    AsyncStorage.setItem(CLE_ACTIVITE, String(derniereActivite)).catch(() => {});
+  }
+}
+
+/** La durée d'inactivité autorisée est-elle dépassée ? */
+export const inactiviteDepassee = () => !!session && Date.now() - derniereActivite > limiteInactivite();
+
+/** Déconnecte pour inactivité (le message s'affiche sur l'écran de connexion). */
+export async function deconnecterInactif() {
+  inactiviteConstatee = true;
+  await deconnecter();
+}
+
+/** Efface le message d'inactivité (après une nouvelle connexion). */
+export function oublierInactivite() { inactiviteConstatee = false; }
 
 /** Fichier joint à une saisie (photo prise sur le téléphone). */
 export type Fichier = { uri: string; nom: string; type: string };
@@ -127,6 +166,9 @@ export async function connecter(email: string, password: string, code?: string):
   }
   session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
+  oublierInactivite();
+  activiteEnregistree = 0;
+  noterActivite();
   return session;
 }
 

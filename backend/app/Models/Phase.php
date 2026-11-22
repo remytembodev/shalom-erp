@@ -12,4 +12,10 @@ class Phase extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** Projet auquel appartient la phase. */
+    public function projet()
+    {
+        return $this->belongsTo(Projet::class);
+    }
 }

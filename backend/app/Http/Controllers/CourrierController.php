@@ -210,6 +210,45 @@ class CourrierController extends Controller
         return back()->with('ok', 'Courrier mis à jour.');
     }
 
+    /**
+     * Corrige les informations d'un courrier déjà enregistré (date, correspondant, objet, références, projet…).
+     * Le numéro et le sens ne changent pas ; les champs modifiés sont inscrits dans le circuit.
+     * POST /courriers/{courrier}/modifier
+     */
+    public function modifier(Request $r, Courrier $courrier)
+    {
+        $changes = self::corriger($r, $courrier);
+
+        return redirect("/courriers/{$courrier->id}")->with('ok', $changes ? 'Courrier modifié.' : 'Aucune modification.');
+    }
+
+    /** Applique la correction (partagé avec l'API mobile) ; renvoie la liste des champs modifiés. */
+    public static function corriger(Request $r, Courrier $courrier): array
+    {
+        $u = $r->user();
+        abort_unless($u->peut('courrier', 'w') && $courrier->visiblePar($u), 403);
+        $regles = array_intersect_key(self::regles($courrier->sens), array_flip(self::MODIFIABLES));
+        $d = $r->validate($regles, ['correspondant.required_without' => "Indiquez l'expéditeur ou le destinataire : une fiche existante ou un nom."]);
+        if ($courrier->sens !== 'entrant') {
+            unset($d['instruction']);
+        }
+        $d += array_fill_keys(array_diff(self::MODIFIABLES, ['instruction']), null);
+        $courrier->fill($d);
+        $changes = array_keys($courrier->getDirty());
+        if ($changes) {
+            $courrier->save();
+            $noms = ['date' => 'date', 'type' => 'type', 'tiers_id' => 'correspondant', 'correspondant' => 'correspondant', 'objet' => 'objet',
+                'reference_externe' => 'référence', 'date_document' => 'date du document', 'mode' => 'mode', 'projet_id' => 'projet', 'instruction' => 'consigne'];
+            $courrier->tracer('modification', $u, ['texte' => 'Modifié : '.collect($changes)->map(fn ($c) => $noms[$c] ?? $c)->unique()->implode(', ').'.']);
+            Erp::journal('Modification de courrier', 'courrier', $courrier->id, $courrier->numero.' · '.implode(', ', $changes));
+        }
+
+        return $changes;
+    }
+
+    /** Champs qu'on peut corriger après l'enregistrement. */
+    private const MODIFIABLES = ['date', 'type', 'tiers_id', 'correspondant', 'objet', 'reference_externe', 'date_document', 'mode', 'projet_id', 'instruction'];
+
     /** Fait avancer un courrier : statut, notes ; le changement d'état est inscrit dans le circuit. */
     public static function suivre(Courrier $courrier, array $d, User $u): void
     {

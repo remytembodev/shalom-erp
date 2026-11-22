@@ -76,6 +76,7 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
         Route::get('/courriers/{courrier}/copie', [Co::class, 'copie']);
         Route::post('/courriers/{courrier}/suivi', [Co::class, 'suivre']);
         Route::post('/courriers/{courrier}/annoter', [Co::class, 'annoter']);
+        Route::post('/courriers/{courrier}/modifier', [Co::class, 'modifier'])->middleware('droit:courrier,w');
     });
 
     Route::middleware('droit:stock')->group(function () {

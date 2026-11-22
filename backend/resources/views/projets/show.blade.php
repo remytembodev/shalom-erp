@@ -30,7 +30,27 @@
     @foreach ($p->phases->push(null) as $phase)
       @php $taches = $p->taches->where('phase_id', $phase?->id)->sortBy('echeance'); @endphp
       @if ($phase || $taches->isNotEmpty())
+      @if ($phase && $modifiable)
+      {{-- Phase modifiable : renommer, ou supprimer (ses tâches passent « Sans phase ») --}}
+      <div style="display:flex;align-items:center;gap:8px;margin-top:18px">
+        <h3 style="margin:0">{{ $phase->nom }}</h3>
+        <details class="deroulant">
+          <summary class="btn-icone" aria-label="Modifier la phase {{ $phase->nom }}"><x-icone nom="crayon" taille="16" /></summary>
+          <div class="deroulant-panneau" style="width:280px;padding:10px;left:0;right:auto">
+            <form method="post" action="/phases/{{ $phase->id }}">@csrf
+              <label style="font-size:.8rem">Nom de la phase<input name="nom" value="{{ $phase->nom }}" required maxlength="120" style="min-height:36px"></label>
+              <button class="btn petit" style="width:100%;margin-top:6px">Renommer</button>
+            </form>
+            <form method="post" action="/phases/{{ $phase->id }}/supprimer" style="margin-top:8px;border-top:1px solid var(--trait-fin);padding-top:8px"
+              data-confirmer="Ses tâches sont conservées et passent dans « Sans phase »." data-confirmer-titre="Supprimer la phase « {{ $phase->nom }} » ?" data-confirmer-bouton="Supprimer la phase" data-danger>@csrf
+              <button class="btn danger petit" style="width:100%">Supprimer la phase</button>
+            </form>
+          </div>
+        </details>
+      </div>
+      @else
       <h3>{{ $phase?->nom ?? 'Sans phase' }}</h3>
+      @endif
       @foreach ($taches as $t)
       <form method="post" action="/taches/{{ $t->id }}" class="ligne" style="margin-bottom:6px;align-items:center">@csrf
         <span style="flex:1 1 180px"><a href="/taches/{{ $t->id }}">{{ $t->titre }}</a>

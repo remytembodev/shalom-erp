@@ -77,6 +77,36 @@ describe('session et droits', () => {
   });
 });
 
+describe('déconnexion après inactivité', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test("la durée vient du serveur ; dépassée, l'application se déconnecte, même fermée puis rouverte", async () => {
+    (global.fetch as jest.Mock).mockImplementationOnce(() => reponse(200, { token: 'jeton-1', utilisateur: { ...profil(1), inactivite: 10 }, entreprise: 'Test' }));
+    await api.connecter('u1@test.cd', 'motdepasse1');
+    const debut = Date.now();
+    expect(api.limiteInactivite()).toBe(10 * 60000);
+    jest.spyOn(Date, 'now').mockReturnValue(debut + 9 * 60000);
+    expect(api.inactiviteDepassee()).toBe(false);
+    api.noterActivite(); // l'utilisateur touche l'écran : le compteur repart
+    jest.spyOn(Date, 'now').mockReturnValue(debut + 18 * 60000);
+    expect(api.inactiviteDepassee()).toBe(false);
+
+    // Application rouverte 25 minutes après la dernière action : session refusée, message prévu
+    jest.spyOn(Date, 'now').mockReturnValue(debut + 34 * 60000);
+    const garde = await AsyncStorage.getItem('shalom_derniere_activite');
+    expect(Number(garde)).toBe(debut + 18 * 60000 - 9 * 60000); // dernière action notée : à 9 minutes
+    jest.resetModules();
+    process.env.EXPO_PUBLIC_SERVEUR = 'https://erp.test';
+    // Le stockage du téléphone survit à la fermeture de l'application
+    const stockage = require('@react-native-async-storage/async-storage');
+    await (stockage.default ?? stockage).setItem('shalom_derniere_activite', garde);
+    const rouverte: typeof import('../api') = require('../api');
+    (global.fetch as jest.Mock).mockImplementation(() => reponse(200, { ok: true }));
+    expect(await rouverte.chargerSession()).toBeNull();
+    expect(rouverte.inactiviteConstatee).toBe(true);
+  });
+});
+
 describe('file des saisies hors ligne', () => {
   test('sans réseau, la saisie est gardée pour plus tard', async () => {
     await connecter(1);

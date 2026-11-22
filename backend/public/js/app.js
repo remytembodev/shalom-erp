@@ -311,6 +311,34 @@
     maj(false);
   });
 
+  // ---------- Déconnexion après inactivité ----------
+  // L'activité est partagée entre les onglets (localStorage). Une minute avant la limite, un bandeau prévient ;
+  // à la limite, le formulaire de déconnexion est envoyé. Pendant une saisie, le serveur est prévenu (GET /activite).
+  (function () {
+    var meta = document.querySelector('meta[name=inactivite]'); var form = $('#form-deconnexion');
+    if (!meta || !form) return;
+    var limite = parseInt(meta.content, 10) * 60000, CLE = 'ekenge-activite', serveur = Date.now(), bandeau = null;
+    var lire = function () { try { return parseInt(localStorage.getItem(CLE), 10) || 0; } catch (e) { return 0; } };
+    var derniere = Date.now();
+    var noter = function () {
+      derniere = Date.now(); try { localStorage.setItem(CLE, String(derniere)); } catch (e) {}
+      if (bandeau) { bandeau.remove(); bandeau = null; }
+      // Le serveur ne voit pas la saisie : on lui signale l'activité au plus toutes les 2 minutes
+      if (derniere - serveur > 120000) { serveur = derniere; fetch('/activite', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () {}); }
+    };
+    noter();
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (ev) { addEventListener(ev, noter, { passive: true, capture: true }); });
+    setInterval(function () {
+      var inactif = Date.now() - Math.max(derniere, lire());
+      if (inactif >= limite) { form.querySelector('[name=inactif]').value = '1'; form.submit(); return; }
+      if (inactif >= limite - 60000 && !bandeau) {
+        bandeau = document.createElement('div'); bandeau.className = 'toast'; bandeau.setAttribute('role', 'alert');
+        bandeau.textContent = 'Sans activité de votre part, vous serez déconnecté dans une minute. Touchez l’écran ou une touche pour rester connecté.';
+        ($('.toasts') || document.body).appendChild(bandeau);
+      }
+    }, 15000);
+  })();
+
   // ---------- Raccourcis de date ----------
   var iso = function (d) { var m = d.getMonth() + 1, j = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (j < 10 ? '0' : '') + j; };
   var lisible = function (v) { if (!v) return ''; var p = v.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, function (c) { return c.toUpperCase(); }); };

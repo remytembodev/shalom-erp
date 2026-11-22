@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\Document;
 use App\Models\Jalon;
 use App\Models\Modele;
+use App\Models\Phase;
 use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\Tiers;
@@ -231,6 +232,33 @@ class ProjetController extends Controller
         $projet->phases()->create($r->validate(['nom' => 'required|string|max:120']));
 
         return back()->with('ok', 'Phase ajoutée.');
+    }
+
+    /**
+     * Renomme une phase.
+     * POST /phases/{phase}
+     */
+    public function modifierPhase(Request $r, Phase $phase)
+    {
+        abort_unless($phase->projet->modifiablePar($r->user()), 403);
+        $phase->update($r->validate(['nom' => 'required|string|max:120']));
+
+        return back()->with('ok', 'Phase renommée.');
+    }
+
+    /**
+     * Supprime une phase ; ses tâches sont conservées, sans phase.
+     * POST /phases/{phase}/supprimer
+     */
+    public function supprimerPhase(Request $r, Phase $phase)
+    {
+        abort_unless($phase->projet->modifiablePar($r->user()), 403);
+        \DB::transaction(function () use ($phase) {
+            Tache::where('phase_id', $phase->id)->update(['phase_id' => null]);
+            $phase->delete();
+        });
+
+        return back()->with('ok', "Phase « {$phase->nom} » supprimée ; ses tâches sont conservées.");
     }
 
     /**

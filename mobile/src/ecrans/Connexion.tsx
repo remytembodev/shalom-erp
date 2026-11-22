@@ -7,7 +7,7 @@ import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
 
 
 /** Écran de connexion ; le code 2FA est demandé seulement si le serveur l'exige. */
-export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => void }) {
+export default function Connexion({ onConnecte, message }: { onConnecte: (s: Session) => void; message?: string | null }) {
   const [email, setEmail] = useState('');
   const [mdp, setMdp] = useState('');
   const [voirMdp, setVoirMdp] = useState(false);
@@ -54,7 +54,7 @@ export default function Connexion({ onConnecte }: { onConnecte: (s: Session) => 
           <View style={{ flexGrow: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 32 }}>
             <T style={{ fontFamily: P.titre, fontSize: 24, marginBottom: codeRequis ? 4 : 20 }}>{codeRequis ? 'Vérification' : 'Connexion'}</T>
             {codeRequis && <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>Code à 6 chiffres ou code de secours.</T>}
-            <Message texte={erreur} />
+            <Message texte={erreur ?? message ?? null} ton={erreur ? 'danger' : 'alerte'} />
 
             {!codeRequis && (
               <>

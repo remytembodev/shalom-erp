@@ -72,6 +72,9 @@ class CourrierApiController extends Controller
 
         return self::resume($courrier) + [
             'tiers_id' => $courrier->tiers_id, 'repondable' => $u->peut('courrier', 'w'),
+            // Correction des informations (« Modifier ») : valeurs actuelles des champs modifiables
+            'modifiable' => $u->peut('courrier', 'w'), 'correspondant_libre' => $courrier->correspondant,
+            'date_document' => $courrier->date_document?->toDateString(), 'projet_id' => $courrier->projet_id,
             'reference_externe' => $courrier->reference_externe, 'mode' => $courrier->mode, 'instruction' => $courrier->instruction, 'notes' => $courrier->notes,
             'departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a, 'chef_service' => $courrier->departement?->responsable?->name,
             'enregistre_par' => $courrier->auteur?->name, 'enregistre_le' => $courrier->created_at->toDateString(),
@@ -86,6 +89,15 @@ class CourrierApiController extends Controller
             'origine' => $courrier->origine ? ['id' => $courrier->origine->id, 'numero' => $courrier->origine->numero, 'objet' => $courrier->origine->objet] : null,
             'reponses' => $courrier->reponses->map(fn ($x) => ['id' => $x->id, 'numero' => $x->numero, 'objet' => $x->objet, 'statut' => $x->statut])->values(),
         ];
+    }
+
+    /**
+     * Corrige les informations d'un courrier enregistré (mêmes règles que sur le web).
+     * POST /api/courriers/{courrier}/modifier
+     */
+    public function modifier(Request $r, Courrier $courrier)
+    {
+        return ['ok' => true, 'modifie' => CourrierController::corriger($r, $courrier)];
     }
 
     /** Copie scannée (photo) du courrier, pour l'afficher dans l'application. */
