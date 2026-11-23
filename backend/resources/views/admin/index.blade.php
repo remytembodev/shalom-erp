@@ -7,6 +7,8 @@
     <form method="post" action="/admin/email-test">@csrf<button class="btn clair">Envoyer un e-mail de test</button></form>
     <a class="btn clair" href="/admin/sauvegardes">Sauvegardes</a>
   </div></div>
+{{-- Version de PHP du serveur : alerte si des correctifs de sécurité manquent --}}
+@if ($alertePhp = \App\Support\VersionPhp::alerte())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $alertePhp }}</span></div>@endif
 <div class="carte defile">
   <h2>Utilisateurs</h2>
   <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Service</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>

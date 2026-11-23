@@ -1,0 +1,20 @@
+# Mises à jour de sécurité proposées automatiquement (sur la branche developpement) :
+# actions GitHub épinglées, dépendances PHP et de l'application mobile.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: developpement
+    schedule: { interval: weekly }
+  - package-ecosystem: composer
+    directory: /backend
+    target-branch: developpement
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /mobile
+    target-branch: developpement
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    # Laisser passer quelques jours avant d'adopter une nouvelle version (les paquets piégés sont retirés en quelques heures)
+    cooldown: { default-days: 7 }

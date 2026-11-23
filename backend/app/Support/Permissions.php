@@ -100,7 +100,8 @@ class Permissions
                 }
             }
         } catch (\Throwable) {
-            // base indisponible (installation) : valeurs par défaut
+            // Base injoignable : aucun accès (on ne retombe jamais sur des droits plus larges), sans mise en cache
+            return array_map(fn ($modules) => array_map(fn ($v) => ['niveau' => 'aucun'] + $v, $modules), self::DEFAUTS);
         }
 
         return self::$matrice = $m;

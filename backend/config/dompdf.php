@@ -90,11 +90,9 @@ return [
          *
          * @var array
          */
+        // Seuls les fichiers locaux sous « chroot » (le logo) : pas de data:, pas de http(s)
         'allowed_protocols' => [
-            'data://' => ['rules' => []],
             'file://' => ['rules' => []],
-            'http://' => ['rules' => []],
-            'https://' => ['rules' => []],
         ],
 
         /**
@@ -245,7 +243,7 @@ return [
          *
          * @var bool
          */
-        'enable_javascript' => true,
+        'enable_javascript' => false,
 
         /**
          * Enable remote file access
