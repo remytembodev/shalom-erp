@@ -42,6 +42,19 @@ class ConfidentialiteTest extends TestCase
         $this->get('/confidentialite/accepter')->assertRedirect('/');
     }
 
+    public function test_pas_de_boucle_entre_double_authentification_et_confidentialite(): void
+    {
+        // Administrateur sans double authentification ni politique acceptée : il accepte d'abord, puis active la 2FA
+        ReferenceSeeder::semer();
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin@test.cd', 'password' => 'motdepasse1', 'role' => 'admin']);
+        $admin->forceFill(['confidentialite_version' => null, 'confidentialite_acceptee_le' => null])->save();
+        $this->actingAs($admin->fresh())->get('/')->assertRedirect('/confidentialite/accepter');
+        $this->get('/confidentialite/accepter')->assertOk()->assertSee('Accepter et continuer');
+        $this->post('/confidentialite/accepter', ['lu' => 1])->assertRedirect();
+        $this->get('/')->assertRedirect('/securite');
+        $this->get('/securite')->assertOk();
+    }
+
     public function test_une_nouvelle_version_doit_etre_acceptee_a_nouveau(): void
     {
         $u = $this->nouveau('2000-01');
