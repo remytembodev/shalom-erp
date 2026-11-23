@@ -13,7 +13,7 @@ class ExigeDeuxFacteurs
     public function handle(Request $request, Closure $next)
     {
         $u = $request->user();
-        if ($u && DeuxFacteurs::obligatoire($u) && ! DeuxFacteurs::actif($u) && ! $request->is('securite', 'securite/*', 'deconnexion')) {
+        if ($u && DeuxFacteurs::obligatoire($u) && ! DeuxFacteurs::actif($u) && ! $request->is('securite', 'securite/*', 'confidentialite', 'confidentialite/*', 'deconnexion')) {
             return redirect('/securite')->with('alerte', 'Votre profil doit activer la double authentification avant de continuer.');
         }
 
