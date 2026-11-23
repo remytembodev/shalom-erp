@@ -92,7 +92,6 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
 
             {compte && !avecMotDePasse && !codeRequis && (
               <View style={{ gap: 10, marginBottom: 8 }}>
-                <T style={{ fontSize: 15, color: C.texte2 }}>Bonjour {compte.nom}</T>
                 <Bouton titre="Se connecter avec l'empreinte" icone="unlock" onPress={parEmpreinte} charge={charge} />
                 <Pressable onPress={() => { setAvecMotDePasse(true); setEmail(compte.email); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
                   <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Utiliser le mot de passe</T>
