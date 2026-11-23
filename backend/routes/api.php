@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
+use App\Http\Controllers\BiometrieController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\DeploiementController;
 use App\Http\Controllers\FichierController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\SanteController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
+Route::post('/connexion/empreinte', [BiometrieController::class, 'connexion'])->middleware('throttle:10,1');
 
 // Surveillance de disponibilité (sans session ni connexion). Pas de limiteur : ses compteurs sont en base
 // et l'adresse doit répondre proprement même quand la base est en panne.
@@ -27,6 +29,9 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);
+    // Connexion par empreinte digitale : activer ou désactiver sur ce téléphone
+    Route::post('/biometrie/activer', [BiometrieController::class, 'activer'])->middleware('throttle:10,1');
+    Route::post('/biometrie/desactiver', [BiometrieController::class, 'desactiver']);
     // Notifications push : jeton Expo du téléphone
     Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
     Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);

@@ -48,7 +48,7 @@ class SecuriteController extends Controller
         $u->forceFill(['deux_facteurs_secret' => encrypt($secret), 'deux_facteurs_actif_le' => now(), 'deux_facteurs_dernier_pas' => intdiv(time(), 30)])->save();
         $codes = DeuxFacteurs::nouveauxCodesSecours($u);
         $r->session()->forget('deux_facteurs_provisoire');
-        $u->tokens()->delete(); // les téléphones devront se reconnecter avec un code
+        $u->revoquerAppareils(); // les téléphones devront se reconnecter avec un code
         Erp::journal('Activation de la double authentification', 'utilisateur', $u->id);
 
         return redirect('/securite')->with('ok', 'Double authentification activée.')->with('codes_secours', $codes);
@@ -92,7 +92,7 @@ class SecuriteController extends Controller
         $r->validate(['actuel' => 'required|current_password', 'password' => ['required', 'confirmed', Password::defaults()]], ['actuel.current_password' => 'Le mot de passe actuel est incorrect.']);
         $u = $r->user();
         $u->update(['password' => $r->password]);
-        $u->tokens()->delete();
+        $u->revoquerAppareils();
         \DB::table('sessions')->where('user_id', $u->id)->where('id', '!=', $r->session()->getId())->delete();
         Erp::journal('Changement de mot de passe', 'utilisateur', $u->id);
 

@@ -160,6 +160,18 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
 export async function connecter(email: string, password: string, code?: string): Promise<Session> {
   const serveur = SERVEUR;
   const r = await requete(serveur, '/connexion', { methode: 'POST', corps: { email, password, appareil: `Mobile ${Platform.OS}`, ...(code ? { code } : {}) } });
+  return ouvrirSession(r);
+}
+
+/** Connexion par empreinte : la clé, relue dans le coffre après l'empreinte, est échangée contre une session. */
+export async function connecterParCle(cle: string): Promise<Session> {
+  const r = await requete(SERVEUR, '/connexion/empreinte', { methode: 'POST', corps: { cle, appareil: `Mobile ${Platform.OS}` } });
+  return ouvrirSession(r);
+}
+
+/** Garde la session renvoyée par le serveur (connexion par mot de passe ou par empreinte). */
+async function ouvrirSession(r: any): Promise<Session> {
+  const serveur = SERVEUR;
   // Le serveur a répondu sans jeton : l'adresse ne correspond pas au serveur d'Ekenge Pilote
   if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
     throw new ErreurApi('Service momentanément indisponible. Réessayez plus tard.', 0);

@@ -71,7 +71,13 @@ class MobileController extends Controller
         }
         Erp::journal('Connexion mobile', 'utilisateur', $u->id);
 
-        return ['token' => $u->createToken(mb_substr((string) $r->input('appareil', 'mobile'), 0, 60), ['*'], now()->addDays(30))->plainTextToken,
+        return self::sessionMobile($u, (string) $r->input('appareil', 'mobile'));
+    }
+
+    /** Ouvre une session mobile (jeton de 30 jours) ; partagé avec la connexion par empreinte. */
+    public static function sessionMobile(User $u, string $appareil): array
+    {
+        return ['token' => $u->createToken(mb_substr($appareil, 0, 60), ['*'], now()->addDays(30))->plainTextToken,
             'utilisateur' => self::profil($u), 'entreprise' => Erp::param('entreprise')];
     }
 

@@ -1,7 +1,8 @@
-// Mon compte : identité, saisies hors ligne en attente, déconnexion.
+// Mon compte : identité, connexion par empreinte, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
+import { activerEmpreinte, compteEmpreinte, desactiverEmpreinte, empreinteDisponible } from '../empreinte';
 import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
 
 /** Initiales d'un nom (deux lettres au plus). */
@@ -12,6 +13,24 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   const [file, setFile] = useState<EnAttente[]>([]);
   const [charge, setCharge] = useState(false);
   useEffect(() => { fileAttente().then(setFile); }, [version]);
+  // Connexion par empreinte : proposée si le téléphone a un lecteur et une empreinte enregistrée
+  const [empreinte, setEmpreinte] = useState<'indisponible' | 'active' | 'inactive'>('indisponible');
+  const [chargeEmpreinte, setChargeEmpreinte] = useState(false);
+  const lireEmpreinte = async () => {
+    if (!(await empreinteDisponible())) return setEmpreinte('indisponible');
+    const c = await compteEmpreinte();
+    setEmpreinte(c && c.email === session.utilisateur.email ? 'active' : 'inactive');
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { lireEmpreinte(); }, []);
+  async function basculerEmpreinte() {
+    setChargeEmpreinte(true);
+    try {
+      if (empreinte === 'active') { await desactiverEmpreinte(); onMessage('Connexion par empreinte désactivée sur ce téléphone.'); }
+      else { await desactiverEmpreinte(); await activerEmpreinte(session); onMessage('Connexion par empreinte activée.'); }
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'Action impossible.'); }
+    finally { setChargeEmpreinte(false); lireEmpreinte(); }
+  }
   const u = session.utilisateur;
 
   async function envoyer() {
@@ -36,6 +55,18 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
         <Ligne icone="mail" libelle="E-mail" valeur={u.email} />
         <Ligne icone="briefcase" libelle="Entreprise" valeur={session.entreprise} dernier />
       </Carte>
+
+      {empreinte !== 'indisponible' && (
+        <Carte>
+          <Titre>Connexion par empreinte</Titre>
+          <Note>{empreinte === 'active'
+            ? 'Activée sur ce téléphone : à la prochaine connexion, votre empreinte suffit.'
+            : 'Connectez-vous avec votre empreinte plutôt qu\'avec votre mot de passe, sur ce téléphone seulement.'}</Note>
+          <View style={{ marginTop: 10 }}>
+            <Bouton titre={empreinte === 'active' ? 'Désactiver' : 'Activer'} variante={empreinte === 'active' ? 'clair' : 'plein'} icone="unlock" onPress={basculerEmpreinte} charge={chargeEmpreinte} />
+          </View>
+        </Carte>
+      )}
 
       <Carte>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
