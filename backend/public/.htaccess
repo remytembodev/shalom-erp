@@ -16,6 +16,9 @@
     </IfModule>
 
     RewriteEngine On
+    # LWS : le sous-domaine sert le dossier de l'application et son .htaccess racine renvoie vers public/ ;
+    # sans cette base, la réécriture vers index.php produit une erreur 500
+    RewriteBase /public/
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
