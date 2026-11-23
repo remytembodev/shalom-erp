@@ -1,13 +1,12 @@
-{{-- Page d'erreur : maintenance en cours (la page se recharge seule toutes les 60 secondes). --}}
+{{-- Page d'erreur 503 : texte neutre, sans rien révéler de l'application. --}}
 @extends('errors.gabarit')
 @section('code', '503')
 @section('rafraichir', '60')
-@section('titre', "Maintenance en cours")
-@section('message', "Ekenge Pilote est en cours de mise à jour. Le service revient dans quelques minutes.")
+@section('titre', "Service indisponible")
+@section('message', "Le service est momentanément indisponible.")
 @section('conseils')
-  <li>Cette page se recharge toute seule : inutile de la quitter.</li>
-  <li>Sur le téléphone, vos saisies hors ligne sont gardées et partiront au retour du service.</li>
+  <li>Cette page se recharge automatiquement.</li>
 @endsection
 @section('actions')
-  <a class="btn or" href="/">Réessayer maintenant</a>
+  <a class="btn or" href="/">Réessayer</a>
 @endsection

@@ -1,9 +1,8 @@
-{{-- Page d'erreur : session expirée (formulaire resté ouvert trop longtemps). --}}
+{{-- Page d'erreur 419 : texte neutre, sans rien révéler de l'application. --}}
 @extends('errors.gabarit')
 @section('code', '419')
-@section('titre', "Session expirée")
-@section('message', "Par sécurité, la page est restée ouverte trop longtemps et votre saisie n'a pas été enregistrée.")
+@section('titre', "Page expirée")
+@section('message', "Cette page a expiré.")
 @section('conseils')
-  <li>Revenez à la page précédente, rechargez-la, puis refaites la saisie.</li>
-  <li>Si on vous le demande, reconnectez-vous d'abord.</li>
+  <li>Rechargez la page, puis réessayez.</li>
 @endsection

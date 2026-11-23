@@ -1,9 +1,8 @@
-{{-- Page d'erreur : fichier trop volumineux. --}}
+{{-- Page d'erreur 413 : texte neutre, sans rien révéler de l'application. --}}
 @extends('errors.gabarit')
 @section('code', '413')
-@section('titre', "Fichier trop volumineux")
-@section('message', "Le fichier envoyé dépasse la taille autorisée (10 Mo pour une pièce jointe).")
+@section('titre', "Envoi trop volumineux")
+@section('message', "Les données envoyées sont trop volumineuses.")
 @section('conseils')
-  <li>Réduisez la photo (qualité « moyenne » sur le téléphone) ou compressez le PDF.</li>
-  <li>Envoyez les pièces une par une plutôt qu'ensemble.</li>
+  <li>Réduisez la taille de l'envoi, puis réessayez.</li>
 @endsection

@@ -39,7 +39,6 @@ body { min-height: 100vh; display: flex; flex-wrap: wrap; background: #fff; colo
 .surtitre { margin: 0 0 10px; font-size: .76rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #8A4600; }
 h1 { margin: 0 0 10px; font-family: var(--titres); font-weight: 800; font-size: 1.85rem; line-height: 1.2; color: var(--bleu); }
 .message { margin: 0 0 22px; color: var(--texte-2); font-size: 1rem; }
-.detail { margin: -8px 0 22px; padding: 12px 14px; border-left: 3px solid var(--or); border-radius: 0 10px 10px 0; background: #FFF4E5; color: #5C2F00; font-size: .92rem; }
 .conseils { margin: 0 0 26px; padding: 16px 18px; border-radius: 12px; background: var(--fond); }
 .conseils h2 { margin: 0 0 8px; font-family: var(--titres); font-size: .82rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--doux); }
 .conseils ul { margin: 0; padding-left: 18px; color: var(--texte-2); font-size: .92rem; }

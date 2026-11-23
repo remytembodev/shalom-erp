@@ -1,8 +1,8 @@
-{{-- Page d'erreur : action impossible à cette adresse. --}}
+{{-- Page d'erreur 405 : texte neutre, sans rien révéler de l'application. --}}
 @extends('errors.gabarit')
 @section('code', '405')
-@section('titre', "Action non disponible ici")
-@section('message', "Cette adresse ne permet pas cette action. Le lien est peut-être incomplet ou la page a été rechargée au mauvais moment.")
+@section('titre', "Demande non valide")
+@section('message', "Cette demande ne peut pas être traitée.")
 @section('conseils')
-  <li>Revenez à la page précédente et refaites l'action depuis le bouton prévu.</li>
+  <li>Revenez en arrière et réessayez.</li>
 @endsection

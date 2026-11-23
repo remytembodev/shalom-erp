@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
-/** Pages d'erreur à la charte : claires pour l'utilisateur, sans aucun détail technique. */
+/** Pages d'erreur à la charte : neutres, sans détail technique ni information sur les fonctionnalités. */
 class PagesErreurTest extends TestCase
 {
     use RefreshDatabase;
@@ -32,20 +32,24 @@ class PagesErreurTest extends TestCase
         $this->get('/_essai/modele')->assertNotFound()->assertDontSee('App\\Models')->assertDontSee('No query results');
     }
 
-    public function test_le_message_precis_de_l_application_est_repris(): void
+    public function test_aucune_information_sur_l_application(): void
     {
-        $this->get('/_essai/metier')->assertStatus(422)->assertSee('La demande n’a pas abouti')->assertSee('Cette demande est déjà traitée.');
+        // Le message métier n'est jamais repris, ni aucune mention des modules
+        $r = $this->get('/_essai/metier')->assertStatus(422)->assertSee('La demande n’a pas abouti')->assertDontSee('Cette demande est déjà traitée.');
+        foreach (['tableau de bord', 'facture', 'courrier', 'client', 'Ctrl K', 'Mo', 'minutes', 'téléphone', 'mot de passe'] as $mot) {
+            $r->assertDontSee($mot);
+        }
         $this->get('/_essai/403')->assertForbidden()->assertSee('Accès refusé');
-        $this->get('/_essai/419')->assertStatus(419)->assertSee('Session expirée');
+        $this->get('/_essai/419')->assertStatus(419)->assertSee('Page expirée');
         $this->get('/_essai/429')->assertStatus(429)->assertSee('Trop de demandes');
-        $this->get('/_essai/413')->assertStatus(413)->assertSee('Fichier trop volumineux');
+        $this->get('/_essai/413')->assertStatus(413)->assertSee('Envoi trop volumineux')->assertDontSee('Mo');
     }
 
     public function test_erreur_serveur_avec_reference_et_maintenance_qui_se_recharge(): void
     {
         $r = $this->get('/_essai/panne')->assertStatus(500);
-        $r->assertSee('Une erreur est survenue')->assertSee('transmettez cette référence')->assertDontSee('SQLSTATE')->assertDontSee('.env');
-        $this->get('/_essai/503')->assertStatus(503)->assertSee('Maintenance en cours')->assertSee('http-equiv="refresh" content="60"', false);
-        $this->get('/_essai/502')->assertStatus(502)->assertSee('Service momentanément indisponible');
+        $r->assertSee('Une erreur est survenue')->assertSee('Référence :')->assertDontSee('SQLSTATE')->assertDontSee('.env');
+        $this->get('/_essai/503')->assertStatus(503)->assertSee('Service indisponible')->assertSee('http-equiv="refresh" content="60"', false);
+        $this->get('/_essai/502')->assertStatus(502)->assertSee('Service indisponible');
     }
 }
