@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\PushController;
 use App\Support\Erp;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class DeconnexionInactivite
         $limite = self::minutes() * 60;
         $derniere = $request->session()->get('derniere_activite');
         if ($derniere && now()->getTimestamp() - $derniere > $limite) {
+            PushController::oublierNavigateur($request);
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

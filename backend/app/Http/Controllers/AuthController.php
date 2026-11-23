@@ -132,6 +132,7 @@ class AuthController extends Controller
      */
     public function deconnecter(Request $r)
     {
+        PushController::oublierNavigateur($r);
         Auth::logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();

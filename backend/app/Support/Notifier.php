@@ -32,7 +32,7 @@ class Notifier
         return $n;
     }
 
-    /** Envoie à un utilisateur par e-mail et par WhatsApp, selon ses préférences. Renvoie true si au moins un canal a réussi. */
+    /** Envoie à un utilisateur par e-mail, WhatsApp et notification push, selon ses préférences. Renvoie true si au moins un canal a réussi. */
     public static function utilisateur(User $u, MessageErp $message): bool
     {
         if (! $u->actif) {
@@ -44,6 +44,9 @@ class Notifier
         }
         if ($u->notifications_whatsapp && $u->telephone) {
             $ok = WhatsApp::envoyer($u->telephone, $message->sujet, self::texteCourt($message)) || $ok;
+        }
+        if ($u->notifications_push) {
+            $ok = Push::envoyer($u, $message->sujet, $message->intro, $message->lien) > 0 || $ok;
         }
 
         return $ok;

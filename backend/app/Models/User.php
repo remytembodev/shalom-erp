@@ -27,14 +27,14 @@ class User extends Authenticatable
 
     protected $guarded = [];
 
-    protected $attributes = ['actif' => true, 'notifications_email' => true];
+    protected $attributes = ['actif' => true, 'notifications_email' => true, 'notifications_push' => true];
 
     protected $hidden = ['password', 'remember_token', 'deux_facteurs_secret', 'deux_facteurs_secours'];
 
     /** Conversions de colonnes (mot de passe haché, dates, booléens). */
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'actif' => 'boolean', 'verrou_jusqua' => 'datetime', 'deux_facteurs_actif_le' => 'datetime', 'confidentialite_acceptee_le' => 'datetime', 'notifications_email' => 'boolean', 'notifications_whatsapp' => 'boolean'];
+        return ['password' => 'hashed', 'actif' => 'boolean', 'verrou_jusqua' => 'datetime', 'deux_facteurs_actif_le' => 'datetime', 'confidentialite_acceptee_le' => 'datetime', 'notifications_email' => 'boolean', 'notifications_whatsapp' => 'boolean', 'notifications_push' => 'boolean'];
     }
 
     /** Vrai si le profil a le droit demandé : peut('stock') pour lire, peut('stock', 'w') pour modifier. */

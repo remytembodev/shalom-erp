@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+import { activerNotifications, retirerNotifications, surNotificationTouchee } from './src/notifications';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, chargerSession, deconnecter, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
@@ -67,7 +68,7 @@ export default function App() {
   // Déconnexion après inactivité : vérifiée toutes les 15 secondes et au retour dans l'application
   useEffect(() => {
     if (!session) return;
-    const verifier = () => { if (inactiviteDepassee()) deconnecterInactif().then(() => { setAAccepter(false); setSession(null); }); };
+    const verifier = () => { if (inactiviteDepassee()) retirerNotifications().then(deconnecterInactif).then(() => { setAAccepter(false); setSession(null); }); };
     const minuteur = setInterval(verifier, 15000);
     const abonnement = AppState.addEventListener('change', (etat) => { if (etat === 'active') verifier(); else noterActivite(); });
     return () => { clearInterval(minuteur); abonnement.remove(); };
@@ -84,7 +85,7 @@ export default function App() {
           : session && (aAccepter || session.utilisateur.confidentialite === false)
             ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
                 onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
-          : session ? <Application session={session} onDeconnexion={async () => { await deconnecter(); setSession(null); }} />
+          : session ? <Application session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
       </View>
@@ -122,6 +123,9 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     }
   }, [periode]);
   useEffect(() => { charger(); }, [charger]);
+  // Notifications push : jeton du téléphone envoyé au serveur ; une notification touchée ouvre l'écran concerné
+  useEffect(() => { activerNotifications(); }, []);
+  useEffect(() => surNotificationTouchee((e) => { setMessage(null); setPile((p) => [...p, e]); }), []);
 
   const rafraichir = async () => { setRafraichit(true); await charger(); setVersion((v) => v + 1); setRafraichit(false); };
   const aller = (e: Ecran) => { setMessage(null); setPile((p) => [...p, e]); };

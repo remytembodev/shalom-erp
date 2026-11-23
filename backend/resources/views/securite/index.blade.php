@@ -57,9 +57,22 @@
     <form method="post" action="/securite/notifications">@csrf
       <label style="font-weight:400"><input type="checkbox" name="notifications_email" value="1" @checked(old('notifications_email', $u->notifications_email))>Les recevoir par e-mail ({{ $u->email }})</label>
       <label style="font-weight:400;margin-top:8px"><input type="checkbox" name="notifications_whatsapp" value="1" @checked(old('notifications_whatsapp', $u->notifications_whatsapp))>Les recevoir sur WhatsApp</label>
+      <label style="font-weight:400;margin-top:8px"><input type="checkbox" name="notifications_push" value="1" @checked(old('notifications_push', $u->notifications_push))>Les recevoir en notification push (ce navigateur, mon téléphone)</label>
       <label style="margin-top:8px">Mon numéro WhatsApp (format international)<input name="telephone" value="{{ old('telephone', $u->telephone ? '+'.$u->telephone : '') }}" inputmode="tel" placeholder="+243 81 000 0000"></label>
       <p><button class="btn clair">Enregistrer</button></p>
     </form>
+    {{-- Notifications push de ce navigateur : l'abonnement se fait ici, avec l'accord du navigateur --}}
+    @php try { $clePush = \App\Support\Push::clePublique(); } catch (\Throwable) { $clePush = null; } @endphp
+    @if ($clePush)
+    <div id="push-navigateur" data-cle="{{ $clePush }}" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--trait-fin)">
+      <p style="margin:0 0 8px"><b>Sur ce navigateur</b> · <span data-etat class="note">vérification…</span></p>
+      <div class="ligne" style="gap:8px">
+        <button type="button" class="btn clair petit" data-activer hidden>Activer les notifications ici</button>
+        <button type="button" class="btn clair petit" data-desactiver hidden>Les désactiver ici</button>
+        <form method="post" action="/notifications/push/essai" style="margin:0">@csrf<button class="btn clair petit">M'envoyer une notification d'essai</button></form>
+      </div>
+    </div>
+    @endif
     @if ($u->telephone)
     <form method="post" action="/securite/whatsapp-test">@csrf<button class="btn clair petit">M'envoyer un WhatsApp de test</button>
       @if (\App\Support\WhatsApp::mode() !== 'meta')<span class="note">WhatsApp n'est pas encore branché : les messages sont seulement écrits dans le journal du serveur.</span>@endif</form>
