@@ -90,6 +90,19 @@ Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `a
 - **Sauvegardes LWS** : activez aussi la sauvegarde automatique de l'hébergeur (double sécurité).
 - **Surveillance** : créez un contrôle gratuit sur UptimeRobot (ou Better Stack) sur l'adresse `https://app.shalomekenge.com/api/sante`, toutes les 5 minutes : vous êtes prévenu si le site ou la base ne répond plus. Les erreurs graves du serveur sont aussi envoyées par e-mail aux administrateurs (une fois par heure au plus pour la même erreur), dès que l'envoi d'e-mails est configuré. Le dossier `erp/storage/app` contient les pièces jointes et la clé de chiffrement : sans cette clé, la double authentification des utilisateurs devrait être refaite.
 
+## Notifications push
+
+Les notifications (tâche confiée, dépense à valider, décision, commentaire, courrier, récapitulatif du matin) partent aussi en notification push, selon la case « Les recevoir en notification push » de *Ma sécurité*.
+
+- **Web** : rien à configurer. Les clés de chiffrement (VAPID) sont créées automatiquement au premier usage et gardées dans la base, la clé privée chiffrée. Chaque utilisateur clique sur « Activer les notifications ici » dans *Ma sécurité* ; le navigateur demande son accord. À la déconnexion, le navigateur est désabonné. Le site doit être en HTTPS (c'est le cas).
+- **Application Android** : il faut une fois un projet Firebase (gratuit) pour que Google achemine les notifications.
+  1. Sur https://console.firebase.google.com : créez un projet, ajoutez une application Android de nom de paquet `cd.shalomekenge.erp`, téléchargez `google-services.json` et placez-le dans le dossier `mobile/` (il est pris en compte automatiquement à la compilation).
+  2. Dans Firebase › Paramètres du projet › Comptes de service : « Générer une nouvelle clé privée » (fichier JSON). Ne l'envoyez à personne et ne le mettez pas dans le dépôt.
+  3. Sur https://expo.dev › projet *shalom-erp* › Credentials › Android › « FCM V1 service account key » : déposez ce fichier.
+  4. Recompilez l'APK (`eas build -p android --profile test`). Au premier lancement, l'application demande l'autorisation d'afficher des notifications.
+- **Confidentialité** : sur le web, le contenu est chiffré pour le seul navigateur destinataire. Sur le téléphone, la notification transite par Expo et Google : elle n'indique donc que la catégorie (« Nouvelle tâche ») ; le détail s'affiche en ouvrant l'application.
+- **Essai** : *Ma sécurité* › « M'envoyer une notification d'essai ».
+
 ## En cas de problème
 
 | Symptôme | Cause probable |

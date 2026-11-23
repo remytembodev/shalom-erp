@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\StockApiController as St;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\DeploiementController;
 use App\Http\Controllers\FichierController;
+use App\Http\Controllers\PushController;
 use App\Http\Controllers\SanteController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,9 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);
+    // Notifications push : jeton Expo du téléphone
+    Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
+    Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);
     Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);
     Route::get('/reference', [M::class, 'reference']);
     Route::get('/calendrier', [M::class, 'calendrier']);

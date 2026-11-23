@@ -6,6 +6,9 @@
 @font-face { font-family: 'Open Sans'; font-weight: 600; font-style: normal; font-display: swap; src: url('/fonts/open-sans-latin-600-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Open Sans'; font-weight: 700; font-style: normal; font-display: swap; src: url('/fonts/open-sans-latin-700-normal.woff2') format('woff2'); }
 
+/* Un élément masqué (attribut hidden) le reste, quel que soit son style d'affichage */
+[hidden] { display: none !important; }
+
 :root {
   --bleu: #0B1F3A; --bleu-2: #132B4D; --bleu-clair: #EEF2F8;
   --or: #F28705; --or-clair: #FFF4E5; --or-texte: #8A4600; --or-sur-bleu: #F7A63B;

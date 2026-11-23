@@ -43,7 +43,15 @@
           "microphonePermission": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#F28705",
+          "defaultChannel": "defaut"
+        }
+      ]
     ]
   }
 }

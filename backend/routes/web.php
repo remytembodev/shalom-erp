@@ -16,6 +16,7 @@ use App\Http\Controllers\PdfController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProjetController;
 use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\PushController;
 use App\Http\Controllers\RapprochementController;
 use App\Http\Controllers\RechercheController;
 use App\Http\Controllers\SecuriteController;
@@ -46,6 +47,10 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::post('/securite/desactiver', [SecuriteController::class, 'desactiver']);
     Route::post('/securite/mot-de-passe', [SecuriteController::class, 'motDePasse']);
     Route::post('/securite/notifications', [SecuriteController::class, 'notifications']);
+    // Notifications push de ce navigateur
+    Route::post('/notifications/push/abonner', [PushController::class, 'abonner'])->middleware('throttle:20,1');
+    Route::post('/notifications/push/desabonner', [PushController::class, 'desabonner']);
+    Route::post('/notifications/push/essai', [PushController::class, 'essai'])->middleware('throttle:5,1');
     Route::post('/securite/whatsapp-test', [SecuriteController::class, 'testWhatsApp'])->middleware('throttle:5,1');
     Route::get('/', DashboardController::class);
     Route::get('/recherche', RechercheController::class);

@@ -100,7 +100,7 @@ class SecuriteController extends Controller
     }
 
     /**
-     * Préférences de notification : e-mail et numéro WhatsApp.
+     * Préférences de notification : e-mail, WhatsApp (avec le numéro) et push.
      * POST /securite/notifications
      */
     public function notifications(Request $r)
@@ -113,7 +113,8 @@ class SecuriteController extends Controller
         if ($r->boolean('notifications_whatsapp') && ! $numero) {
             return back()->withInput()->withErrors(['telephone' => 'Indiquez votre numéro WhatsApp pour recevoir les notifications.']);
         }
-        $r->user()->update(['notifications_email' => $r->boolean('notifications_email'), 'notifications_whatsapp' => $r->boolean('notifications_whatsapp'), 'telephone' => $numero]);
+        $r->user()->update(['notifications_email' => $r->boolean('notifications_email'), 'notifications_whatsapp' => $r->boolean('notifications_whatsapp'),
+            'notifications_push' => $r->boolean('notifications_push'), 'telephone' => $numero]);
 
         return back()->with('ok', 'Préférences enregistrées.');
     }

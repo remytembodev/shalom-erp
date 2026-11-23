@@ -338,6 +338,60 @@
     dlg.querySelector('[data-annuler]').addEventListener('click', function () { dlg.close(''); });
   })();
 
+  // ---------- Notifications push de ce navigateur ----------
+  // Le service worker est enregistré sur toutes les pages (il affiche les notifications) ; l'abonnement,
+  // lui, ne se fait que sur demande, depuis « Ma sécurité » (le navigateur demande alors l'autorisation).
+  (function () {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    // Pages sans session (connexion…) : le navigateur se désabonne, le prochain compte devra donner son accord
+    if (!$('#form-deconnexion')) {
+      navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.pushManager.getSubscription(); })
+        .then(function (s) { if (s) s.unsubscribe(); }).catch(function () {});
+      return;
+    }
+    var enregistrement = navigator.serviceWorker.register('/sw.js').catch(function () { return null; });
+    var bloc = $('#push-navigateur');
+    if (!bloc) return;
+    var etat = $('[data-etat]', bloc), activer = $('[data-activer]', bloc), desactiver = $('[data-desactiver]', bloc);
+    var jeton = document.querySelector('meta[name=csrf-token]').content;
+    var envoyer = function (url, corps) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': jeton }, body: JSON.stringify(corps) })
+        .then(function (r) { if (!r.ok) throw new Error('refus'); return r; });
+    };
+    var cle = function (b64) {
+      var s = (b64 + '===='.slice((b64.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/'), brut = atob(s), t = new Uint8Array(brut.length);
+      for (var i = 0; i < brut.length; i++) t[i] = brut.charCodeAt(i);
+      return t;
+    };
+    var afficher = function (abonne) {
+      if (Notification.permission === 'denied') { etat.textContent = 'bloquées par le navigateur (autorisez-les dans les réglages du site)'; activer.hidden = desactiver.hidden = true; return; }
+      etat.textContent = abonne ? 'activées' : 'désactivées';
+      activer.hidden = abonne; desactiver.hidden = !abonne;
+    };
+    enregistrement.then(function (reg) {
+      if (!reg) { etat.textContent = 'non disponibles sur ce navigateur'; return; }
+      return reg.pushManager.getSubscription().then(function (s) {
+        // Abonnement déjà présent : on le renvoie au serveur (il a pu être oublié, ou appartenir à un autre compte)
+        if (s) envoyer('/notifications/push/abonner', s.toJSON()).catch(function () {});
+        afficher(!!s);
+        activer.addEventListener('click', function () {
+          activer.disabled = true;
+          reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle(bloc.dataset.cle) })
+            .then(function (n) { return envoyer('/notifications/push/abonner', n.toJSON()); })
+            .then(function () { afficher(true); })
+            .catch(function () { afficher(false); if (Notification.permission !== 'denied') etat.textContent = "l'activation a échoué, réessayez"; })
+            .then(function () { activer.disabled = false; });
+        });
+        desactiver.addEventListener('click', function () {
+          reg.pushManager.getSubscription().then(function (n) {
+            if (!n) return afficher(false);
+            return envoyer('/notifications/push/desabonner', { endpoint: n.endpoint }).catch(function () {}).then(function () { return n.unsubscribe(); }).then(function () { afficher(false); });
+          });
+        });
+      });
+    });
+  })();
+
   // ---------- Déconnexion après inactivité ----------
   // L'activité est partagée entre les onglets (localStorage). Une minute avant la limite, un bandeau prévient ;
   // à la limite, le formulaire de déconnexion est envoyé. Pendant une saisie, le serveur est prévenu (GET /activite).

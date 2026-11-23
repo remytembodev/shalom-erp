@@ -44,4 +44,13 @@ return [
         'version' => env('WHATSAPP_VERSION', 'v21.0'),
     ],
 
+    // Notifications push : clés VAPID (facultatives, créées automatiquement sinon) et jeton d'accès Expo (facultatif)
+    'webpush' => [
+        'public' => env('WEBPUSH_PUBLIC_KEY'),
+        'private' => env('WEBPUSH_PRIVATE_KEY'),
+    ],
+    'expo' => [
+        'access_token' => env('EXPO_ACCESS_TOKEN'),
+    ],
+
 ];
