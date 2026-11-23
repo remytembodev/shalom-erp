@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Remplace le terminal sur un hébergement mutualisé : ces deux adresses lancent la mise à jour de la base
@@ -65,7 +66,12 @@ class DeploiementController extends Controller
         if (now()->hour >= 7 && Erp::param('rappels_envoyes_le') !== today()->toDateString()) {
             Erp::definir('rappels_envoyes_le', today()->toDateString());
             Artisan::call('erp:rappels');
-            Artisan::call('sanctum:prune-expired', ['--hours' => 24]);
+            // Équivalent de « sanctum:prune-expired --hours=24 » : la commande n'existe pas lors d'un appel web
+            // (Sanctum ne l'enregistre qu'en ligne de commande), ce qui faisait échouer l'appel en erreur 500
+            PersonalAccessToken::where('expires_at', '<', now()->subHours(24))->delete();
+            if ($expiration = config('sanctum.expiration')) {
+                PersonalAccessToken::where('created_at', '<', now()->subMinutes($expiration + 24 * 60))->delete();
+            }
             DB::table('requetes_traitees')->where('created_at', '<', now()->subDays(7))->delete();
             $fait[] = 'récapitulatif quotidien';
         }
