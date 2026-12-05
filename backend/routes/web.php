@@ -81,6 +81,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::get('/devis/nouveau', [DevisController::class, 'create']);
             Route::post('/devis', [DevisController::class, 'store']);
             Route::post('/devis/{devis}/statut', [DevisController::class, 'statut']);
+            Route::post('/devis/{devis}/validite', [DevisController::class, 'validite']);
             Route::post('/devis/{devis}/envoyer', [PdfController::class, 'envoyerDevis']);
         });
         Route::get('/prospects/{tiers}', [ProspectController::class, 'show']);

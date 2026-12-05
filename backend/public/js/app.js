@@ -167,6 +167,21 @@ window.lireNombre = function (v, strict) {
     maj();
     b.addEventListener('click', function () { racine.classList.toggle('menu-reduit'); stocker('menu-reduit', racine.classList.contains('menu-reduit') ? '1' : '0'); maj(); });
   });
+  // Téléphone : le menu est un tiroir ouvert par le bouton ☰ (fermé par le voile, Échap ou un lien)
+  var boutonMenu = $('[data-ouvrir-menu]'), menu = $('#menu');
+  var basculerMenu = function (ouvrir) {
+    if (!boutonMenu || !menu) return;
+    racine.classList.toggle('menu-ouvert', ouvrir);
+    boutonMenu.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+    boutonMenu.setAttribute('aria-label', ouvrir ? 'Fermer le menu' : 'Ouvrir le menu');
+    if (ouvrir) { var actif = $('a.lien.actif', menu) || $('a', menu); if (actif) actif.focus(); } else if (menu.contains(document.activeElement)) boutonMenu.focus();
+  };
+  if (boutonMenu) boutonMenu.addEventListener('click', function () { basculerMenu(!racine.classList.contains('menu-ouvert')); });
+  $$('[data-fermer-menu]').forEach(function (v) { v.addEventListener('click', function () { basculerMenu(false); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && racine.classList.contains('menu-ouvert')) basculerMenu(false); });
+  if (menu) menu.addEventListener('click', function (e) { if (e.target.closest('a.lien')) racine.classList.remove('menu-ouvert'); });
+  if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', function (m) { if (m.matches) basculerMenu(false); });
+
   $$('.menu .groupe[data-section]').forEach(function (g) {
     var t = $('.titre', g); if (!t) return;
     var cle = 'section-' + g.dataset.section;
@@ -276,6 +291,18 @@ window.lireNombre = function (v, strict) {
   });
 
   // ---------- Tri des colonnes (sur la page affichée) ----------
+  // Listes en cartes sur téléphone : chaque cellule reçoit le libellé de sa colonne (affiché par le CSS sous 700 px)
+  $$('table[data-triable]').forEach(function (table) {
+    var titres = $$('thead th', table).map(function (th) { return th.textContent.trim(); });
+    table.classList.add('en-cartes');
+    $$('tbody tr', table).forEach(function (tr) {
+      var i = 0;
+      Array.prototype.forEach.call(tr.children, function (td) {
+        if (!td.hasAttribute('data-etiquette') && titres[i] !== undefined) td.setAttribute('data-etiquette', titres[i]);
+        i += td.colSpan || 1;
+      });
+    });
+  });
   $$('table[data-triable]').forEach(function (table) {
     var corps = table.tBodies[0]; if (!corps) return;
     $$('thead th', table).forEach(function (th, idx) {
@@ -667,4 +694,22 @@ window.lireNombre = function (v, strict) {
         aide.style.color = '#B42318';
       });
   }
+  // ---------- Facture : échéance calculée selon le délai de paiement du client ----------
+  // Recalculée quand on change de client ou de date, tant que l'utilisateur ne l'a pas modifiée lui-même.
+  (function () {
+    var client = $('[data-delai-client]'), echeance = $('[data-echeance]');
+    if (!client || !echeance) return;
+    var date = $('input[name="date"]', client.form), note = $('[data-delai-note]', client.form), touchee = false;
+    echeance.addEventListener('input', function () { touchee = true; });
+    var maj = function () {
+      var opt = client.options[client.selectedIndex], delai = opt && opt.dataset.delai;
+      if (!delai || !date || !date.value) return;
+      if (note) note.textContent = 'Délai de paiement du client : ' + delai + ' jours';
+      if (touchee) return;
+      var d = new Date(date.value + 'T12:00:00'); d.setDate(d.getDate() + parseInt(delai, 10));
+      echeance.value = d.toISOString().slice(0, 10);
+    };
+    client.addEventListener('change', maj);
+    if (date) date.addEventListener('change', maj);
+  })();
 })();

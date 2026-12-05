@@ -1,6 +1,6 @@
 {{-- PDF d'un devis. PdfController::devisPdf ($d). --}}
 @extends('pdf._base')
-@section('cartouche')<h2>DEVIS</h2>N° <b>{{ $d->numero }}</b><br>Date : {{ $d->date->format('d/m/Y') }}<br>Valable 30 jours @include('pdf._client', ['t' => $d->tiers])@endsection
+@section('cartouche')<h2>DEVIS</h2>N° <b>{{ $d->numero }}</b><br>Date : {{ $d->date->format('d/m/Y') }}<br>@if ($d->valide_jusqu)Valable jusqu'au {{ $d->valide_jusqu->format('d/m/Y') }}@else Valable {{ \App\Support\Erp::param('validite_devis_jours') }} jours @endif @include('pdf._client', ['t' => $d->tiers])@endsection
 @section('corps')
 @if ($d->opportunite)<p style="margin-top:16px">Objet : <b>{{ $d->opportunite->titre }}</b></p>@endif
 <table class="lignes">

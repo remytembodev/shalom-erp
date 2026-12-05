@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\JournaliseModifications;
+use App\Support\Erp;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -17,6 +18,18 @@ class Tiers extends Model
     protected $guarded = [];
 
     public const ORIGINES = ['Recommandation', 'Réseaux sociaux', 'Terrain', 'Appel entrant', 'Site web', 'Autre'];
+
+    /** Délai de paiement des factures du client, en jours (le sien, sinon celui de l'entreprise). */
+    public function delaiPaiement(): int
+    {
+        return $this->delai_paiement_jours ?? (int) Erp::param('delai_paiement_jours');
+    }
+
+    /** Pourcentage facturé à la commande quand une affaire est gagnée (le sien, sinon celui de l'entreprise). */
+    public function acomptePct(): float
+    {
+        return $this->acompte_pct !== null ? (float) $this->acompte_pct : (float) Erp::param('acompte_pct');
+    }
 
     // --- Relations ---
 

@@ -322,7 +322,8 @@ class MobileController extends Controller
         if ($u->peut('finances_projets')) {
             $f = ProjetController::finances($projet);
             $d['finances'] = ['devise' => $projet->devise, 'contrat' => $projet->montant, 'budget' => $f['budget'], 'depenses' => $f['depenses'],
-                'facture' => $f['facture'], 'encaisse' => $f['encaisse'], 'marge' => $f['marge'], 'alerte' => $f['alerte']];
+                'facture' => $f['facture'], 'encaisse' => $f['encaisse'], 'marge' => $f['marge'], 'alerte' => $f['alerte'],
+                'couts' => $f['couts'], 'marge_prevue' => $f['marge_prevue'], 'marge_finale' => $f['marge_finale'], 'resultat' => $f['resultat']];
         }
 
         return $d;

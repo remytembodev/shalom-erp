@@ -50,9 +50,15 @@ export function FicheProjet({ id, aller, onMessage }: { id: number; aller: Aller
         <Carte>
           <Titre>Finances ({f.devise})</Titre>
           {f.alerte && <Message ton={f.alerte === 'depasse' ? 'danger' : 'alerte'} texte={f.alerte === 'depasse' ? 'Le budget est dépassé.' : '80 % du budget est consommé.'} />}
-          {[['Contrat', f.contrat], ['Facturé', f.facture], ['Encaissé', f.encaisse], ['Budget', f.budget], ['Dépenses', f.depenses], ['Marge (facturé − dépenses)', f.marge]].map(([l, v]) => (
-            <View key={l as string} style={[s.ligne, { paddingVertical: 3 }]}><Note>{l}</Note><T style={[s.gras, { fontVariant: ['tabular-nums'] }]}>{fmt(v as number)}</T></View>
-          ))}
+          {/* Marges : prévue (contrat − budget), estimée à la fin, résultat à date (facturé − coûts engagés) ; en rouge si négatives */}
+          {([['Contrat', f.contrat], ['Facturé', f.facture], ['Encaissé', f.encaisse], ['Budget', f.budget], ['Coûts engagés', f.couts ?? f.depenses],
+            ['Marge prévue', f.marge_prevue], ['Marge estimée à la fin', f.marge_finale], ['Résultat à date', f.resultat ?? f.marge]] as [string, number | null | undefined][])
+            .filter(([, v]) => v !== undefined)
+            .map(([l, v]) => (
+              <View key={l} style={[s.ligne, { paddingVertical: 3 }]}><Note>{l}</Note>
+                <T style={[s.gras, { fontVariant: ['tabular-nums'] }, typeof v === 'number' && v < 0 && l !== 'Contrat' ? { color: '#B42318' } : null]}>{v === null ? '—' : fmt(v as number)}</T></View>
+            ))}
+          <Note>Le résultat à date est normalement négatif en début de projet : lisez-le avec l'avancement.</Note>
         </Carte>
       )}
 

@@ -33,7 +33,8 @@ class DevisController extends Controller
     {
         $o = Opportunite::with('tiers')->findOrFail($r->input('opportunite_id'));
         abort_unless($o->tiers->modifiablePar($r->user()), 403);
-        $d = $r->validate(['devise' => 'required|in:USD,CDF', 'remise_pct' => 'nullable|numeric|min:0|max:100', 'taxe_pct' => 'nullable|numeric|min:0|max:100', 'lignes' => 'array']);
+        $d = $r->validate(['devise' => 'required|in:USD,CDF', 'remise_pct' => 'nullable|numeric|min:0|max:100', 'taxe_pct' => 'nullable|numeric|min:0|max:100', 'lignes' => 'array',
+            'valide_jusqu' => 'nullable|date|after_or_equal:today']);
         $services = Service::all()->keyBy('id');
         $lignes = [];
         foreach ($r->input('lignes', []) as $l) {
@@ -50,6 +51,7 @@ class DevisController extends Controller
         }
         $devis = DB::transaction(function () use ($o, $d, $lignes) {
             $devis = Devis::create(['numero' => Erp::numero('D'), 'opportunite_id' => $o->id, 'tiers_id' => $o->tiers_id, 'date' => today(),
+                'valide_jusqu' => $d['valide_jusqu'] ?? today()->addDays((int) Erp::param('validite_devis_jours'))->toDateString(),
                 'devise' => $d['devise'], 'remise_pct' => $d['remise_pct'] ?? 0, 'taxe_pct' => $d['taxe_pct'] ?? 0]);
             $devis->lignes()->createMany($lignes);
             $devis->update(['total' => Vente::totalDevis($devis->load('lignes'))]);
@@ -74,6 +76,21 @@ class DevisController extends Controller
     }
 
     /**
+     * Prolonge (ou avance) la date de validité d'un devis, tracé au journal.
+     * POST /devis/{devis}/validite
+     */
+    public function validite(Request $r, Devis $devis)
+    {
+        abort_unless($devis->tiers->modifiablePar($r->user()), 403);
+        $d = $r->validate(['valide_jusqu' => 'required|date|after_or_equal:today']);
+        $avant = $devis->valide_jusqu?->format('d/m/Y') ?? '—';
+        $devis->update($d);
+        Erp::journal('Validité de devis', 'devis', $devis->id, "{$devis->numero} : {$avant} → ".$devis->valide_jusqu->format('d/m/Y'));
+
+        return back()->with('ok', 'Validité du devis mise à jour.');
+    }
+
+    /**
      * Change le statut d'un devis (envoyé, accepté, refusé…).
      * POST /devis/{devis}/statut
      */
@@ -81,6 +98,11 @@ class DevisController extends Controller
     {
         abort_unless($devis->tiers->modifiablePar($r->user()), 403);
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Devis::STATUTS)]);
+        // Un devis périmé n'engage plus l'entreprise à ce prix : on prolonge d'abord sa validité (ou on refait un devis)
+        if ($d['statut'] === 'Accepté' && $devis->expire()) {
+            return back()->withErrors(['statut' => "Ce devis n'est plus valable depuis le ".$devis->valide_jusqu->format('d/m/Y')
+                .' : vérifiez que les prix tiennent toujours, prolongez sa validité, puis marquez-le accepté.']);
+        }
         $devis->update($d);
         $o = $devis->opportunite;
         if ($o && $d['statut'] === 'Envoyé' && in_array($o->etape, ['Nouveau', 'Contacté', 'Besoin qualifié'])) {

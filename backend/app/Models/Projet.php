@@ -125,6 +125,13 @@ class Projet extends Model
         return $this->somme('sortie', $poste);
     }
 
+    /** Factures fournisseur et charges du projet pas encore payées, dans sa devise (coûts engagés non décaissés). */
+    public function aPayer(): float
+    {
+        return round(Dette::where('projet_id', $this->id)->where('payee', false)->get()
+            ->sum(fn ($d) => Erp::convertir($d->montant, $d->devise, $this->devise)), 2);
+    }
+
     /** Encaissements du projet, dans sa devise. */
     public function encaisse(): float
     {

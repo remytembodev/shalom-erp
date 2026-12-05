@@ -16,7 +16,13 @@ class Devis extends Model
 
     public const STATUTS = ['Brouillon', 'Envoyé', 'Accepté', 'Refusé'];
 
-    protected $casts = ['date' => 'date', 'total' => 'float', 'remise_pct' => 'float', 'taxe_pct' => 'float'];
+    protected $casts = ['date' => 'date', 'valide_jusqu' => 'date', 'total' => 'float', 'remise_pct' => 'float', 'taxe_pct' => 'float'];
+
+    /** Offre périmée : date de validité dépassée alors que le client n'a pas encore répondu. */
+    public function expire(): bool
+    {
+        return $this->valide_jusqu !== null && $this->valide_jusqu->lt(today()) && in_array($this->statut, ['Brouillon', 'Envoyé'], true);
+    }
 
     // --- Relations ---
     public function lignes()

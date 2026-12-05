@@ -226,11 +226,6 @@ table.cal td.auj .num { display: inline-flex; width: 24px; height: 24px; border-
 .print-seul { display: none; }
 
 @media (max-width: 900px) {
-  .menu { flex: 1 1 100%; padding: 12px; gap: 6px; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .menu .logo { width: 100%; } .menu .logo img { width: 140px; }
-  .menu .groupe { flex-direction: row; flex-wrap: wrap; gap: 2px; } .menu .titre { display: none; }
-  .menu a.lien { min-height: 40px; padding: 6px 10px; font-size: .85rem; }
-  .menu .moi { margin: 6px 0 0; width: 100%; }
   .haut-page { padding: 12px 16px; }
   main { padding: 20px 16px 48px; }
   .deux { grid-template-columns: minmax(0, 1fr); }
@@ -285,6 +280,8 @@ main:focus { outline: none; }
 .menu a.lien .texte { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Menu réduit (icônes seules) */
+/* Menu réduit aux icônes : grand écran seulement (sur téléphone, le menu est un tiroir) */
+@media (min-width: 901px) {
 .menu-reduit .menu { flex-basis: 76px; padding: 18px 10px; }
 .menu-reduit .menu .logo img:not(.logo-court) { display: none; } .menu-reduit .menu .logo .logo-court { display: block; }
 .menu-reduit .menu-tete { flex-direction: column; padding: 0; gap: 12px; }
@@ -295,6 +292,7 @@ main:focus { outline: none; }
 .menu-reduit .menu a.lien .texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .menu-reduit .menu .pastille { position: absolute; top: 2px; right: 6px; min-width: 18px; height: 18px; font-size: .66rem; }
 .menu-reduit .btn-replier svg { transform: scaleX(-1); }
+}
 
 /* Barre du haut */
 .haut-page { position: sticky; top: 0; z-index: 20; min-height: 68px; padding: 12px 32px; }
@@ -530,17 +528,7 @@ dialog.palette form { margin: 0; }
 .carte > h2:first-child { margin-top: 0; }
 
 @media (max-width: 900px) {
-  /* Sur téléphone : logo puis une rangée de liens qui défile horizontalement */
-  .menu, .menu-reduit .menu { flex: 1 1 100%; min-width: 0; position: static; height: auto; padding: 10px 12px; gap: 8px; flex-direction: row; flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; }
-  .menu-tete { flex-shrink: 0; padding: 0 6px 0 0; } .btn-replier { display: none; }
-  .menu .logo img, .menu-reduit .menu .logo img:not(.logo-court) { display: block; width: 112px; } .menu .logo .logo-court, .menu-reduit .menu .logo .logo-court { display: none; }
-  .menu .groupe { flex-direction: row; flex-shrink: 0; } .menu .groupe .titre { display: none; }
-  .menu .liens, .menu .titre[aria-expanded="false"] + .liens { display: flex; flex-direction: row; flex-wrap: nowrap; }
-  .menu a.lien { white-space: nowrap; min-height: 40px; padding: 6px 10px; box-shadow: none !important; }
-  .menu-reduit .menu .groupe + .groupe { border: 0; padding: 0; }
-  .menu-reduit .menu a.lien { padding: 6px 10px; }
   .haut-page { flex-wrap: nowrap; gap: 8px; } .haut-page .rech { flex: 1 1 0; min-width: 0; }
-  .menu-reduit .menu { flex-basis: 100%; } .menu-reduit .menu a.lien .texte { position: static; width: auto; height: auto; clip: auto; }
   .haut-page { position: static; padding: 10px 16px; }
   .haut-page .rech kbd, .compte .moi .qui, .separateur { display: none; }
   .deroulant-panneau { position: fixed; left: 12px; right: 12px; top: 70px; width: auto; }
@@ -697,3 +685,47 @@ table.lignes .btn-retirer:hover, table.lignes .btn-retirer:focus-visible { color
 small.lu { display: block; margin-top: 4px; font-size: .8rem; color: var(--doux); font-variant-numeric: tabular-nums; }
 small.lu.erreur { color: var(--danger); font-weight: 600; }
 input.invalide { border-color: var(--danger) !important; }
+
+/* ---------- Téléphone et petite tablette ---------- */
+/* Menu en tiroir : ouvert par le bouton ☰ de l'en-tête, fermé par le voile, Échap ou un lien */
+.btn-menu, .voile-menu { display: none; }
+@media (max-width: 900px) {
+  .btn-menu { display: inline-flex; flex-shrink: 0; }
+  .contenu { flex-basis: 100%; }
+  .menu { position: fixed; z-index: 90; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: 100dvh; flex: none;
+    padding: 16px 12px 24px; gap: 14px; overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  .menu-ouvert .menu { transform: none; visibility: visible; transition: transform .22s ease; box-shadow: 8px 0 40px rgba(11,31,58,.35); }
+  .menu .logo.marque-pilote img { width: 38px; height: 38px; }
+  .menu a.lien { min-height: 46px; }
+  .btn-replier { display: none; }
+  .voile-menu { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(11,31,58,.5); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .menu-ouvert .voile-menu { opacity: 1; pointer-events: auto; }
+  .menu-ouvert body { overflow: hidden; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .menu, .menu-ouvert .menu, .voile-menu { transition: none; } }
+
+/* Listes en cartes : sous 700 px, chaque ligne de tableau devient une carte lisible sans défilement horizontal.
+   Les libellés des colonnes sont recopiés sur chaque cellule par app.js (data-etiquette). */
+@media (max-width: 700px) {
+  table.en-cartes, table.en-cartes tbody, table.en-cartes tfoot { display: block; }
+  table.en-cartes thead { display: none; }
+  table.en-cartes tr { display: block; position: relative; padding: 12px 16px; border-bottom: 1px solid var(--trait); }
+  table.en-cartes tr[data-href] { cursor: pointer; }
+  table.en-cartes td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; font-size: .88rem; min-width: 0; }
+  table.en-cartes td::before { content: attr(data-etiquette); flex-shrink: 0; color: var(--doux); font-size: .78rem; font-weight: 600; text-align: left; }
+  table.en-cartes td:not([data-etiquette])::before, table.en-cartes td[data-etiquette=""]::before { content: none; }
+  /* Première cellule : titre de la carte */
+  table.en-cartes td:first-child { display: block; text-align: left; font-size: .95rem; padding: 0 44px 6px 0; }
+  table.en-cartes td:first-child::before { content: none; }
+  table.en-cartes td:empty { display: none; }
+  table.en-cartes td.actions-ligne { position: absolute; top: 8px; right: 8px; padding: 0; }
+  table.en-cartes td.actions-ligne::before { content: none; }
+  table.en-cartes tr[data-fixe] td { display: block; text-align: center; padding: 0; }
+  table.en-cartes tr[data-fixe] td::before { content: none; }
+  .carte.liste .defile { overflow-x: visible; }
+  .pied-liste { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+}
+
+/* Montant négatif mis en évidence (marge, résultat) */
+.chiffre.negatif { color: var(--danger, #b3261e); }

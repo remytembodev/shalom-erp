@@ -3,7 +3,7 @@
 @section('titre', 'Devis '.$d->numero)
 @section('contenu')
 <div class="entete no-print">
-  <div><h1>Devis {{ $d->numero }} <span class="badge {{ $d->statut === 'Accepté' ? 'ok' : ($d->statut === 'Refusé' ? 'danger' : '') }}">{{ $d->statut }}</span></h1>
+  <div><h1>Devis {{ $d->numero }} <span class="badge {{ $d->statut === 'Accepté' ? 'ok' : ($d->statut === 'Refusé' ? 'danger' : '') }}">{{ $d->statut }}</span>@if ($d->expire()) <span class="badge danger">Expiré</span>@endif</h1>
     @if ($d->opportunite)<p><a href="/opportunites/{{ $d->opportunite_id }}">{{ $d->opportunite->titre }}</a></p>@endif</div>
   <div class="actions">
     @if ($modifiable)
@@ -15,6 +15,15 @@
     <a class="btn" href="/devis/{{ $d->id }}/pdf" target="_blank">Télécharger le PDF</a>
   </div>
 </div>
+@if ($d->expire())
+<div class="message alerte no-print" role="status"><x-icone nom="alerte" taille="18" /><div>Ce devis n'est plus valable depuis le {{ jour($d->valide_jusqu) }}. Vérifiez que les prix tiennent toujours avant de prolonger sa validité.</div></div>
+@endif
+@if ($modifiable && in_array($d->statut, ['Brouillon', 'Envoyé'], true))
+<div class="carte no-print"><form class="ligne" method="post" action="/devis/{{ $d->id }}/validite">@csrf
+  <label class="etroit">Valable jusqu'au<input type="date" name="valide_jusqu" value="{{ old('valide_jusqu', $d->valide_jusqu?->toDateString()) }}" min="{{ today()->toDateString() }}" required></label>
+  <button class="btn clair">{{ $d->expire() ? 'Prolonger la validité' : 'Modifier la validité' }}</button>
+</form></div>
+@endif
 @if ($modifiable)
 <div class="carte no-print"><details><summary>Envoyer le devis au client par e-mail</summary>
   <form method="post" action="/devis/{{ $d->id }}/envoyer">@csrf
@@ -24,7 +33,7 @@
 @endif
 <div class="papier">
   <div class="haut">@include('_entreprise')
-    <div style="text-align:right"><h2>DEVIS {{ $d->numero }}</h2>Date : {{ jour($d->date) }}<br><br><b>{{ $d->tiers->nom }}</b><br>{{ $d->tiers->contact }}<br>{{ $d->tiers->adresse }}<br>{{ $d->tiers->telephone }}</div></div>
+    <div style="text-align:right"><h2>DEVIS {{ $d->numero }}</h2>Date : {{ jour($d->date) }}<br>@if ($d->valide_jusqu)Valable jusqu'au {{ jour($d->valide_jusqu) }}<br>@endif<br><b>{{ $d->tiers->nom }}</b><br>{{ $d->tiers->contact }}<br>{{ $d->tiers->adresse }}<br>{{ $d->tiers->telephone }}</div></div>
   <table>
     <tr><th>Désignation</th><th class="n">Quantité</th><th class="n">Prix unitaire</th><th class="n">Montant</th></tr>
     @foreach ($d->lignes as $l)<tr><td>{{ $l->designation }}</td><td class="n">{{ fmt($l->quantite) }}</td><td class="n">{{ fmt($l->prix) }}</td><td class="n">{{ fmt($l->quantite * $l->prix) }}</td></tr>@endforeach

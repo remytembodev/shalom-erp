@@ -162,7 +162,14 @@ class ProjetController extends Controller
         return $projet;
     }
 
-    /** Budget, dépenses réelles et rentabilité du projet. */
+    /**
+     * Budget, dépenses réelles et rentabilité du projet.
+     * - marge prévue : contrat − budget (ce qu'on comptait gagner) ;
+     * - marge estimée à la fin : contrat − coûts, en retenant le plus élevé du budget ou des coûts déjà engagés
+     *   (elle ne baisse que si les coûts dépassent le budget : c'est le vrai signal d'alerte) ;
+     * - résultat à date : facturé − coûts engagés (décaissés + factures fournisseur à payer), normalement
+     *   négatif en début de projet, à lire avec l'avancement.
+     */
     public static function finances(Projet $p): array
     {
         $postes = collect(Projet::POSTES)->map(fn ($poste) => ['poste' => $poste, 'budget' => round((float) $p->budgets->where('poste', $poste)->sum('montant'), 2), 'reel' => $p->depenses($poste)]);
@@ -172,9 +179,18 @@ class ProjetController extends Controller
             $postes->push(['poste' => 'Non affecté à un poste', 'budget' => 0, 'reel' => $autres]);
         }
         $facture = $p->facture();
+        $budget = $p->budgetTotal();
+        $aPayer = $p->aPayer();
+        $couts = round($depenses + $aPayer, 2);
+        $contrat = (float) $p->montant;
 
-        return ['postes' => $postes, 'budget' => $p->budgetTotal(), 'depenses' => $depenses, 'facture' => $facture, 'encaisse' => $p->encaisse(),
-            'marge' => round($facture - $depenses, 2), 'alerte' => $p->alerteBudget()];
+        return ['postes' => $postes, 'budget' => $budget, 'depenses' => $depenses, 'a_payer' => $aPayer, 'couts' => $couts,
+            'facture' => $facture, 'encaisse' => $p->encaisse(),
+            'marge_prevue' => $budget > 0 ? round($contrat - $budget, 2) : null,
+            'marge_finale' => round($contrat - max($budget, $couts), 2),
+            'resultat' => round($facture - $couts, 2),
+            'marge' => round($facture - $couts, 2), // ancien nom, gardé pour les applications mobiles pas encore mises à jour
+            'alerte' => $p->alerteBudget()];
     }
 
     /**

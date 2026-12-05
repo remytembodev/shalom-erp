@@ -21,6 +21,8 @@ class Erp
     public const DEFAUTS = [
         'entreprise' => 'Shalom Ekenge Services', 'adresse' => '', 'telephone' => '', 'email' => '', 'mentions' => '',
         'seuil_validation_usd' => '200', 'taux_defaut' => '2800', 'delai_paiement_jours' => '30',
+        // Conditions commerciales par défaut (modifiables par client) : acompte à la commande, validité des devis
+        'acompte_pct' => '30', 'validite_devis_jours' => '30',
         // Séparation des tâches sur les dépenses : par défaut, on ne décaisse ni sa propre demande ni une demande qu'on a approuvée
         'caissier_decaisse_sa_demande' => '0', 'valideur_peut_decaisser' => '0',
         // Contrôle des décaissements directs (hors demandes) : pièce justificative exigée

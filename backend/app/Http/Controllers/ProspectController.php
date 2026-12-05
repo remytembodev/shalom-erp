@@ -127,6 +127,8 @@ class ProspectController extends Controller
             'type' => 'required|in:prospect,client,fournisseur', 'nom' => 'required|string|max:190', 'contact' => 'nullable|string|max:190',
             'telephone' => 'nullable|string|max:40', 'email' => 'nullable|email|max:190', 'adresse' => 'nullable|string|max:250',
             'secteur' => 'nullable|string|max:120', 'origine' => 'nullable|string|max:120', 'commercial_id' => 'nullable|exists:users,id',
+            // Conditions de paiement du client (vides = celles de l'entreprise)
+            'acompte_pct' => 'nullable|numeric|min:0|max:100', 'delai_paiement_jours' => 'nullable|integer|min:0|max:365',
         ]);
         $d['telephone'] = self::tel($d['telephone'] ?? null);
         $d['email'] = isset($d['email']) ? mb_strtolower($d['email']) : null;
