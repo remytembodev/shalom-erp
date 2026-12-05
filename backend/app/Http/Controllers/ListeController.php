@@ -45,7 +45,7 @@ class ListeController extends Controller
 
         abort_unless(in_array($liste, ['tiers', 'fournisseurs'], true), 404);
         // Mêmes personnes qu'avant dans les formulaires de courrier, de trésorerie, de stock et de maintenance
-        abort_unless($u->peut('courrier', 'w') || $u->peut('tresorerie', 'w') || $u->peut('stock', 'w') || $u->peut('prospects') || $u->peut('maintenance', 'w'), 403);
+        abort_unless($u->peut('courrier', 'w') || $u->peut('tresorerie', 'w') || $u->peut('stock', 'w') || $u->peut('prospects') || $u->peut('maintenance', 'w') || $u->peut('achats', 'w'), 403);
 
         return Tiers::when($liste === 'fournisseurs', fn ($w) => $w->where('type', 'fournisseur'))
             ->when($q !== '', fn ($w) => $w->where('nom', 'like', $comme))

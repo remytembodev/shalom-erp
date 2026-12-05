@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=21">
+<link rel="stylesheet" href="/css/app.css?v=22">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -56,6 +56,12 @@
       $liens[] = ['/demandes', 'billet', 'Dépenses', request()->is('demandes'), $aValider];
     }
     $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => $liens];
+  }
+  if ($u->peut('achats')) {
+    $aRecevoir = \App\Models\BonCommande::whereIn('statut', \App\Models\BonCommande::A_RECEVOIR)->whereDate('livraison_prevue', '<', today())->count();
+    $lienAchats = ['/achats', 'chariot', 'Achats et fournisseurs', request()->is('achats', 'achats/*'), $aRecevoir, 'livraison en retard'];
+    if (($sections[count($sections) - 1]['cle'] ?? null) === 'finances') $sections[count($sections) - 1]['liens'][] = $lienAchats;
+    else $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => [$lienAchats]];
   }
   $liens = [];
   if ($u->peut('projets')) {
@@ -207,6 +213,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=14"></script>
+<script src="/js/app.js?v=17"></script>
 </body>
 </html>

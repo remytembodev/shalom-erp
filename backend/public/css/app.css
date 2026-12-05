@@ -680,3 +680,15 @@ dialog.palette form { margin: 0; }
 /* Signature du client sur le bon d'intervention */
 .pave-signature { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; border: 1.5px dashed var(--champ); border-radius: 12px; background: #fff; touch-action: none; cursor: crosshair; }
 .pave-signature.vide { border-color: var(--danger); }
+
+/* Lignes en nombre illimité (factures, devis, bons de commande) */
+table.lignes td { padding: 6px 6px; vertical-align: middle; }
+table.lignes td.montant { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--texte-2); width: 120px; }
+table.lignes td.retirer { width: 44px; text-align: center; }
+table.lignes .btn-retirer { width: 34px; height: 34px; border: 1px solid var(--trait); border-radius: 8px; background: #fff; color: var(--texte-2); cursor: pointer; font-size: 1rem; line-height: 1; }
+table.lignes .btn-retirer:hover, table.lignes .btn-retirer:focus-visible { color: var(--danger); border-color: var(--danger); }
+.pied-lignes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 12px; }
+.totaux-lignes { min-width: 240px; margin: 0; display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-variant-numeric: tabular-nums; }
+.totaux-lignes dt { color: var(--texte-2); }
+.totaux-lignes dd { margin: 0; text-align: right; }
+.totaux-lignes .fort { font-weight: 700; font-size: 1.05rem; color: var(--texte); }

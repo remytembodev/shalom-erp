@@ -467,6 +467,72 @@
 
 // Pipeline : glisser une carte d'une colonne à l'autre change l'étape de l'opportunité
 (function () {
+  var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
+  // ---------- Lignes en nombre illimité (factures, devis, bons de commande) ----------
+  // <table data-lignes> + <template data-modele> (« __i__ » remplacé par un numéro) : bouton « Ajouter une ligne »,
+  // une ligne vide s'ajoute dès qu'on écrit dans la dernière, ✕ pour retirer, total recalculé en direct.
+  $$('table[data-lignes]').forEach(function (table) {
+    var corps = table.tBodies[0];
+    var modele = (table.closest('.defile') || table).parentNode.querySelector('template[data-modele]') || document.querySelector('template[data-modele="' + table.id + '"]');
+    if (!corps || !modele) return;
+    var form = table.closest('form');
+    var suivant = 0;
+    $$('[name^="lignes["]', corps).forEach(function (c) { var m = c.name.match(/^lignes\[(\d+)\]/); if (m) suivant = Math.max(suivant, +m[1] + 1); });
+    var nombre = function (v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); var n = parseFloat(v); return isNaN(n) ? 0 : n; };
+    var format = function (n) { return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var champ = function (tr, nom) { return tr.querySelector('[name$="[' + nom + ']"]'); };
+    var remplie = function (tr) { return $$('input, select, textarea', tr).some(function (c) { return c.type !== 'hidden' && !/\[quantite\]$/.test(c.name) && c.value.trim() !== ''; }); };
+    var calculer = function () {
+      var ht = 0, n = 0;
+      $$('tr', corps).forEach(function (tr) {
+        var q = champ(tr, 'quantite'), p = champ(tr, 'prix'), cel = tr.querySelector('[data-montant]');
+        var m = q && p ? nombre(q.value || 1) * nombre(p.value) : 0;
+        if (cel) cel.textContent = m ? format(m) : '';
+        if (remplie(tr)) { ht += m; n++; }
+      });
+      var remise = form && form.elements.namedItem('remise_pct') ? nombre(form.elements.namedItem('remise_pct').value) : 0;
+      var taxe = form && form.elements.namedItem('taxe_pct') ? nombre(form.elements.namedItem('taxe_pct').value) : 0;
+      var net = ht * (1 - remise / 100), ttc = net * (1 + taxe / 100);
+      var poser = function (cle, val) { $$('[data-total="' + cle + '"]').forEach(function (e) { e.textContent = val; }); };
+      poser('nombre', n + ' ligne' + (n > 1 ? 's' : ''));
+      poser('ht', format(ht)); poser('net', format(net)); poser('taxe', format(ttc - net)); poser('ttc', format(ttc));
+    };
+    var ajouter = function (focus) {
+      var tmp = document.createElement('tbody');
+      tmp.innerHTML = modele.innerHTML.replace(/__i__/g, String(suivant++));
+      var tr = tmp.querySelector('tr');
+      corps.appendChild(tr);
+      if (focus) { var c = tr.querySelector('input:not([type=hidden]), select'); if (c) c.focus(); }
+      return tr;
+    };
+    table.addEventListener('input', function (e) {
+      var tr = e.target.closest('tr');
+      if (tr && tr === corps.lastElementChild && remplie(tr)) ajouter(false);
+      calculer();
+    });
+    table.addEventListener('change', calculer);
+    table.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-retirer-ligne]');
+      if (!b) return;
+      var tr = b.closest('tr');
+      if (corps.rows.length > 1) tr.remove(); else $$('input, select', tr).forEach(function (c) { c.value = /\[quantite\]$/.test(c.name) ? '1' : ''; });
+      calculer();
+    });
+    $$('[data-ajouter-ligne="' + table.id + '"]').forEach(function (b) { b.addEventListener('click', function () { ajouter(true); calculer(); }); });
+    if (form) ['remise_pct', 'taxe_pct'].forEach(function (n) { var c = form.elements.namedItem(n); if (c) c.addEventListener('input', calculer); });
+    // Un choix dans le catalogue (service, article) reprend sa désignation et son prix si les cases sont vides
+    table.addEventListener('change', function (e) {
+      var opt = e.target.tagName === 'SELECT' ? e.target.selectedOptions[0] : null;
+      if (!opt || !opt.dataset.designation) return;
+      var tr = e.target.closest('tr'), d = champ(tr, 'designation'), p = champ(tr, 'prix');
+      if (d && !d.value) d.value = opt.dataset.designation;
+      if (p && !p.value && opt.dataset.prix) p.value = opt.dataset.prix;
+      if (tr === corps.lastElementChild) ajouter(false);
+      calculer();
+    });
+    calculer();
+  });
+
   var pipeline = document.querySelector('[data-pipeline]');
   if (!pipeline) return;
   var jeton = (document.querySelector('meta[name="csrf-token"]') || {}).content;

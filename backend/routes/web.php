@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AchatController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConfidentialiteController;
@@ -193,6 +194,29 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     });
     // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
     Route::get('/mes-taches', [TacheController::class, 'mesTaches']);
+    // Achats et fournisseurs (droit « achats » : la direction seulement par défaut)
+    Route::middleware('droit:achats')->group(function () {
+        Route::get('/achats', [AchatController::class, 'index']);
+        Route::get('/achats/factures', [AchatController::class, 'factures']);
+        Route::get('/achats/fournisseurs', [AchatController::class, 'fournisseurs']);
+        Route::middleware('droit:achats,w')->group(function () {
+            Route::get('/achats/commandes/nouvelle', [AchatController::class, 'nouvelle']);
+            Route::post('/achats/commandes', [AchatController::class, 'store']);
+            Route::get('/achats/commandes/{commande}/modifier', [AchatController::class, 'modifier']);
+            Route::post('/achats/commandes/{commande}', [AchatController::class, 'update']);
+            Route::post('/achats/commandes/{commande}/statut', [AchatController::class, 'statut']);
+            Route::post('/achats/commandes/{commande}/receptions', [AchatController::class, 'receptionner']);
+            Route::get('/achats/factures/nouvelle', [AchatController::class, 'nouvelleFacture']);
+            Route::post('/achats/factures', [AchatController::class, 'storeFacture']);
+            Route::post('/achats/factures/{facture}/annuler', [AchatController::class, 'annulerFacture']);
+            Route::post('/achats/fournisseurs', [AchatController::class, 'creerFournisseur']);
+            Route::post('/achats/fournisseurs/{fournisseur}', [AchatController::class, 'modifierFournisseur']);
+        });
+        Route::get('/achats/commandes/{commande}', [AchatController::class, 'show']);
+        Route::get('/achats/commandes/{commande}/pdf', [AchatController::class, 'pdf']);
+        Route::get('/achats/fournisseurs/{fournisseur}', [AchatController::class, 'fournisseur']);
+    });
+
     Route::get('/listes/{liste}', [ListeController::class, 'chercher'])->middleware('throttle:120,1');
     Route::post('/taches/{tache}', [ProjetController::class, 'majTache']);
     Route::get('/taches/{tache}', [TacheController::class, 'show']);
