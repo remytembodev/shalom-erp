@@ -38,7 +38,8 @@
         <div class="note">{{ $i->titre }}@if ($i->equipement) · {{ $i->equipement->libelle() }}@endif</div></td>
       <td>{{ $i->libelleType() }}@if ($i->couverte)<div class="note">sous contrat / garantie</div>@endif</td>
       <td data-valeur="{{ $i->date_prevue?->format('YmdHi') }}" style="white-space:nowrap">{{ $i->date_prevue ? $i->date_prevue->format('d/m/Y H:i') : '—' }}
-        @if ($i->enRetard())<div><span class="badge danger">En retard</span></div>@endif</td>
+        @if ($i->enRetard())<div><span class="badge danger">En retard</span></div>@endif
+        @if ($i->ouverte() && $i->delaiDepasse())<div><span class="badge danger" title="Arrivée promise avant le {{ $i->echeanceDelai()->format('d/m/Y à H:i') }}">Délai promis dépassé</span></div>@endif</td>
       <td>@if ($i->technicien)<div class="cellule-nom" style="min-width:0"><x-initiales :nom="$i->technicien->name" /><span>{{ $i->technicien->name }}</span></div>@else<span class="badge alerte">À confier</span>@endif</td>
       <td><span class="badge {{ $tonStatut[$i->statut] ?? '' }}">{{ $i->statut }}</span>@if ($i->signee_le)<div class="note">bon signé</div>@endif</td>
     </tr>

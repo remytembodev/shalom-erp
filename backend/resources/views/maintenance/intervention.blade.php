@@ -16,7 +16,8 @@
   <div class="qui">
     <h1>{{ $i->numero }} <span class="badge {{ $tonStatut[$i->statut] ?? '' }}">{{ $i->statut }}</span>
       @if ($i->priorite === 'Urgente')<span class="badge danger">Urgent</span>@endif
-      @if ($i->enRetard())<span class="badge danger">En retard</span>@endif</h1>
+      @if ($i->enRetard())<span class="badge danger">En retard</span>@endif
+      @if ($i->delaiDepasse())<span class="badge danger">Délai promis dépassé</span>@endif</h1>
     <p>{{ $i->libelleType() }} · {{ $i->tiers->nom }} · {{ $i->titre }}</p>
   </div>
   <div class="actions">
@@ -38,6 +39,7 @@
     <dl class="lecture">
       <dt>Client</dt><dd><b>{{ $i->tiers->nom }}</b>@if ($i->tiers->telephone)<br><a href="tel:{{ $i->tiers->telephone }}">{{ $i->tiers->telephone }}</a>@endif @if ($i->tiers->adresse)<br>{{ $i->tiers->adresse }}@endif</dd>
       <dt>Équipement</dt><dd @class(['absent' => ! $e])>@if ($e)@if ($u->peut('maintenance'))<a href="/maintenance/equipements/{{ $e->id }}">{{ $e->libelle() }}</a>@else{{ $e->libelle() }}@endif @if ($e->numero_serie)<br><span class="note">N° de série {{ $e->numero_serie }}</span>@endif @else Non précisé @endif</dd>
+      @if ($limite = $i->echeanceDelai())<dt>Délai promis</dt><dd>arrivée avant le {{ $limite->format('d/m/Y à H:i') }} ({{ $i->contrat->delai_intervention_heures }} h)</dd>@endif
       <dt>Prise en charge</dt><dd>@if ($i->couverte)<span class="badge ok">Couverte</span> @if ($i->contrat)contrat {{ $i->contrat->reference }}@elseif ($e?->sousGarantie())garantie jusqu'au {{ jour($e->fin_garantie) }}@endif @else<span class="badge alerte">Facturable</span>@endif</dd>
       <dt>Technicien</dt><dd @class(['absent' => ! $i->technicien])>{{ $i->technicien?->name ?? 'À confier' }}</dd>
       <dt>Prévue le</dt><dd @class(['absent' => ! $i->date_prevue])>{{ $i->date_prevue ? $i->date_prevue->format('d/m/Y à H:i') : 'Non planifiée' }}</dd>

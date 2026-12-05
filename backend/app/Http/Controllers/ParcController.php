@@ -102,6 +102,15 @@ class ParcController extends Controller
         return redirect("/interventions/{$i->id}")->with('ok', "Visite {$i->numero} planifiée.");
     }
 
+    /** Renouvelle le contrat pour une durée égale à celle d'origine. POST /maintenance/contrats/{contrat}/renouveler */
+    public function renouveler(Request $r, ContratMaintenance $contrat)
+    {
+        abort_unless($contrat->modifiablePar($r->user()), 403);
+        Maintenance::renouveler($contrat);
+
+        return back()->with('ok', "Contrat {$contrat->reference} renouvelé jusqu'au {$contrat->date_fin->format('d/m/Y')}.");
+    }
+
     // --- Équipements ---
 
     /** Parc installé, avec recherche. GET /maintenance/equipements */

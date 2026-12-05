@@ -24,7 +24,7 @@
       <td><b style="font-weight:600">{{ $c->tiers->nom }}</b><div class="note">{{ $c->objet }} · {{ $c->equipements_count }} équipement(s)</div></td>
       <td>{{ $c->libellePeriodicite() }}</td>
       <td data-valeur="{{ $c->prochaine_visite?->format('Ymd') }}">{{ $c->prochaine_visite ? jour($c->prochaine_visite) : '—' }}
-        @if ($c->date_fin && $c->date_fin->lt(today()->addDays(30)) && $c->statut === 'Actif')<div><span class="badge alerte">Échéance le {{ jour($c->date_fin) }}</span></div>@endif</td>
+        @if ($c->echu())<div><span class="badge danger">Échu le {{ jour($c->date_fin) }}</span></div>@elseif ($c->finProche())<div><span class="badge alerte">Échéance le {{ jour($c->date_fin) }}</span></div>@endif</td>
       <td>{{ $c->technicien?->name ?? '—' }}</td>
       <td class="n">{{ fmt($c->montant, $c->devise) }}</td>
     </tr>

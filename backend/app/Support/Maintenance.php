@@ -9,6 +9,7 @@ use App\Models\Intervention;
 use App\Models\Tiers;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -98,11 +99,83 @@ class Maintenance
                 $i->equipement->update(['statut' => in_array($etatEquipement, Equipement::STATUTS, true) ? $etatEquipement : 'En service']);
             }
             if ($i->type === 'preventive' && $i->contrat) {
-                $base = $i->contrat->prochaine_visite && $i->contrat->prochaine_visite->gt(today()) ? $i->contrat->prochaine_visite : today();
-                $i->contrat->update(['prochaine_visite' => $base->copy()->addMonthsNoOverflow($i->contrat->periodicite_mois)]);
+                self::avancerProchaineVisite($i->contrat);
             }
         });
         Erp::journal('Intervention terminée', 'intervention', $i->id, $i->numero);
+    }
+
+    /** Reporte la prochaine visite du contrat d'une périodicité (à partir d'aujourd'hui si elle est déjà passée). */
+    private static function avancerProchaineVisite(ContratMaintenance $c): void
+    {
+        $base = $c->prochaine_visite && $c->prochaine_visite->gt(today()) ? $c->prochaine_visite : today();
+        $c->update(['prochaine_visite' => $base->copy()->addMonthsNoOverflow($c->periodicite_mois)]);
+    }
+
+    /**
+     * Annule une intervention encore ouverte. Une visite préventive annulée reporte la prochaine visite du contrat
+     * (sinon la planification du matin la recréerait aussitôt) ; un dépannage annulé remet en service l'équipement
+     * qu'il avait déclaré en panne, s'il n'a pas d'autre dépannage ouvert.
+     */
+    public static function annuler(Intervention $i): void
+    {
+        DB::transaction(function () use ($i) {
+            $i->update(['statut' => 'Annulée']);
+            $contrat = $i->contrat;
+            // Seulement si c'est bien la visite attendue (la date du contrat n'a pas déjà été repoussée au-delà)
+            if ($i->type === 'preventive' && $contrat && (! $contrat->prochaine_visite || ! $i->date_prevue || $contrat->prochaine_visite->lte($i->date_prevue->copy()->endOfDay()))) {
+                self::avancerProchaineVisite($contrat);
+            }
+            $e = $i->equipement;
+            if ($i->type === 'depannage' && $e && $e->statut === 'En panne'
+                && ! $e->interventions()->where('type', 'depannage')->whereIn('statut', Intervention::OUVERTES)->exists()) {
+                $e->update(['statut' => 'En service']);
+            }
+        });
+        Erp::journal('Intervention annulée', 'intervention', $i->id, $i->numero);
+    }
+
+    /**
+     * Renouvelle un contrat pour une durée égale à celle d'origine : la date de fin est repoussée, le contrat
+     * redevient actif et la prochaine visite est fixée si elle manquait.
+     */
+    public static function renouveler(ContratMaintenance $c): void
+    {
+        abort_unless($c->date_fin, 422, "Ce contrat n'a pas de date de fin : il n'y a rien à renouveler.");
+        $duree = $c->dureeMois();
+        $base = $c->date_fin->lt(today()) ? today()->subDay() : $c->date_fin;
+        $c->update(['date_fin' => $base->copy()->addMonthsNoOverflow($duree), 'statut' => 'Actif',
+            'prochaine_visite' => $c->prochaine_visite ?? today()]);
+        Erp::journal('Renouvellement de contrat de maintenance', 'contrat_maintenance', $c->id, "{$c->reference} jusqu'au {$c->date_fin->format('d/m/Y')} ({$duree} mois)");
+    }
+
+    /**
+     * Ce qui demande l'attention en maintenance pour $u : ses interventions du jour, à venir sans date ou en retard ;
+     * et pour qui a le module, les retards, les délais promis dépassés, les contrats à échéance et, pour qui
+     * facture, les périodes de contrat à facturer. Sert au tableau de bord et au récapitulatif quotidien.
+     *
+     * @return array{mes_interventions: Collection, ouvertes: int, retards: Collection, delais: Collection, contrats_fin: Collection, a_facturer: Collection}
+     */
+    public static function aSurveiller(User $u): array
+    {
+        $r = ['ouvertes' => 0, 'retards' => collect(), 'delais' => collect(), 'contrats_fin' => collect(), 'a_facturer' => collect()];
+        $r['mes_interventions'] = Intervention::with('tiers')->where('technicien_id', $u->id)->whereIn('statut', Intervention::OUVERTES)
+            ->where(fn ($q) => $q->whereNull('date_prevue')->orWhere('date_prevue', '<', today()->addDay()))
+            ->orderByRaw('date_prevue is null')->orderBy('date_prevue')->limit(20)->get();
+        if (! $u->peut('maintenance')) {
+            return $r;
+        }
+        $ouvertes = Intervention::visibles($u)->with(['tiers', 'contrat', 'technicien'])->whereIn('statut', Intervention::OUVERTES)->get();
+        $r['ouvertes'] = $ouvertes->count();
+        $r['retards'] = $ouvertes->filter->enRetard()->values();
+        $r['delais'] = $ouvertes->filter->delaiDepasse()->values();
+        $contrats = ContratMaintenance::visibles($u)->with('tiers')->where('statut', 'Actif')->get();
+        $r['contrats_fin'] = $contrats->filter(fn ($c) => $c->echu() || $c->finProche())->sortBy('date_fin')->values();
+        if ($u->peut('tresorerie', 'w')) {
+            $r['a_facturer'] = $contrats->filter(fn ($c) => $c->periodesAFacturer() > 0)->values();
+        }
+
+        return $r;
     }
 
     /**

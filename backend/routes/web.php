@@ -186,6 +186,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::post('/maintenance/contrats/{contrat}', [ParcController::class, 'modifierContrat']);
             Route::post('/maintenance/contrats/{contrat}/equipements', [ParcController::class, 'couvrir']);
             Route::post('/maintenance/contrats/{contrat}/visite', [ParcController::class, 'planifierVisite']);
+            Route::post('/maintenance/contrats/{contrat}/renouveler', [ParcController::class, 'renouveler']);
             Route::post('/maintenance/equipements', [ParcController::class, 'creerEquipement']);
             Route::post('/maintenance/equipements/{equipement}', [ParcController::class, 'modifierEquipement']);
         });

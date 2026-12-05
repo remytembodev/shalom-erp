@@ -44,6 +44,7 @@ export function ListeInterventions({ aller, version }: { aller: Aller; version: 
             <Badge ton={TON[x.statut] ?? 'neutre'} texte={x.statut} />
             {x.priorite === 'Urgente' && x.statut !== 'Terminée' && <Badge ton="danger" texte="Urgent" />}
             {x.retard && <Badge ton="danger" texte="En retard" />}
+            {x.delai_depasse && <Badge ton="danger" texte="Délai promis dépassé" />}
             {x.date_prevue && <Badge texte={quand(x.date_prevue)!} />}
             <Badge texte={x.type} />
           </View>
@@ -88,6 +89,7 @@ export function FicheIntervention({ id, onMessage }: { id: number; onMessage: (m
         <Note>{[i.numero, i.type, i.date_prevue ? `prévue le ${quand(i.date_prevue)}` : null].filter(Boolean).join(' · ')}</Note>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {i.priorite === 'Urgente' && <Badge ton="danger" texte="Urgent" />}
+          {i.delai_depasse && <Badge ton="danger" texte="Délai promis dépassé" />}
           <Badge ton={i.couverte ? 'ok' : 'alerte'} texte={i.couverte ? 'Couverte (contrat / garantie)' : 'Facturable'} />
         </View>
         {i.description ? <View style={{ marginTop: 10 }}><Note>Problème signalé</Note><T>{i.description}</T></View> : null}

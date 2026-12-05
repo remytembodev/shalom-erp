@@ -203,6 +203,21 @@ describe('file des saisies hors ligne', () => {
     expect(cles[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  test('intervention hors ligne : démarrage puis signature du client repartent intacts, dans l\'ordre', async () => {
+    await connecter(1);
+    const horsLigne = () => Promise.reject(new TypeError('Network request failed'));
+    (global.fetch as jest.Mock).mockImplementationOnce(horsLigne).mockImplementationOnce(horsLigne);
+    const traits = [[[0.1, 0.5], [0.2, 0.3], [0.3, 0.7]], [[0.5, 0.5], [0.6, 0.4]]];
+    await api.envoyerOuDifferer('/interventions/4/demarrer', {}, 'Démarrage : INT-2026-0004');
+    const signature = { rapport: 'Connecteur remplacé', etat_equipement: 'En service', signataire: 'M. Lunda', traits, envoyer: true };
+    expect((await api.envoyerOuDifferer('/interventions/4/signature', signature, 'Signature : INT-2026-0004')).differe).toBe(true);
+    (global.fetch as jest.Mock).mockImplementation(() => reponse(200, { ok: true }));
+    expect(await api.synchroniser()).toEqual({ envoyees: 2, restantes: 0 });
+    const appels = (global.fetch as jest.Mock).mock.calls.filter((c) => String(c[0]).includes('/interventions/'));
+    expect(appels.slice(-2).map((c) => String(c[0]))).toEqual(['https://erp.test/api/interventions/4/demarrer', 'https://erp.test/api/interventions/4/signature']);
+    expect(JSON.parse(appels[appels.length - 1][1].body)).toEqual(signature);
+  });
+
   test('au retour du réseau, la file est envoyée dans l\'ordre', async () => {
     await connecter(1);
     (global.fetch as jest.Mock)

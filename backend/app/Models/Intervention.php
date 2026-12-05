@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\JournaliseModifications;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -79,6 +80,28 @@ class Intervention extends Model
     public function enRetard(): bool
     {
         return $this->ouverte() && $this->date_prevue !== null && $this->date_prevue->lt(now()->startOfDay());
+    }
+
+    /**
+     * Heure limite d'arrivée promise par le contrat pour un dépannage couvert (délai d'intervention en heures,
+     * compté depuis l'enregistrement de la panne) ; null s'il n'y a pas d'engagement.
+     */
+    public function echeanceDelai(): ?Carbon
+    {
+        $heures = $this->type === 'depannage' && $this->contrat_id ? (int) $this->contrat?->delai_intervention_heures : 0;
+
+        return $heures > 0 ? $this->created_at->copy()->addHours($heures) : null;
+    }
+
+    /** Délai promis non tenu : technicien arrivé après l'heure limite, ou toujours pas sur place alors qu'elle est passée. */
+    public function delaiDepasse(): bool
+    {
+        $limite = $this->echeanceDelai();
+        if (! $limite || $this->statut === 'Annulée') {
+            return false;
+        }
+
+        return ($this->debut_le ?? ($this->ouverte() ? now() : $this->terminee_le ?? now()))->gt($limite);
     }
 
     /** Facturable : terminée, ni sous contrat ni sous garantie, pas encore facturée. */

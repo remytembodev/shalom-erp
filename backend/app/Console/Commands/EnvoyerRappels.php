@@ -13,6 +13,7 @@ use App\Models\Relance;
 use App\Models\Tache;
 use App\Models\User;
 use App\Support\Erp;
+use App\Support\Maintenance;
 use App\Support\Notifier;
 use Illuminate\Console\Command;
 
@@ -50,6 +51,8 @@ class EnvoyerRappels extends Command
                 $blocs['Budgets de projets'] = $projets->map(fn ($p) => "{$p->nom} : ".($p->alerteBudget() === 'depasse' ? 'budget dépassé' : '80 % du budget consommé').' ('.Erp::fmt($p->depenses()).' / '.Erp::fmt($p->budgetTotal(), $p->devise).')')->values()->all();
             }
 
+            $blocs += self::blocsMaintenance($u, $jour);
+
             if ($u->peut('tresorerie')) {
                 $blocs += $finance;
             }
@@ -82,6 +85,33 @@ class EnvoyerRappels extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Blocs maintenance : mes interventions du jour ou en retard ; pour qui a le module, délais dépassés, contrats à renouveler ou à facturer. */
+    private static function blocsMaintenance(User $u, $jour): array
+    {
+        $m = Maintenance::aSurveiller($u);
+        $b = [];
+        if ($m['mes_interventions']->isNotEmpty()) {
+            $b['Mes interventions'] = $m['mes_interventions']->map(fn ($i) => "{$i->numero} · {$i->tiers->nom} : {$i->titre}"
+                .($i->priorite === 'Urgente' ? ' (urgent)' : '')
+                .($i->date_prevue ? ($i->enRetard() ? ' (prévue le '.$i->date_prevue->format('d/m/Y').', en retard)' : ' (à '.$i->date_prevue->format('H:i').')') : ' (à planifier)'))->all();
+        }
+        if ($m['delais']->isNotEmpty()) {
+            $b['Délai de dépannage promis dépassé'] = $m['delais']->map(fn ($i) => "{$i->numero} · {$i->tiers->nom} : arrivée promise avant le ".$i->echeanceDelai()->format('d/m/Y à H:i'))->all();
+        }
+        $autres = $m['retards']->reject(fn ($i) => $i->technicien_id === $u->id);
+        if ($autres->isNotEmpty()) {
+            $b['Interventions en retard'] = $autres->map(fn ($i) => "{$i->numero} · {$i->tiers->nom} : prévue le ".$i->date_prevue->format('d/m/Y').' ('.($i->technicien?->name ?? 'à confier').')')->values()->all();
+        }
+        if ($m['contrats_fin']->isNotEmpty()) {
+            $b['Contrats de maintenance à renouveler'] = $m['contrats_fin']->map(fn ($c) => "{$c->reference} · {$c->tiers->nom} : ".($c->echu() ? 'échu le ' : 'échéance le ').$c->date_fin->format('d/m/Y'))->all();
+        }
+        if ($m['a_facturer']->isNotEmpty()) {
+            $b['Contrats de maintenance à facturer'] = $m['a_facturer']->map(fn ($c) => "{$c->reference} · {$c->tiers->nom} : ".$c->periodesAFacturer().' période(s)')->all();
+        }
+
+        return $b;
     }
 
     /** Blocs du récapitulatif pour la finance : factures en retard, dettes fournisseurs à payer, dépenses approuvées à décaisser. */

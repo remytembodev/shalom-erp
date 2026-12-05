@@ -14,7 +14,7 @@ class Facture extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['date' => 'date', 'echeance' => 'date', 'total' => 'float', 'taxe_pct' => 'float', 'annulee' => 'boolean'];
+    protected $casts = ['date' => 'date', 'echeance' => 'date', 'total' => 'float', 'taxe_pct' => 'float', 'annulee' => 'boolean', 'periode_debut' => 'date', 'periode_fin' => 'date'];
 
     // --- Relations ---
     public function lignes()

@@ -7,12 +7,16 @@
 <section class="identite">
   <span class="initiales grand"><x-icone nom="outil" taille="24" /></span>
   <div class="qui">
-    <h1>{{ $c->reference }} <span class="badge {{ $ton[$c->statut] ?? '' }}">{{ $c->statut }}</span></h1>
+    <h1>{{ $c->reference }} <span class="badge {{ $ton[$c->statut] ?? '' }}">{{ $c->statut }}</span>
+      @if ($c->echu())<span class="badge danger">Échu le {{ jour($c->date_fin) }}</span>@elseif ($c->finProche())<span class="badge alerte">Échéance le {{ jour($c->date_fin) }}</span>@endif</h1>
     <p>{{ $c->tiers->nom }} · {{ $c->objet }}</p>
   </div>
   <div class="actions">
     @if ($modifiable && $c->enVigueur())<form method="post" action="/maintenance/contrats/{{ $c->id }}/visite" style="margin:0">@csrf<button class="btn clair"><x-icone nom="calendrier" taille="17" />Planifier la visite maintenant</button></form>@endif
     @if ($u->peut('tresorerie', 'w') && $c->montant > 0)<a class="btn or" href="/factures/nouvelle?contrat={{ $c->id }}"><x-icone nom="facture" taille="17" />Facturer une période</a>@endif
+    @if ($modifiable && $c->date_fin && ($c->echu() || $c->finProche() || $c->statut === 'Terminé'))
+      <form method="post" action="/maintenance/contrats/{{ $c->id }}/renouveler" style="margin:0" data-confirmer="Renouveler le contrat {{ $c->reference }} pour {{ $c->dureeMois() }} mois ?" data-confirmer-bouton="Renouveler">@csrf<button class="btn clair"><x-icone nom="calendrier" taille="17" />Renouveler</button></form>
+    @endif
     @if ($modifiable)<button type="button" class="btn clair" data-ouvrir="modifier-contrat"><x-icone nom="crayon" taille="17" />Modifier</button>@endif
   </div>
 </section>
@@ -29,9 +33,11 @@
       <dt>Technicien attitré</dt><dd @class(['absent' => ! $c->technicien])>{{ $c->technicien?->name ?? 'Aucun' }}</dd>
     </dl>
     @if ($c->notes)<h3>Notes</h3><p style="white-space:pre-line;margin-top:0">{{ $c->notes }}</p>@endif
-    @if ($c->factures->isNotEmpty())
-    <h3>Factures</h3>
-    @foreach ($c->factures->sortByDesc('date') as $f)<p style="margin:0 0 6px"><a href="/factures/{{ $f->id }}">{{ $f->numero }}</a> · {{ jour($f->date) }} · {{ fmt($f->total, $f->devise) }}@if ($f->annulee) <span class="badge">annulée</span>@endif</p>@endforeach
+    @if ($c->montant > 0)
+    @php $aFacturer = $c->periodesAFacturer(); [$prochaineDebut, $prochaineFin] = $c->prochainePeriode(); @endphp
+    <h3>Facturation</h3>
+    <p style="margin-top:0">@if ($aFacturer)<span class="badge alerte">{{ $aFacturer }} période(s) à facturer</span> à partir du {{ jour($prochaineDebut) }}.@else À jour : prochaine période du {{ jour($prochaineDebut) }} au {{ jour($prochaineFin) }}.@endif</p>
+    @foreach ($c->factures->sortByDesc('periode_debut') as $f)<p style="margin:0 0 6px"><a href="/factures/{{ $f->id }}">{{ $f->numero }}</a>@if ($f->periode_debut) · du {{ jour($f->periode_debut) }} au {{ jour($f->periode_fin) }}@else · {{ jour($f->date) }}@endif · {{ fmt($f->total, $f->devise) }}@if ($f->annulee) <span class="badge">annulée</span>@endif</p>@endforeach
     @endif
   </section>
 

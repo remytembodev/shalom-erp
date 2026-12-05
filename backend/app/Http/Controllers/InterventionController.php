@@ -43,7 +43,7 @@ class InterventionController extends Controller
     {
         $comme = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
 
-        return Intervention::visibles($u)->with(['tiers', 'technicien', 'equipement'])
+        return Intervention::visibles($u)->with(['tiers', 'technicien', 'equipement', 'contrat'])
             ->when($vue === 'a_faire', fn ($w) => $w->whereIn('statut', Intervention::OUVERTES))
             ->when($vue === 'miennes', fn ($w) => $w->where('technicien_id', $u->id)->whereIn('statut', Intervention::OUVERTES))
             ->when($vue === 'terminees', fn ($w) => $w->whereIn('statut', ['Terminée', 'Annulée']))
@@ -109,7 +109,7 @@ class InterventionController extends Controller
         ]);
         $avant = $intervention->technicien_id;
         if ($r->boolean('annuler')) {
-            $intervention->update(['statut' => 'Annulée']);
+            Maintenance::annuler($intervention);
 
             return back()->with('ok', 'Intervention annulée.');
         }

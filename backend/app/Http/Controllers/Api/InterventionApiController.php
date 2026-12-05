@@ -28,7 +28,7 @@ class InterventionApiController extends Controller
     private static function resume(Intervention $i): array
     {
         return ['id' => $i->id, 'numero' => $i->numero, 'type' => $i->libelleType(), 'titre' => $i->titre, 'client' => $i->tiers->nom,
-            'statut' => $i->statut, 'priorite' => $i->priorite, 'date_prevue' => $i->date_prevue?->format('Y-m-d H:i'), 'retard' => $i->enRetard(),
+            'statut' => $i->statut, 'priorite' => $i->priorite, 'date_prevue' => $i->date_prevue?->format('Y-m-d H:i'), 'retard' => $i->enRetard(), 'delai_depasse' => $i->ouverte() && $i->delaiDepasse(),
             'technicien' => $i->technicien?->name, 'equipement' => $i->equipement?->libelle(), 'signee' => (bool) $i->signee_le];
     }
 

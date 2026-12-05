@@ -31,6 +31,7 @@ import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifi
 import BarreOnglets from './src/BarreOnglets';
 import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
+import { VerrouDefilement } from './src/PaveSignature';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
 const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', taches: 'check-square', interventions: 'tool', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
@@ -105,6 +106,8 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [reference, setReference] = useState<any>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [rafraichit, setRafraichit] = useState(false);
+  // Coupé pendant que le client signe : la page ne doit pas défiler sous son doigt
+  const [defilable, setDefilable] = useState(true);
   const [periode, setPeriode] = useState('mois');
   const [enAttente, setEnAttente] = useState(0);
   const [choixCourrier, setChoixCourrier] = useState(false);
@@ -158,8 +161,9 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     // Interventions de maintenance : en tête pour le technicien, après le métier principal pour les autres
     ...(!peut('maintenance') && sessionCourante()?.utilisateur.interventions ? ['interventions' as Onglet] : []),
     ...(peut('prospects') ? ['prospects' as Onglet] : []), ...(peut('courrier', 'w') ? ['courrier' as Onglet] : []),
-    ...(peut('maintenance', 'w') ? ['interventions' as Onglet] : []),
     ...(peut('demandes') ? ['depenses' as Onglet] : []), ...(peut('projets') ? ['projets' as Onglet] : []), ...(peut('stock', 'w') ? ['stock' as Onglet] : []),
+    // Pour qui gère la maintenance : onglet seulement s'il reste une place (sinon raccourci « Interventions » sur l'accueil)
+    ...(peut('maintenance', 'w') ? ['interventions' as Onglet] : []),
   ];
   const onglets: Onglet[] = ['accueil', ...candidats.slice(0, 3), 'compte'];
   const ecran = pile[pile.length - 1];
@@ -231,11 +235,13 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
         )}
       </View>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[s.page, ((!ecran && ['prospects', 'depenses', 'courrier'].includes(onglet)) || ecran?.nom === 'courriers') && { paddingBottom: 110 }]} keyboardShouldPersistTaps="handled"
+        <VerrouDefilement.Provider value={setDefilable}>
+        <ScrollView scrollEnabled={defilable} contentContainerStyle={[s.page, ((!ecran && ['prospects', 'depenses', 'courrier'].includes(onglet)) || ecran?.nom === 'courriers') && { paddingBottom: 110 }]} keyboardShouldPersistTaps="handled"
           refreshControl={ecran ? undefined : <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={C.bleu} colors={[C.or]} />}>
           {!ecran && onglet === 'accueil' && <Message texte={erreur} />}
           {contenu}
         </ScrollView>
+        </VerrouDefilement.Provider>
         {!ecran && onglet === 'prospects' && peut('prospects', 'w') && <BoutonFlottant libelle="Nouveau prospect" icone="user-plus" onPress={() => aller({ nom: 'nouveauProspect' })} />}
         {((!ecran && onglet === 'courrier') || ecran?.nom === 'courriers') && peut('courrier', 'w') && <BoutonFlottant libelle="Enregistrer un courrier" icone="mail" onPress={() => setChoixCourrier(true)} />}
         <FeuilleChoix visible={choixCourrier} titre="Enregistrer un courrier" valeur={null as string | null} onFermer={() => setChoixCourrier(false)}

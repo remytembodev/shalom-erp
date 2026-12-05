@@ -116,6 +116,20 @@ class TableauDeBord
             ->map(fn ($t) => ['id' => $t->id, 'titre' => $t->titre, 'projet_id' => $t->projet_id, 'projet' => $t->projet->nom, 'statut' => $t->statut,
                 'echeance' => $t->echeance?->toDateString(), 'retard' => $t->enRetard()])->all();
 
+        // Maintenance : mes interventions du jour (tout profil), et pour qui a le module, les points d'attention
+        $m = Maintenance::aSurveiller($u);
+        $d['mes_interventions'] = $m['mes_interventions']->map(fn ($i) => ['id' => $i->id, 'numero' => $i->numero, 'titre' => $i->titre, 'client' => $i->tiers->nom,
+            'statut' => $i->statut, 'urgente' => $i->priorite === 'Urgente', 'date_prevue' => $i->date_prevue?->format('Y-m-d H:i'), 'retard' => $i->enRetard()])->all();
+        $d['maintenance'] = $u->peut('maintenance') ? [
+            'ouvertes' => $m['ouvertes'], 'en_retard' => $m['retards']->count(), 'delais_depasses' => $m['delais']->count(),
+            'contrats_fin' => $m['contrats_fin']->map(fn ($c) => ['id' => $c->id, 'reference' => $c->reference, 'client' => $c->tiers->nom,
+                'date_fin' => $c->date_fin->toDateString(), 'echu' => $c->echu()])->all(),
+            'a_facturer' => $m['a_facturer']->map(fn ($c) => ['id' => $c->id, 'reference' => $c->reference, 'client' => $c->tiers->nom, 'periodes' => $c->periodesAFacturer()])->all(),
+        ] : null;
+        if ($m['delais']->isNotEmpty()) {
+            $d['alertes'][] = $m['delais']->count().' dépannage(s) sous contrat ont dépassé le délai d\'intervention promis.';
+        }
+
         if ($u->peut('valider')) {
             $n = Demande::where('statut', 'En attente')->count();
             if ($n) {

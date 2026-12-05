@@ -165,4 +165,70 @@ class MaintenanceTest extends TestCase
         $this->getJson("/api/interventions/{$autre->id}")->assertForbidden();
         $this->postJson("/api/interventions/{$autre->id}/demarrer")->assertForbidden();
     }
+
+    public function test_annulation_visite_reporte_le_contrat_et_depannage_remet_l_equipement(): void
+    {
+        $chef = $this->compte('chef_projet');
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Banque du Fleuve']);
+        $c = ContratMaintenance::create(['reference' => 'CM-T-1', 'tiers_id' => $client->id, 'objet' => 'Contrôle d\'accès', 'periodicite_mois' => 3,
+            'montant' => 0, 'devise' => 'USD', 'date_debut' => today()->subMonth(), 'prochaine_visite' => today()->addDays(3)]);
+        Maintenance::genererVisites();
+        $visite = Intervention::where('type', 'preventive')->sole();
+
+        // Annuler la visite reporte la suivante : la planification du matin ne la recrée pas
+        $this->actingAs($chef)->post("/interventions/{$visite->id}", ['titre' => $visite->titre, 'priorite' => 'Normale', 'annuler' => 1])->assertRedirect();
+        $this->assertSame('Annulée', $visite->fresh()->statut);
+        $this->assertSame(today()->addDays(3)->addMonthsNoOverflow(3)->toDateString(), $c->fresh()->prochaine_visite->toDateString());
+        $this->assertSame(0, Maintenance::genererVisites());
+
+        // Une panne annulée remet l'équipement en service
+        $e = Equipement::create(['tiers_id' => $client->id, 'designation' => 'Lecteur de badge']);
+        $panne = Maintenance::creer(['tiers_id' => $client->id, 'equipement_id' => $e->id, 'type' => 'depannage', 'titre' => 'Ne lit plus les badges'], $chef);
+        $this->assertSame('En panne', $e->fresh()->statut);
+        $this->post("/interventions/{$panne->id}", ['titre' => $panne->titre, 'priorite' => 'Normale', 'annuler' => 1])->assertRedirect();
+        $this->assertSame('En service', $e->fresh()->statut);
+    }
+
+    public function test_delai_promis_echeance_renouvellement_et_periodes_facturees(): void
+    {
+        $direction = $this->compte('direction');
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Port de Matadi']);
+        $c = ContratMaintenance::create(['reference' => 'CM-T-2', 'tiers_id' => $client->id, 'objet' => 'Réseau', 'periodicite_mois' => 3,
+            'montant' => 300, 'devise' => 'USD', 'date_debut' => today()->subMonths(4), 'date_fin' => today()->addDays(10),
+            'delai_intervention_heures' => 4, 'statut' => 'Actif']);
+
+        // Délai promis : 4 h après l'enregistrement de la panne
+        $panne = Maintenance::creer(['tiers_id' => $client->id, 'type' => 'depannage', 'titre' => 'Coupure réseau'], $direction);
+        $this->assertSame($c->id, $panne->contrat_id);
+        $this->assertFalse($panne->delaiDepasse());
+        $this->travel(5)->hours();
+        $this->assertTrue($panne->fresh()->delaiDepasse());
+        $this->actingAs($direction)->get('/')->assertOk()->assertSee('Délai promis dépassé')->assertSee('Contrats à renouveler');
+
+        // Deux trimestres commencés, rien de facturé : la facture propose le premier
+        $this->assertSame(2, $c->periodesAFacturer());
+        // Qui facture (le financier) part de la prochaine période
+        $this->actingAs($this->compte('financier'))->get("/factures/nouvelle?contrat={$c->id}")->assertOk()->assertSee(today()->subMonths(4)->toDateString());
+        $facture = fn (string $debut, string $fin) => $this->post('/factures', ['tiers_id' => $client->id, 'devise' => 'USD', 'date' => today()->toDateString(),
+            'echeance' => today()->addMonth()->toDateString(), 'contrat_id' => $c->id, 'periode_debut' => $debut, 'periode_fin' => $fin,
+            'lignes' => [['designation' => 'Trimestre', 'quantite' => 1, 'prix' => 300]]]);
+        [$d1, $f1] = $c->prochainePeriode();
+        $facture($d1->toDateString(), $f1->toDateString())->assertSessionHasNoErrors();
+        $this->assertSame(1, $c->fresh()->periodesAFacturer());
+        // La même période ne se facture pas deux fois
+        $facture($d1->toDateString(), $f1->toDateString())->assertSessionHasErrors('periode_debut');
+        $this->assertSame($f1->copy()->addDay()->toDateString(), $c->fresh()->prochainePeriode()[0]->toDateString());
+
+        // Échéance dans moins de 30 jours : renouvellement pour la durée d'origine (4 mois ici)
+        $this->assertTrue($c->fresh()->finProche());
+        $ancienneFin = $c->fresh()->date_fin;
+        $this->assertSame(4, $c->fresh()->dureeMois());
+        $this->actingAs($direction)->post("/maintenance/contrats/{$c->id}/renouveler")->assertRedirect();
+        $this->assertSame($ancienneFin->copy()->addMonthsNoOverflow(4)->toDateString(), $c->fresh()->date_fin->toDateString());
+        $this->assertFalse($c->fresh()->finProche());
+
+        // Le récapitulatif quotidien signale le délai dépassé et la période restant à facturer
+        $this->artisan('erp:rappels --apercu')->expectsOutputToContain('Délai de dépannage promis dépassé')
+            ->expectsOutputToContain('Contrats de maintenance à facturer')->assertSuccessful();
+    }
 }
