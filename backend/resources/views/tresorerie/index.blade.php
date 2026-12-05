@@ -40,7 +40,7 @@
   <div class="kpi sombre"><p class="etiquette">Trésorerie totale</p><div class="chiffre">{{ fmt($total) }} <small>USD</small></div><span class="tendance {{ $tT }}">{{ $xT }}</span></div>
   <div class="kpi"><p class="etiquette">Encaissé · {{ $courant['libelle'] }}</p><div class="chiffre">{{ fmt($courant['entrees']) }} <small>USD</small></div><span class="tendance {{ $tE }}">{{ $xE }}</span></div>
   <div class="kpi"><p class="etiquette">Décaissé · {{ $courant['libelle'] }}</p><div class="chiffre">{{ fmt($courant['sorties']) }} <small>USD</small></div><span class="tendance {{ $tS }}">{{ $xS }}</span></div>
-  <a class="kpi" href="/tresorerie/echeancier" style="text-decoration:none;color:inherit"><p class="etiquette">À recouvrer</p><div class="chiffre">{{ fmt($aRecouvrer) }} <small>USD</small></div><span class="tendance {{ $enRetard > 0 ? 'mauvais' : 'neutre' }}">{{ $enRetard > 0 ? 'dont '.fmt($enRetard).' $ en retard' : 'aucune facture en retard' }}</span></a>
+  <a class="kpi" href="/tresorerie/echeancier" style="text-decoration:none;color:inherit"><p class="etiquette" title="Les factures en CDF sont converties au taux du jour">À recouvrer · équivalent au taux du jour</p><div class="chiffre">{{ fmt($aRecouvrer) }} <small>USD</small></div><span class="tendance {{ $enRetard > 0 ? 'mauvais' : 'neutre' }}">{{ $enRetard > 0 ? 'dont '.fmt($enRetard).' USD en retard' : 'aucune facture en retard' }}</span></a>
 </div>
 
 <section class="carte">
@@ -121,8 +121,12 @@
 <x-panneau id="taux" titre="Taux de change du jour">
   <form method="post" action="/tresorerie/taux">@csrf<input type="hidden" name="_panneau" value="taux">
     <div class="champs-panneau">
-      <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" data-raccourcis required></label>
+      <label>Date<input type="date" name="date" value="{{ old('date', today()->toDateString()) }}" @unless (auth()->user()->estAdmin()) min="{{ today()->toDateString() }}" @endunless data-raccourcis required></label>
       <label>1 USD = … CDF<input name="usd_cdf" value="{{ old('usd_cdf', $taux) }}" inputmode="decimal" required placeholder="Ex. : 2 800"></label>
+      @if (auth()->user()->estAdmin())
+      <label class="large">Motif (obligatoire pour corriger une date passée)<input name="motif" value="{{ old('motif') }}" maxlength="250" placeholder="Ex. : taux BCC mal recopié le 3 décembre"></label>
+      <p class="note large" style="margin:0">Corriger un taux passé ne change pas les écritures déjà enregistrées ; les rapports recalculés pour cette date l'utiliseront.</p>
+      @endif
     </div>
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer le taux</button></div>
   </form>

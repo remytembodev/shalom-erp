@@ -26,7 +26,7 @@ Route::post('/connexion/empreinte', [BiometrieController::class, 'connexion'])->
 Route::get('/sante', SanteController::class);
 
 // Hébergement mutualisé sans terminal : mise à jour de la base et tâches planifiées déclenchées par une adresse protégée
-Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer']);
+Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer'])->middleware('throttle:10,1');
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus

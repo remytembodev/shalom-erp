@@ -143,6 +143,17 @@ class Caisse
         });
     }
 
+    /** Catégorie de recette des encaissements de factures : celle choisie dans l'administration, sinon « Prestations de services ». */
+    public static function categorieEncaissement(): ?int
+    {
+        $choisie = (int) Erp::param('categorie_encaissement');
+        $recettes = Categorie::where('sens', 'recette');
+
+        return ($choisie ? (clone $recettes)->whereKey($choisie)->value('id') : null)
+            ?? (clone $recettes)->where('nom', 'Prestations de services')->value('id')
+            ?? $recettes->orderBy('id')->value('id');
+    }
+
     /** Encaisse un paiement (total ou partiel) sur une facture ; le compte peut être dans une autre devise. */
     public static function payerFacture(Facture $f, Compte $compte, float $montant, string $date, ?string $mode): Operation
     {
@@ -155,7 +166,7 @@ class Caisse
             'compte_id' => $compte->id, 'sens' => 'entree', 'date' => $date, 'mode' => $mode,
             'montant' => Erp::convertir($montant, $f->devise, $compte->devise, $date),
             'facture_id' => $f->id, 'montant_facture' => $montant, 'tiers_id' => $f->tiers_id, 'projet_id' => $f->projet_id,
-            'categorie_id' => Categorie::where('sens', 'recette')->value('id'),
+            'categorie_id' => self::categorieEncaissement(),
             'libelle' => "Paiement facture {$f->numero}",
         ]);
     }

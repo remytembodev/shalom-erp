@@ -17,9 +17,16 @@
   </nav>
 </div>
 
-@foreach ($alertes as $a)
-  <div class="message alerte" role="status"><x-icone nom="alerte" taille="18" /><span>{{ $a }}</span></div>
-@endforeach
+{{-- Une seule alerte : un bandeau ; plusieurs : un seul bloc « Points d'attention » au lieu de bandeaux empilés --}}
+@if (count($alertes) === 1)
+  <div class="message alerte" role="status"><x-icone nom="alerte" taille="18" /><span>{{ $alertes[0] }}</span></div>
+@elseif (count($alertes) > 1)
+  <div class="message alerte a-traiter" role="status"><x-icone nom="alerte" taille="18" />
+    <div><b>Points d'attention · {{ count($alertes) }}</b>
+      <ul>@foreach ($alertes as $a)<li>{{ $a }}</li>@endforeach</ul>
+    </div>
+  </div>
+@endif
 
 @if ($tresorerie)
 <section class="kpis" aria-label="Indicateurs de la période">
@@ -36,8 +43,8 @@
   <a class="kpi sombre" href="/tresorerie" style="text-decoration:none"><p class="etiquette">Trésorerie totale</p><div class="chiffre">{{ fmt($tresorerie['total_usd']) }} <small>USD</small></div><span class="tendance neutre">Tous comptes, au taux du jour</span></a>
   <div class="kpi"><p class="etiquette">Encaissé · {{ mb_strtolower($periode_libelle) }}</p><div class="chiffre">{{ fmt($tresorerie['entrees_mois']) }} <small>USD</small></div><span class="tendance {{ $cE }}" title="Période précédente : {{ fmt($tresorerie['entrees_mois_prec']) }} USD">{{ $tE }}</span></div>
   <div class="kpi"><p class="etiquette">Décaissé · {{ mb_strtolower($periode_libelle) }}</p><div class="chiffre">{{ fmt($tresorerie['sorties_mois']) }} <small>USD</small></div><span class="tendance {{ $cS }}" title="Période précédente : {{ fmt($tresorerie['sorties_mois_prec']) }} USD">{{ $tS }}</span></div>
-  <a class="kpi" href="/tresorerie/echeancier" style="text-decoration:none;color:inherit"><p class="etiquette">À recouvrer</p><div class="chiffre">{{ fmt($tresorerie['a_recouvrer_usd']) }} <small>USD</small></div>
-    <span class="tendance {{ $tresorerie['nb_en_retard'] ? 'mauvais' : 'neutre' }}">@if ($tresorerie['nb_en_retard']){{ $tresorerie['nb_en_retard'] }} facture(s) en retard : {{ fmt($tresorerie['en_retard_usd']) }} USD @else Aucune facture en retard @endif</span></a>
+  <a class="kpi" href="/tresorerie/echeancier" style="text-decoration:none;color:inherit"><p class="etiquette" title="Les factures en CDF sont converties au taux du jour">À recouvrer · équivalent au taux du jour</p><div class="chiffre">{{ fmt($tresorerie['a_recouvrer_usd']) }} <small>USD</small></div>
+    <span class="tendance {{ $tresorerie['nb_en_retard'] ? 'mauvais' : 'neutre' }}">@if ($tresorerie['nb_en_retard']){{ pluriel($tresorerie['nb_en_retard'], 'facture(s) en retard') }} : {{ fmt($tresorerie['en_retard_usd']) }} USD @else Aucune facture en retard @endif</span></a>
 </section>
 @endif
 
@@ -47,10 +54,10 @@
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Soldes par compte</h2><a href="/tresorerie" style="font-weight:600;font-size:.9rem">Trésorerie</a></div>
     @if (! $tresorerie['comptes'])<p class="note">Aucun compte. <a href="/tresorerie">Créer les caisses et comptes</a>.</p>@else
     <div class="defile"><table>
-      <thead><tr><th>Compte</th><th>Type</th><th class="n">Solde</th><th class="n">Équivalent USD</th></tr></thead>
+      <thead><tr><th>Compte</th><th class="n">Solde</th><th class="n">Équivalent USD</th></tr></thead>
       <tbody>
       @foreach ($tresorerie['comptes'] as $c)
-      <tr><td><b style="font-weight:600">{{ $c['nom'] }}</b> @if ($c['alerte'])<span class="badge alerte">Sous le seuil</span>@endif</td><td style="color:var(--texte-2)">{{ $c['type'] }}</td><td class="n">{{ fmt($c['solde'], $c['devise']) }}</td><td class="n">{{ fmt($c['solde_usd']) }}</td></tr>
+      <tr><td><b style="font-weight:600">{{ $c['nom'] }}</b><div class="note">{{ $c['type'] }}@if ($c['alerte']) · <span class="badge alerte">Sous le seuil</span>@endif</div></td><td class="n">{{ fmt($c['solde'], $c['devise']) }}</td><td class="n">{{ fmt($c['solde_usd']) }}</td></tr>
       @endforeach
       </tbody>
     </table></div>@endif
@@ -95,7 +102,7 @@
     <div class="etapes">
       @foreach ($pipeline['etapes'] as $e)
         @continue(in_array($e['etape'], ['Gagné', 'Perdu']))
-        <div class="etape"><span>{{ $e['etape'] }} <span class="note">· {{ $e['nombre'] }}</span></span><span class="piste"><span style="width:{{ round(100 * $e['valeur_usd'] / $maxEtape) }}%;background:{{ $teintes[$e['etape']] ?? '#0B1F3A' }}"></span></span><span class="num" style="text-align:right;font-variant-numeric:tabular-nums">{{ fmt($e['valeur_usd']) }} $</span></div>
+        <div class="etape"><span>{{ $e['etape'] }} <span class="note">· {{ $e['nombre'] }}</span></span><span class="piste"><span style="width:{{ round(100 * $e['valeur_usd'] / $maxEtape) }}%;background:{{ $teintes[$e['etape']] ?? '#0B1F3A' }}"></span></span><span class="num" style="text-align:right;font-variant-numeric:tabular-nums">{{ fmt($e['valeur_usd']) }} USD</span></div>
       @endforeach
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:28px;margin-top:16px;padding-top:14px;border-top:1px solid var(--trait-fin)">
@@ -125,7 +132,7 @@
       <h3>Contrats à facturer</h3>
       @foreach ($maintenance['a_facturer'] as $c)
         <a href="/maintenance/contrats/{{ $c['id'] }}" style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;text-decoration:none;color:inherit"><span><b style="font-weight:600">{{ $c['reference'] }}</b> · {{ $c['client'] }}</span>
-          <span class="badge alerte">{{ $c['periodes'] }} période(s)</span></a>
+          <span class="badge alerte">{{ pluriel($c['periodes'], 'période(s)') }}</span></a>
       @endforeach
     @endif
   </section>
@@ -138,7 +145,7 @@
       @php $pct = $finances && $p['budget'] > 0 ? round(100 * $p['depenses'] / $p['budget']) : null; @endphp
       <a href="/projets/{{ $p['id'] }}" style="display:flex;flex-direction:column;gap:8px;padding:14px;margin-bottom:10px;border:1px solid var(--trait);border-radius:10px;text-decoration:none;color:inherit">
         <span style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><b style="font-weight:600">{{ $p['nom'] }}</b>
-          @if ($p['retards'])<span class="badge danger">{{ $p['retards'] }} tâche(s) en retard</span>@else<span class="badge ok">Dans les temps</span>@endif</span>
+          @if ($p['retards'])<span class="badge danger">{{ pluriel($p['retards'], 'tâche(s) en retard') }}</span>@else<span class="badge ok">Dans les temps</span>@endif</span>
         <span class="note">{{ $p['client'] }}{{ $p['fin'] ? ' · fin prévue le '.jour($p['fin']) : '' }}</span>
         <span style="display:grid;grid-template-columns:90px 1fr 44px;gap:10px;align-items:center;font-size:.8rem;color:var(--texte-2)"><span>Avancement</span><span class="barre-av"><span style="width:{{ $p['avancement'] }}%"></span></span><span style="text-align:right">{{ $p['avancement'] }} %</span></span>
         @if ($pct !== null)

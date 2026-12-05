@@ -15,7 +15,7 @@ class PlanifierVisites extends Command
     public function handle(): int
     {
         $n = Maintenance::genererVisites((int) $this->option('jours'));
-        $this->info("{$n} visite(s) préventive(s) créée(s).");
+        $this->info(pluriel($n, 'visite(s) préventive(s) créée(s).'));
 
         return self::SUCCESS;
     }

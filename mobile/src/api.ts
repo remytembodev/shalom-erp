@@ -356,6 +356,8 @@ export function lireNombre(v: string | number | null | undefined, strict = true)
   return { n: (neg ? -1 : 1) * parseFloat(n) };
 }
 
+/** Nombre suivi du texte accordé : « 1 tâche en retard », « 3 tâches en retard » (chaque « (s) » s'accorde). */
+export const pluriel = (n: number, texte: string) => `${n} ${texte.replace(/\(s\)/g, Math.abs(n) >= 2 ? 's' : '')}`;
 /** Formate un montant : 1 234,50 (avec la devise si donnée). */
 export const fmt = (n: number | string | null | undefined, devise?: string) =>
   (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (devise ? ' ' + devise : '');

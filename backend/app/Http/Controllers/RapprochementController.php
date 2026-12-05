@@ -85,7 +85,7 @@ class RapprochementController extends Controller
         $associees = $this->associerAuto((int) $d['compte_id']);
         Erp::journal('Import de relevé bancaire', 'compte', (int) $d['compte_id'], "{$ajoutees} lignes, {$associees} rapprochées automatiquement");
 
-        return redirect('/tresorerie/rapprochement?compte='.$d['compte_id'])->with('ok', "{$ajoutees} ligne(s) importée(s), {$ignorees} ignorée(s), {$associees} rapprochée(s) automatiquement.");
+        return redirect('/tresorerie/rapprochement?compte='.$d['compte_id'])->with('ok', pluriel($ajoutees, 'ligne(s) importée(s)').', '.pluriel($ignorees, 'ignorée(s)').', '.pluriel($associees, 'rapprochée(s) automatiquement.'));
     }
 
     /** Lit une date de relevé dans les formats courants (jj/mm/aaaa, aaaa-mm-jj…). */

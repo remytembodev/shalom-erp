@@ -8,6 +8,7 @@ import { Aller } from '../nav';
 import { Badge, Bouton, C, Carte, Champ, Choix, Icone, Message, Note, P, T, s } from '../ui';
 import { Liste } from '../cadre';
 import { CompteTresorerie, Demande } from '../types';
+import { Reference } from '../types';
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
@@ -83,7 +84,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 }
 
 /** Nouvelle demande de dépense avec justificatif photo (même hors ligne). */
-export function NouvelleDemande({ reference, onTermine }: { reference: any; onTermine: (message: string) => void }) {
+export function NouvelleDemande({ reference, onTermine }: { reference: Reference; onTermine: (message: string) => void }) {
   const [montant, setMontant] = useState('');
   const [devise, setDevise] = useState('USD');
   const [motif, setMotif] = useState('');
@@ -137,8 +138,8 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
       <Champ libelle="Montant" placeholder="0,00" value={montant} onChangeText={setMontant} keyboardType="decimal-pad" />
       <Choix libelle="Devise" valeur={devise} onChange={setDevise} options={reference.devises.map((d: string) => ({ valeur: d, texte: d }))} />
       <Champ libelle="Motif" placeholder="Ex. : location d’une nacelle pour la pose" value={motif} onChangeText={setMotif} multiline />
-      <Choix libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={[{ valeur: null, texte: 'Aucune' }, ...reference.categories.map((c: any) => ({ valeur: c.id, texte: c.nom }))]} />
-      <Choix libelle="Projet" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...reference.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
+      <Choix libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={[{ valeur: null, texte: 'Aucune' }, ...reference.categories.map((c) => ({ valeur: c.id, texte: c.nom }))]} />
+      <Choix libelle="Projet" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...reference.projets.map((p) => ({ valeur: p.id, texte: p.nom }))]} />
       {projet !== null && <Choix libelle="Poste budgétaire" valeur={poste} onChange={setPoste} options={[{ valeur: null, texte: 'Non précisé' }, ...reference.postes.map((p: string) => ({ valeur: p, texte: p }))]} />}
       <T style={s.libelle}>Justificatif (facultatif)</T>
       {photo ? (

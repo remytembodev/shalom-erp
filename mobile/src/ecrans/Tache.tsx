@@ -1,7 +1,7 @@
 // Tâches : « Mes tâches » (technicien et toute personne qui reçoit des tâches) et fiche d'une tâche
 import React, { useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
-import { api, envoyerOuDifferer, Fichier, fmt, imageProtegee, jour } from '../api';
+import { api, envoyerOuDifferer, Fichier, fmt, imageProtegee, jour, pluriel } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
@@ -42,7 +42,7 @@ export function MesTaches({ aller, version }: { aller: Aller; version: number })
                 <Badge ton={x.statut === 'Terminé' ? 'ok' : x.retard ? 'danger' : x.statut === 'En cours' ? 'marque' : 'neutre'} texte={`${x.statut}${x.echeance ? ' · ' + jour(x.echeance) : ''}`} />
                 {x.bloquee && <Badge ton="alerte" texte="En attente" />}
                 {x.priorite === 'Haute' && x.statut !== 'Terminé' && <Badge ton="danger" texte="Prioritaire" />}
-                {x.photos > 0 && <Badge texte={`${x.photos} photo(s)`} />}
+                {x.photos > 0 && <Badge texte={pluriel(x.photos, 'photo(s)')} />}
               </View>
             </Carte>
           )} />

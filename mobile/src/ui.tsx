@@ -19,6 +19,12 @@ export const C = {
 };
 
 /** Polices de la charte : Montserrat pour les titres et les chiffres, Open Sans pour le texte. */
+/**
+ * Plafond du grossissement du texte réglé dans le téléphone : au-delà, les cartes et les boutons débordent.
+ * 1,3 laisse un texte nettement plus grand aux malvoyants sans casser la mise en page.
+ */
+export const GROSSISSEMENT_MAX = 1.3;
+
 export const P = {
   titre: 'Montserrat_700Bold', titreFort: 'Montserrat_800ExtraBold',
   texte: 'OpenSans_400Regular', texteMoyen: 'OpenSans_600SemiBold', texteGras: 'OpenSans_700Bold',
@@ -61,7 +67,7 @@ export function Bouton({ titre, onPress, variante = 'plein', charge, desactive, 
       {charge ? <ActivityIndicator color={texte} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {icone && <Icone nom={icone} taille={18} couleur={texte} />}
-          <Text style={[s.boutonTexte, { color: texte }]}>{titre}</Text>
+          <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={[s.boutonTexte, { color: texte }]}>{titre}</Text>
         </View>
       )}
     </Pressable>
@@ -73,9 +79,9 @@ export function Champ({ libelle, icone, ...props }: TextInputProps & { libelle: 
   const [focus, setFocus] = React.useState(false);
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={s.libelle}>{libelle}</Text>
+      <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={s.libelle}>{libelle}</Text>
       <View>
-        <TextInput placeholderTextColor="#8A96A8" {...props} accessibilityLabel={libelle}
+        <TextInput maxFontSizeMultiplier={GROSSISSEMENT_MAX} placeholderTextColor="#8A96A8" {...props} accessibilityLabel={libelle}
           onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
           style={[s.champ, props.multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, focus && s.champFocus, icone && { paddingLeft: 44 }, props.style]} />
         {icone && <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 6, bottom: 0, justifyContent: 'center' }}><Icone nom={icone} taille={18} couleur={focus ? C.bleu : C.doux} /></View>}
@@ -92,7 +98,7 @@ export function BarreRecherche({ valeur, onChange, onLancer, placeholder, libell
   return (
     <View style={[s.recherche, focus && s.champFocus]}>
       <Icone nom="search" taille={18} couleur={C.doux} />
-      <TextInput value={valeur} onChangeText={onChange} onSubmitEditing={() => onLancer(valeur.trim())} placeholder={placeholder} placeholderTextColor="#8A96A8"
+      <TextInput maxFontSizeMultiplier={GROSSISSEMENT_MAX} value={valeur} onChangeText={onChange} onSubmitEditing={() => onLancer(valeur.trim())} placeholder={placeholder} placeholderTextColor="#8A96A8"
         returnKeyType="search" autoFocus={autoFocus} autoCorrect={false} accessibilityLabel={libelle} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         style={[{ flex: 1, minHeight: 46, fontSize: 16, fontFamily: P.texte, color: C.texte, paddingHorizontal: 8 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       {valeur !== '' && (
@@ -119,7 +125,7 @@ export function Onglets<V extends string>({ options, valeur, onChange }: { optio
         return (
           <Pressable key={o.valeur} onPress={() => { if (!actif) vibrer(); onChange(o.valeur); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
             style={[s.onglet, actif && s.ongletActif, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}>
-            <Text style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.texte : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
+            <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texte, color: actif ? C.texte : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
           </Pressable>
         );
       })}
@@ -136,7 +142,7 @@ export function Segment<V extends string>({ options, valeur, onChange }: { optio
         return (
           <Pressable key={o.valeur} onPress={() => { vibrer(); onChange(o.valeur); }} accessibilityRole="tab" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
             style={[s.segmentOption, actif && s.segmentActif, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}>
-            <Text style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texteMoyen, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
+            <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontSize: 14, fontFamily: actif ? P.texteGras : P.texteMoyen, color: actif ? C.bleu : C.texte2 }} numberOfLines={1}>{o.texte}</Text>
           </Pressable>
         );
       })}
@@ -165,10 +171,10 @@ export function Choix<T extends string | number | null>({ libelle, options, vale
     const choisi = options.find((o) => o.valeur === valeur);
     return (
       <View style={{ marginBottom: 14 }}>
-        <Text style={s.libelle}>{libelle}</Text>
+        <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={s.libelle}>{libelle}</Text>
         <Pressable onPress={() => setOuvert(true)} accessibilityRole="button" accessibilityLabel={`${libelle} : ${choisi?.texte ?? 'à choisir'}`} accessibilityHint="Ouvre la liste des choix"
           style={({ pressed }) => [s.champ, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, pressed && { borderColor: C.bleu }]}>
-          <Text style={{ fontFamily: P.texte, fontSize: 16, color: choisi ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{choisi?.texte ?? 'Choisir…'}</Text>
+          <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontFamily: P.texte, fontSize: 16, color: choisi ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{choisi?.texte ?? 'Choisir…'}</Text>
           <Icone nom="chevron-down" taille={20} couleur={C.texte2} />
         </Pressable>
         <FeuilleChoix visible={ouvert} titre={libelle} options={options} valeur={valeur} onFermer={() => setOuvert(false)}
@@ -178,14 +184,14 @@ export function Choix<T extends string | number | null>({ libelle, options, vale
   }
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={s.libelle}>{libelle}</Text>
+      <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={s.libelle}>{libelle}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {options.map((o) => {
           const actif = o.valeur === valeur;
           return (
             <Pressable key={String(o.valeur)} onPress={() => { if (!actif) vibrer(); onChange(o.valeur); }} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
               style={[s.puce, actif && { backgroundColor: C.bleu, borderColor: C.bleu }]}>
-              <Text style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{o.texte}</Text>
+              <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ color: actif ? '#fff' : C.texte, fontSize: 14, fontFamily: actif ? P.texteMoyen : P.texte }}>{o.texte}</Text>
             </Pressable>
           );
         })}
@@ -223,11 +229,11 @@ export function ChampDate({ libelle, valeur, onChange, min, max }: { libelle: st
   const rond = { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={s.libelle}>{libelle}</Text>
+      <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={s.libelle}>{libelle}</Text>
       <Pressable onPress={() => setOuvert(true)} accessibilityRole="button" accessibilityLabel={`${libelle} : ${lisible}`} accessibilityHint="Ouvre le calendrier"
         style={({ pressed }) => [s.champ, { flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { borderColor: C.bleu }]}>
         <Icone nom="calendar" taille={18} couleur={C.texte2} />
-        <Text style={{ fontFamily: P.texte, fontSize: 16, color: d ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{lisible}</Text>
+        <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontFamily: P.texte, fontSize: 16, color: d ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{lisible}</Text>
         <Icone nom="chevron-down" taille={20} couleur={C.texte2} />
       </Pressable>
       <Modal visible={ouvert} transparent animationType="slide" onRequestClose={() => setOuvert(false)} statusBarTranslucent>
@@ -237,11 +243,11 @@ export function ChampDate({ libelle, valeur, onChange, min, max }: { libelle: st
             <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
             <View style={[s.ligne, { marginBottom: 8 }]}>
               <Pressable onPress={() => changerMois(-1)} disabled={moisAvantMin} accessibilityRole="button" accessibilityLabel="Mois précédent" style={[rond, { backgroundColor: C.fond, opacity: moisAvantMin ? 0.35 : 1 }]}><Icone nom="chevron-left" taille={20} /></Pressable>
-              <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontFamily: P.titre, fontSize: 17, color: C.texte }}>{MOIS[vue.m].replace(/^./, (c) => c.toUpperCase())} {vue.a}</Text>
+              <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontFamily: P.titre, fontSize: 17, color: C.texte }}>{MOIS[vue.m].replace(/^./, (c) => c.toUpperCase())} {vue.a}</Text>
               <Pressable onPress={() => changerMois(1)} disabled={moisApresMax} accessibilityRole="button" accessibilityLabel="Mois suivant" style={[rond, { backgroundColor: C.fond, opacity: moisApresMax ? 0.35 : 1 }]}><Icone nom="chevron-right" taille={20} /></Pressable>
             </View>
             <View style={{ flexDirection: 'row' }}>
-              {JOURS_SEMAINE.map((j) => <Text key={j} importantForAccessibility="no" style={{ flex: 1, textAlign: 'center', fontFamily: P.texteMoyen, fontSize: 12, color: C.doux, paddingVertical: 6 }}>{j.slice(0, 3)}</Text>)}
+              {JOURS_SEMAINE.map((j) => <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} key={j} importantForAccessibility="no" style={{ flex: 1, textAlign: 'center', fontFamily: P.texteMoyen, fontSize: 12, color: C.doux, paddingVertical: 6 }}>{j.slice(0, 3)}</Text>)}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {grilleMois(vue.a, vue.m).map((j, i) => {
@@ -257,7 +263,7 @@ export function ChampDate({ libelle, valeur, onChange, min, max }: { libelle: st
                       accessibilityRole="button" accessibilityState={{ selected: actif, disabled: hors }}
                       accessibilityLabel={`${JOURS_SEMAINE[(jd.getDay() + 6) % 7]} ${j} ${MOIS[vue.m]}${auj ? ", aujourd'hui" : ''}`}
                       style={({ pressed }) => [rond, actif ? { backgroundColor: C.bleu } : auj ? { borderWidth: 1.5, borderColor: C.or } : null, pressed && !actif && { backgroundColor: C.fond }]}>
-                      <Text style={{ fontFamily: actif ? P.texteGras : P.texte, fontSize: 15, color: actif ? '#fff' : hors ? C.gris : C.texte }}>{j}</Text>
+                      <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontFamily: actif ? P.texteGras : P.texte, fontSize: 15, color: actif ? '#fff' : hors ? C.gris : C.texte }}>{j}</Text>
                     </Pressable>
                   </View>
                 );
@@ -286,7 +292,7 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
         <View accessibilityViewIsModal style={{ maxHeight: '78%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 + marges.bottom }}>
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
           <View style={[s.ligne, { marginBottom: 12 }]}>
-            <Text accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 18, color: C.texte }}>{titre}</Text>
+            <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 18, color: C.texte }}>{titre}</Text>
             <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.fond, alignItems: 'center', justifyContent: 'center' }}>
               <Icone nom="x" taille={20} />
             </Pressable>
@@ -294,20 +300,20 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
           {options.length > 8 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.fond, marginBottom: 8 }}>
               <Icone nom="search" taille={18} couleur={C.doux} />
-              <TextInput value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor="#8A96A8" accessibilityLabel={`Filtrer : ${titre}`}
+              <TextInput maxFontSizeMultiplier={GROSSISSEMENT_MAX} value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor="#8A96A8" accessibilityLabel={`Filtrer : ${titre}`}
                 style={{ flex: 1, fontFamily: P.texte, fontSize: 16, color: C.texte }} />
             </View>
           )}
           <ScrollView keyboardShouldPersistTaps="handled" accessibilityRole="list">
-            {filtrees.length === 0 && <Text style={[s.note, { padding: 12 }]}>Aucun résultat.</Text>}
+            {filtrees.length === 0 && <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={[s.note, { padding: 12 }]}>Aucun résultat.</Text>}
             {filtrees.map((o) => {
               const actif = o.valeur === valeur;
               return (
                 <Pressable key={String(o.valeur)} onPress={() => onChoisir(o.valeur)} accessibilityRole="radio" accessibilityState={{ selected: actif }} accessibilityLabel={o.texte}
                   style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 12, borderRadius: 12 }, actif && { backgroundColor: C.bleuClair }, pressed && { backgroundColor: C.fond }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: actif ? P.texteGras : P.texteMoyen, fontSize: 16, color: C.texte }}>{o.texte}</Text>
-                    {!!o.detail && <Text style={[s.note, { marginTop: 1 }]}>{o.detail}</Text>}
+                    <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ fontFamily: actif ? P.texteGras : P.texteMoyen, fontSize: 16, color: C.texte }}>{o.texte}</Text>
+                    {!!o.detail && <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={[s.note, { marginTop: 1 }]}>{o.detail}</Text>}
                   </View>
                   {actif && <Icone nom="check" taille={22} couleur={C.bleu} />}
                 </Pressable>
@@ -367,7 +373,7 @@ export function Balayable({ children, libelle, icone = 'check', onAction, onPres
         opacity: x.interpolate({ inputRange: [-40, -4, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' }) }}>
         <View style={{ width: largeur, alignItems: 'center', gap: 4 }}>
           <Icone nom={icone} taille={22} couleur="#fff" />
-          <Text style={{ color: '#fff', fontFamily: P.texteGras, fontSize: 13 }}>{libelle}</Text>
+          <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ color: '#fff', fontFamily: P.texteGras, fontSize: 13 }}>{libelle}</Text>
         </View>
       </Animated.View>
       <Animated.View {...geste.panHandlers} style={{ transform: [{ translateX: x }] }}>
@@ -416,7 +422,7 @@ export function Toast({ texte, onFin }: { texte: string | null; onFin: () => voi
       <Pressable onPress={onFin} accessibilityRole="button" accessibilityLabel={`${texte}. Toucher pour fermer.`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: C.bleu, shadowColor: C.bleu, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Icone nom="check" taille={16} couleur="#fff" /></View>
-        <Text style={{ flex: 1, color: '#fff', fontFamily: P.texteMoyen, fontSize: 14, lineHeight: 20 }}>{texte}</Text>
+        <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ flex: 1, color: '#fff', fontFamily: P.texteMoyen, fontSize: 14, lineHeight: 20 }}>{texte}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -427,7 +433,7 @@ export function Badge({ texte, ton = 'neutre' }: { texte: string; ton?: 'neutre'
   const [fond, coul] = {
     neutre: [C.traitFin, C.texte2], ok: [C.okFond, C.ok], danger: [C.dangerFond, C.danger], alerte: [C.alerteFond, C.alerte], marque: [C.bleuClair, C.bleu],
   }[ton];
-  return <View style={[s.badge, { backgroundColor: fond }]}><Text style={{ color: coul, fontSize: 12, fontFamily: P.texteGras }}>{texte}</Text></View>;
+  return <View style={[s.badge, { backgroundColor: fond }]}><Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ color: coul, fontSize: 12, fontFamily: P.texteGras }}>{texte}</Text></View>;
 }
 
 /** Message d'erreur, d'alerte ou de succès avec icône (annoncé aux lecteurs d'écran). */
@@ -439,7 +445,7 @@ export function Message({ texte, ton = 'danger' }: { texte: string | null; ton?:
   return (
     <View accessibilityRole={ton === 'danger' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[s.message, { backgroundColor: fond, borderColor: bord }]}>
       <Icone nom={icone} taille={18} couleur={coul} />
-      <Text style={{ color: coul, flex: 1, fontFamily: P.texte, fontSize: 14, lineHeight: 20 }}>{texte}</Text>
+      <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={{ color: coul, flex: 1, fontFamily: P.texte, fontSize: 14, lineHeight: 20 }}>{texte}</Text>
     </View>
   );
 }
@@ -458,13 +464,13 @@ export function T({ style, ...props }: React.ComponentProps<typeof Text>) {
   const plat = StyleSheet.flatten(style) || {};
   const graisse = String(plat.fontWeight ?? '');
   const famille = plat.fontFamily ?? (graisse === '700' || graisse === 'bold' || graisse === '800' ? P.texteGras : graisse === '600' || graisse === '500' ? P.texteMoyen : P.texte);
-  return <Text {...props} style={[{ fontFamily: P.texte, color: C.texte, fontSize: 15 }, plat, { fontFamily: famille, fontWeight: undefined }]} />;
+  return <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} {...props} style={[{ fontFamily: P.texte, color: C.texte, fontSize: 15 }, plat, { fontFamily: famille, fontWeight: undefined }]} />;
 }
 
 /** Titre de section (rôle « en-tête » pour l'accessibilité). */
-export const Titre = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.titre}>{children}</Text>;
+export const Titre = ({ children }: { children: React.ReactNode }) => <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} accessibilityRole="header" style={s.titre}>{children}</Text>;
 /** Texte secondaire gris. */
-export const Note = ({ children }: { children: React.ReactNode }) => <Text style={s.note}>{children}</Text>;
+export const Note = ({ children }: { children: React.ReactNode }) => <Text maxFontSizeMultiplier={GROSSISSEMENT_MAX} style={s.note}>{children}</Text>;
 /** Chargement : des blocs gris à la forme du contenu, plutôt qu'une roue qui tourne. */
 export const Chargement = ({ lignes = 3 }: { lignes?: number }) => (
   <View accessibilityRole="progressbar" accessibilityLabel="Chargement en cours" accessibilityState={{ busy: true }}>

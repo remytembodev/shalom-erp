@@ -19,6 +19,7 @@ use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /** Trésorerie : comptes, opérations, transferts, taux, clôtures de caisse, échéancier, prévisionnel et rapports. */
 class TresorerieController extends Controller
@@ -185,13 +186,26 @@ class TresorerieController extends Controller
      */
     public function taux(Request $r)
     {
-        $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required']);
+        $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required', 'motif' => 'nullable|string|max:250']);
         $v = Erp::nombre($d['usd_cdf'], 'usd_cdf');
-        abort_if($v <= 0, 422, 'Taux invalide.');
+        if ($v <= 0) {
+            throw ValidationException::withMessages(['usd_cdf' => 'Le taux doit être supérieur à zéro.']);
+        }
+        // Un taux passé a servi aux conversions et aux rapports déjà produits : seul l'administrateur le corrige, avec un motif
+        $passe = Carbon::parse($d['date'])->lt(today());
+        if ($passe && ! $r->user()->estAdmin()) {
+            throw ValidationException::withMessages(['date' => "Seul l'administrateur peut saisir ou corriger le taux d'une date passée."]);
+        }
+        if ($passe && blank($d['motif'] ?? null)) {
+            throw ValidationException::withMessages(['motif' => 'Indiquez le motif de la correction d\'un taux passé.']);
+        }
+        $ancien = Taux::whereDate('date', $d['date'])->value('usd_cdf');
         Taux::updateOrCreate(['date' => $d['date']], ['usd_cdf' => $v]);
-        Erp::journal('Saisie du taux de change', 'taux', null, "{$d['date']} : 1 USD = {$v} CDF");
+        Erp::oublier();
+        Erp::journal($passe ? 'Correction d\'un taux de change passé' : 'Saisie du taux de change', 'taux', null,
+            "{$d['date']} : 1 USD = {$v} CDF".($ancien !== null ? ' (avant : '.(float) $ancien.')' : '').($passe ? ' — '.$d['motif'] : ''));
 
-        return back()->with('ok', 'Taux du jour enregistré.');
+        return back()->with('ok', $passe ? 'Taux corrigé. Les écritures déjà enregistrées gardent leur contre-valeur.' : 'Taux du jour enregistré.');
     }
 
     /**

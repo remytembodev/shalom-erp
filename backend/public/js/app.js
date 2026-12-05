@@ -524,6 +524,37 @@ window.lireNombre = function (v, strict) {
     texte.insertAdjacentElement('afterend', bloc);
     input.addEventListener('change', maj); input.addEventListener('input', maj); maj();
   });
+  // Les autres champs de date affichent aussi la date en toutes lettres : « 05/12 » ne peut plus se lire 12 mai
+  // sur un navigateur réglé en anglais. Les filtres des listes (formulaires GET), plus compacts, n'en ont pas besoin.
+  $$('input[type=date]:not([data-raccourcis])').forEach(function (input) {
+    if (input.closest('form[method=get], form:not([method])')) return;
+    var texte = document.createElement('span'); texte.className = 'date-lisible';
+    input.insertAdjacentElement('afterend', texte);
+    var maj = function () { texte.textContent = lisible(input.value); };
+    input.addEventListener('change', maj); input.addEventListener('input', maj); maj();
+  });
+
+  // ---------- Statut enregistré dès qu'il est choisi (liste des tâches d'un projet) ----------
+  // Pas de bouton « OK » : le choix part aussitôt ; en cas de refus, l'ancien statut revient avec l'explication.
+  $$('select[data-enregistrer]').forEach(function (choix) {
+    var avant = choix.value, form = choix.form;
+    var etat = document.createElement('span'); etat.className = 'note etat-enregistrement'; etat.setAttribute('aria-live', 'polite');
+    choix.insertAdjacentElement('afterend', etat);
+    choix.addEventListener('change', function () {
+      var corps = new FormData(form);
+      etat.textContent = 'Enregistrement…'; etat.style.color = ''; choix.disabled = true;
+      var jeton = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+      fetch(form.action, { method: 'POST', body: corps, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': jeton, 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.d.errors && Object.values(res.d.errors)[0][0]) || res.d.message || 'Changement refusé.');
+          avant = choix.value; etat.textContent = '✓ Enregistré';
+          setTimeout(function () { if (etat.textContent === '✓ Enregistré') etat.textContent = ''; }, 2500);
+        })
+        .catch(function (e) { choix.value = avant; etat.textContent = e.message; etat.style.color = '#B42318'; })
+        .then(function () { choix.disabled = false; });
+    });
+  });
 })();
 
 // Pipeline : glisser une carte d'une colonne à l'autre change l'étape de l'opportunité

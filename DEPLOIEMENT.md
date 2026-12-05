@@ -67,17 +67,17 @@ Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une s
 2. **Déposer le paquet** : avec le gestionnaire de fichiers du LWS Panel, envoyez `erp-lws.zip` dans le dossier web (`htdocs`) et décompressez-le. Vous obtenez un dossier `erp`. Supprimez ensuite le fichier zip du serveur. Si le gestionnaire ne décompresse pas les archives, décompressez le zip sur votre ordinateur et envoyez le dossier `erp` avec FileZilla (comptez 30 à 60 minutes).
 3. **Remplir la configuration** : ouvrez le fichier `erp/.env` avec l'éditeur du gestionnaire de fichiers (affichez les fichiers cachés s'il n'apparaît pas) et remplacez les cinq `A_REMPLIR` : serveur, nom, utilisateur et mot de passe de la base, puis `DEPLOY_TOKEN`, une longue phrase de votre invention (30 caractères ou plus, lettres et chiffres seulement).
 4. **Bascule** : faites pointer le sous-domaine `app.shalomekenge.com` sur le dossier `erp/public`.
-5. **Créer les tables** : ouvrez dans votre navigateur l'adresse suivante, avec votre phrase à la place de `VOTRE-PHRASE`. La réponse doit commencer par `{"ok":true`.
+5. **Créer les tables** : ouvrez dans votre navigateur l'adresse suivante, tapez votre phrase dans le champ « Phrase secrète » puis cliquez sur « Lancer la mise à jour ». La page doit afficher « Mise à jour terminée ». La phrase ne se met plus dans l'adresse : elle resterait dans l'historique du navigateur et dans les journaux du serveur.
 
    ```
-   https://app.shalomekenge.com/api/deploiement?jeton=VOTRE-PHRASE
+   https://app.shalomekenge.com/api/deploiement
    ```
 
 6. Ouvrez https://app.shalomekenge.com et créez le compte administrateur, puis programmez la tâche planifiée (étape 5 plus haut).
 
 Sur une installation déjà en place, ajoutez la ligne `SESSION_ENCRYPT='true'` dans `erp/.env` (les utilisateurs devront se reconnecter une fois).
 
-Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `app`, `bootstrap`, `config`, `database`, `lang`, `public`, `resources`, `routes` et `vendor` par ceux du nouveau paquet, **sans toucher à `.env` ni à `storage`**, puis rouvrez l'adresse de l'étape 5.
+Pour une mise à jour ultérieure par cette méthode : remplacez les dossiers `app`, `bootstrap`, `config`, `database`, `lang`, `public`, `resources`, `routes` et `vendor` par ceux du nouveau paquet, **sans toucher à `.env` ni à `storage`**, puis rouvrez l'adresse de l'étape 5 et tapez la phrase.
 
 ## Ensuite
 

@@ -22,7 +22,7 @@
 
 <div class="kpis">
   <div class="kpi"><p class="etiquette">Opportunités</p><div class="chiffre">{{ $total['nombre'] }}</div><span class="tendance neutre">créées sur la période</span></div>
-  <div class="kpi"><p class="etiquette">Taux de conversion</p><div class="chiffre">{{ $total['taux'] === null ? '—' : $total['taux'].' %' }}</div><span class="tendance neutre">{{ $total['gagnees'] }} gagnée(s), {{ $total['perdues'] }} perdue(s)</span></div>
+  <div class="kpi"><p class="etiquette">Taux de conversion</p><div class="chiffre">{{ $total['taux'] === null ? '—' : $total['taux'].' %' }}</div><span class="tendance neutre">{{ pluriel($total['gagnees'], 'gagnée(s),') }} {{ pluriel($total['perdues'], 'perdue(s)') }}</span></div>
   <div class="kpi sombre"><p class="etiquette">Chiffre d'affaires gagné</p><div class="chiffre">{{ fmt($total['ca']) }} <small>USD</small></div><span class="tendance neutre">opportunités gagnées</span></div>
   <div class="kpi"><p class="etiquette">Prévisionnel pondéré</p><div class="chiffre">{{ fmt($previsionnel) }} <small>USD</small></div><span class="tendance neutre">montant × probabilité</span></div>
 </div>
@@ -35,13 +35,13 @@
         <div class="etape">
           <span>{{ $e['etape'] }} <span class="note">· {{ $e['nombre'] }}</span></span>
           <span class="piste" role="img" aria-label="{{ $e['etape'] }} : {{ fmt($e['valeur']) }} USD"><span style="width: {{ round(100 * $e['valeur'] / $maxEtape) }}%; background: {{ $teintes[$e['etape']] ?? '#0B1F3A' }}"></span></span>
-          <span class="n">{{ fmt($e['valeur']) }} $</span>
+          <span class="n">{{ fmt($e['valeur']) }} USD</span>
         </div>
       @endforeach
     </div>
     <div class="bilan-etapes">
-      <span><span class="badge ok">Gagné</span> {{ $gagne['nombre'] }} · <b>{{ fmt($gagne['valeur']) }} $</b></span>
-      <span><span class="badge danger">Perdu</span> {{ $perdu['nombre'] }} · <b>{{ fmt($perdu['valeur']) }} $</b></span>
+      <span><span class="badge ok">Gagné</span> {{ $gagne['nombre'] }} · <b>{{ fmt($gagne['valeur']) }} USD</b></span>
+      <span><span class="badge danger">Perdu</span> {{ $perdu['nombre'] }} · <b>{{ fmt($perdu['valeur']) }} USD</b></span>
     </div>
   </section>
   <section class="carte">

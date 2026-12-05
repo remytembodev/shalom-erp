@@ -31,7 +31,7 @@
         <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/stock/mouvements">Réinitialiser</a><button class="btn clair petit">Appliquer</button></div>
       </div>
     </details>
-    <span class="note">{{ $mouvements->total() }} mouvement(s)</span>
+    <span class="note">{{ pluriel($mouvements->total(), 'mouvement(s)') }}</span>
   </form>
   @if (count($filtres))
   <div class="filtres-pastilles no-print" aria-label="Filtres actifs">

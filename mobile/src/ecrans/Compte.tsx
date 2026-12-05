@@ -1,7 +1,7 @@
 // Mon compte : identité, connexion par empreinte, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser } from '../api';
+import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser, pluriel } from '../api';
 import { activerEmpreinte, compteEmpreinte, desactiverEmpreinte, empreinteDisponible } from '../empreinte';
 import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
 
@@ -38,7 +38,7 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
     const r = await synchroniser();
     setFile(await fileAttente());
     setCharge(false);
-    onMessage(r.envoyees ? `${r.envoyees} saisie(s) envoyée(s).` : 'Aucune saisie envoyée : toujours pas de réseau ?');
+    onMessage(r.envoyees ? pluriel(r.envoyees, 'saisie(s) envoyée(s).') : 'Aucune saisie envoyée : toujours pas de réseau ?');
   }
 
   return (

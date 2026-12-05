@@ -26,8 +26,11 @@ class DeploiementTest extends TestCase
 
         $this->postJson('/api/deploiement', [], ['X-Deploy-Token' => 'un-jeton-de-test-assez-long-123'])->assertOk()->assertJsonPath('ok', true);
         // Utilisable aussi depuis un navigateur, pour une installation manuelle
-        $this->getJson('/api/deploiement?jeton=mauvais')->assertNotFound();
-        $this->getJson('/api/deploiement?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertJsonPath('migrations.0', 'INFO  Nothing to migrate.');
+        // Le jeton ne passe plus dans l'adresse : la page demande la phrase, envoyée par formulaire
+        $this->get('/api/deploiement?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertSee('ne se met plus dans l')->assertSee('type="password"', false);
+        $this->post('/api/deploiement?jeton=un-jeton-de-test-assez-long-123')->assertNotFound();
+        $this->post('/api/deploiement', ['jeton' => 'mauvais'])->assertNotFound();
+        $this->post('/api/deploiement', ['jeton' => 'un-jeton-de-test-assez-long-123'])->assertOk()->assertSee('Mise à jour terminée');
         $this->assertDatabaseHas('categories', ['nom' => 'Loyer']);
         // Le récapitulatif part une seule fois par jour, au premier appel après 7 h
         $this->travelTo(today()->setTime(6, 30));

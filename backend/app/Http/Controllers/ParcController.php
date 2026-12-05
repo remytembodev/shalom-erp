@@ -87,7 +87,7 @@ class ParcController extends Controller
         }
         $n = Equipement::whereIn('id', $d['ajouter'] ?? [])->where('tiers_id', $contrat->tiers_id)->update(['contrat_id' => $contrat->id]);
 
-        return back()->with('ok', ! empty($d['retirer']) ? 'Équipement retiré du contrat.' : "{$n} équipement(s) ajouté(s) au contrat.");
+        return back()->with('ok', ! empty($d['retirer']) ? 'Équipement retiré du contrat.' : pluriel($n, 'équipement(s) ajouté(s) au contrat.'));
     }
 
     /** Crée tout de suite la prochaine visite préventive (sans attendre la tâche du matin). POST /maintenance/contrats/{contrat}/visite */

@@ -15,7 +15,7 @@
   $ton = fn ($f) => match (true) { $f->enRetard() => 'danger', $f->statut() === 'Payée' => 'ok', $f->statut() === 'Partielle' => 'alerte', $f->statut() === 'Soldée par avoir' => 'info', default => '' };
 @endphp
 <div class="entete">
-  <div><h1>Factures clients</h1><p>{{ $factures->total() }} facture(s) dans la sélection</p></div>
+  <div><h1>Factures clients</h1><p>{{ pluriel($factures->total(), 'facture(s) dans la sélection') }}</p></div>
   <div class="actions">
     <a class="btn clair" href="/factures?{{ http_build_query(request()->except('page') + ['format' => 'csv']) }}"><x-icone nom="telecharger" taille="18" />Exporter</a>
     @if (auth()->user()->peut('tresorerie', 'w'))<a class="btn or" href="/factures/nouvelle"><x-icone nom="plus" taille="18" trait="2.25" />Nouvelle facture</a>@endif
@@ -28,7 +28,7 @@
   <div class="kpi {{ $loop->first ? 'sombre' : '' }}">
     <p class="etiquette">Reste à encaisser · {{ $t->devise }}</p>
     <div class="chiffre">{{ fmt($t->reste) }} <small>{{ $t->devise }}</small></div>
-    <span class="tendance neutre">{{ $t->nombre }} facture(s) · facturé {{ fmt($t->facture) }} · encaissé {{ fmt($t->encaisse) }}</span>
+    <span class="tendance neutre">{{ pluriel($t->nombre, 'facture(s)') }} · facturé {{ fmt($t->facture) }} · encaissé {{ fmt($t->encaisse) }}</span>
   </div>
   @endforeach
 </div>

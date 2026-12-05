@@ -1,7 +1,7 @@
 // Calendrier, recherche globale, Gantt et charge par personne
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { api, aujourdhui, peut } from '../api';
+import { api, aujourdhui, peut, pluriel } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Cible } from '../nav';
 import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
@@ -193,7 +193,7 @@ export function Charge({ aller }: { aller: Aller }) {
       {donnees.personnes.map((p: any) => (
         <Carte key={p.id}>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{p.nom}</T><Badge ton={p.retard.length ? 'danger' : 'ok'} texte={p.retard.length ? `${p.retard.length} en retard` : 'Aucun retard'} /></View>
-          <Note>{p.role} · {p.ouvertes} tâche(s) ouverte(s){p.sans_date ? `, dont ${p.sans_date} sans date` : ''}</Note>
+          <Note>{p.role} · {pluriel(p.ouvertes, 'tâche(s) ouverte(s)')}{p.sans_date ? `, dont ${p.sans_date} sans date` : ''}</Note>
           <Note>Heures saisies : {String(p.heures_semaine).replace('.', ',')} cette semaine · {String(p.heures_mois).replace('.', ',')} ce mois</Note>
           {p.retard.map((t: any) => (
             <Carte key={`r${t.id}`} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 6, marginBottom: 0, backgroundColor: C.dangerFond }}>
@@ -202,7 +202,7 @@ export function Charge({ aller }: { aller: Aller }) {
           ))}
           {donnees.semaines.map((libelle: string, i: number) => p.semaines[i].length > 0 && (
             <View key={libelle} style={{ marginTop: 8 }}>
-              <Note>{libelle} : {p.semaines[i].length} tâche(s){p.semaines[i].length > 5 ? ' — semaine chargée' : ''}</Note>
+              <Note>{libelle} : {pluriel(p.semaines[i].length, 'tâche(s)')}{p.semaines[i].length > 5 ? ' — semaine chargée' : ''}</Note>
               {p.semaines[i].map((t: any) => (
                 <Carte key={t.id} onPress={() => aller({ nom: 'tache', id: t.id })} style={{ padding: 8, marginTop: 4, marginBottom: 0 }}><T>{t.titre} <T style={{ color: C.doux }}>— {t.projet}</T></T></Carte>
               ))}

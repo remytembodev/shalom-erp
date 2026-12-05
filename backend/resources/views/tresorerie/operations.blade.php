@@ -34,7 +34,7 @@
         <div class="actions fin" style="margin-top:16px"><a class="btn clair petit" href="/tresorerie/operations">Réinitialiser</a><button class="btn clair petit">Appliquer</button></div>
       </div>
     </details>
-    <span class="note">{{ $ops->total() }} opération(s)</span>
+    <span class="note">{{ pluriel($ops->total(), 'opération(s)') }}</span>
   </form>
   @if (count($filtres))
   <div class="filtres-pastilles no-print" aria-label="Filtres actifs">

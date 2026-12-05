@@ -36,7 +36,7 @@
     @if ($c->montant > 0)
     @php $aFacturer = $c->periodesAFacturer(); [$prochaineDebut, $prochaineFin] = $c->prochainePeriode(); @endphp
     <h3>Facturation</h3>
-    <p style="margin-top:0">@if ($aFacturer)<span class="badge alerte">{{ $aFacturer }} période(s) à facturer</span> à partir du {{ jour($prochaineDebut) }}.@else À jour : prochaine période du {{ jour($prochaineDebut) }} au {{ jour($prochaineFin) }}.@endif</p>
+    <p style="margin-top:0">@if ($aFacturer)<span class="badge alerte">{{ pluriel($aFacturer, 'période(s) à') }} facturer</span> à partir du {{ jour($prochaineDebut) }}.@else À jour : prochaine période du {{ jour($prochaineDebut) }} au {{ jour($prochaineFin) }}.@endif</p>
     @foreach ($c->factures->sortByDesc('periode_debut') as $f)<p style="margin:0 0 6px"><a href="/factures/{{ $f->id }}">{{ $f->numero }}</a>@if ($f->periode_debut) · du {{ jour($f->periode_debut) }} au {{ jour($f->periode_fin) }}@else · {{ jour($f->date) }}@endif · {{ fmt($f->total, $f->devise) }}@if ($f->annulee) <span class="badge">annulée</span>@endif</p>@endforeach
     @endif
   </section>

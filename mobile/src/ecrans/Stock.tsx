@@ -38,7 +38,7 @@ export function ListeStock({ aller, version }: { aller: Aller; version: number }
               {a.rupture ? <Badge ton="danger" texte="Rupture" /> : a.alerte ? <Badge ton="alerte" texte="Sous le seuil" /> : null}
             </View>
           </View>
-          {donnees?.couts && <Note>Coût moyen {fmt(a.cmp)} $ · valeur {fmt(a.valeur)} $</Note>}
+          {donnees?.couts && <Note>Coût moyen {fmt(a.cmp)} USD · valeur {fmt(a.valeur)} USD</Note>}
         </Carte>
       )} />
   );
@@ -93,7 +93,7 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
         <T style={{ color: '#fff', fontFamily: P.titre, fontSize: 18, marginVertical: 4 }}>{a.nom}</T>
         <T style={[s.chiffre, { color: '#fff', fontSize: 30 }]}>{qte(a.quantite)} <T style={{ color: C.orSurBleu, fontSize: 15, fontFamily: P.texteGras }}>{a.unite}</T></T>
         <T style={{ color: C.menuTexte, fontSize: 13 }}>{a.seuil > 0 ? `Seuil d'alerte : ${qte(a.seuil)}` : "Pas de seuil d'alerte"}{a.emplacement ? ` · ${a.emplacement}` : ''}</T>
-        {a.couts && <T style={{ color: C.menuTexte, fontSize: 13, marginTop: 4 }}>Coût moyen {fmt(a.cmp)} $ · valeur {fmt(a.valeur)} $</T>}
+        {a.couts && <T style={{ color: C.menuTexte, fontSize: 13, marginTop: 4 }}>Coût moyen {fmt(a.cmp)} USD · valeur {fmt(a.valeur)} USD</T>}
         {(a.rupture || a.alerte) && <View style={{ marginTop: 8 }}><Badge ton={a.rupture ? 'danger' : 'alerte'} texte={a.rupture ? 'Rupture de stock' : 'Sous le seuil'} /></View>}
       </Carte>
 

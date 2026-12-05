@@ -23,6 +23,8 @@ class Erp
         'seuil_validation_usd' => '200', 'taux_defaut' => '2800', 'delai_paiement_jours' => '30',
         // Conditions commerciales par défaut (modifiables par client) : acompte à la commande, validité des devis
         'acompte_pct' => '30', 'validite_devis_jours' => '30',
+        // Catégorie de recette des encaissements de factures (vide : « Prestations de services », sinon la première recette)
+        'categorie_encaissement' => '',
         // Séparation des tâches sur les dépenses : par défaut, on ne décaisse ni sa propre demande ni une demande qu'on a approuvée
         'caissier_decaisse_sa_demande' => '0', 'valideur_peut_decaisser' => '0',
         // Contrôle des décaissements directs (hors demandes) : pièce justificative exigée
@@ -62,6 +64,17 @@ class Erp
     {
         Parametre::updateOrCreate(['cle' => $cle], ['valeur' => $valeur]);
         self::$cache = null;
+    }
+
+    /** Nombre suivi du texte accordé : chaque « (s) » devient « s » au-delà de 1, disparaît sinon (« 1 tâche », « 4 tâches »). */
+    public static function pluriel(int|float $n, string $texte): string
+    {
+        return self::fmtEntier($n).' '.str_replace('(s)', abs($n) >= 2 ? 's' : '', $texte);
+    }
+
+    private static function fmtEntier(int|float $n): string
+    {
+        return number_format($n, 0, ',', ' ');
     }
 
     /** Taux USD → CDF applicable à une date : dernier taux saisi, sinon taux par défaut. */

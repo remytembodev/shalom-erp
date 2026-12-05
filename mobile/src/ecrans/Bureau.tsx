@@ -72,7 +72,7 @@ export function Pipeline({ aller, version }: { aller: Aller; version: number }) 
         <View key={e.etape} style={{ marginBottom: 8 }}>
           <View style={[s.ligne, { marginBottom: 8 }]}>
             <T style={{ fontFamily: P.titre, fontSize: 16 }}>{e.etape} <T style={{ color: C.texte2, fontSize: 14 }}>· {e.nombre}</T></T>
-            <T style={{ fontFamily: P.texteGras, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} $</T>
+            <T style={{ fontFamily: P.texteGras, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} USD</T>
           </View>
           {e.opportunites.length === 0 && <View style={{ marginBottom: 10 }}><Note>Aucune opportunité.</Note></View>}
           {e.opportunites.map((o: any) => (

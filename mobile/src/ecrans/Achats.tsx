@@ -2,7 +2,7 @@
 // nouvelle commande avec autant de lignes que nécessaire, facture fournisseur rapprochée de la commande.
 import React, { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, lireNombre } from '../api';
+import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, lireNombre, pluriel } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, Note, Onglets, P, Segment, T, Titre, s, vibrer } from '../ui';
@@ -121,7 +121,7 @@ function Fournisseurs({ aller, version, segment }: { aller: Aller; version: numb
           <Note>{[t.contact, t.secteur].filter(Boolean).join(' · ') || 'Fournisseur'}</Note>
           {(t.en_cours > 0 || t.a_payer.length > 0) && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {t.en_cours > 0 && <Badge ton="marque" texte={`${t.en_cours} commande(s) en cours`} />}
+              {t.en_cours > 0 && <Badge ton="marque" texte={pluriel(t.en_cours, 'commande(s) en cours')} />}
               {t.a_payer.length > 0 && <Badge ton="alerte" texte={`À payer : ${parDevise(t.a_payer)}`} />}
             </View>
           )}

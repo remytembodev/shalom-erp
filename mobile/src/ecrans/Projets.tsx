@@ -1,7 +1,7 @@
 // Projets : liste des projets visibles et fiche d'un projet (tâches, jalons, chiffres selon les droits, ajout de tâches pour le chef du projet).
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { api, dansJours, envoyerOuDifferer, fmt, jour } from '../api';
+import { api, dansJours, envoyerOuDifferer, fmt, jour, pluriel } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, Barre, Bouton, Carte, Champ, Chargement, Choix, Message, Note, T, Titre, s } from '../ui';
@@ -20,7 +20,7 @@ export function ListeProjets({ aller, version }: { aller: Aller; version: number
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{p.nom}</T><Badge ton={TON[p.statut] ?? 'neutre'} texte={p.statut} /></View>
           <Note>{[p.client, p.fin ? 'fin prévue ' + jour(p.fin) : null].filter(Boolean).join(' · ')}</Note>
           <Barre pct={p.avancement} />
-          <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={`${p.retards} tâche(s) en retard`} />}</View>
+          <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={pluriel(p.retards, 'tâche(s) en retard')} />}</View>
         </Carte>
       )} />
   );

@@ -1,7 +1,7 @@
 // Tableau de bord mobile : raccourcis selon les droits, période, alertes, trésorerie, relances, tâches, pipeline, projets.
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { fmt, jour, peut } from '../api';
+import { fmt, jour, peut, pluriel } from '../api';
 import { Aller, Onglet } from '../nav';
 import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
 
@@ -53,7 +53,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
       {t && (
         <Carte>
           <Titre>Soldes par compte</Titre>
-          {t.nb_en_retard > 0 && <View style={{ marginTop: 6 }}><Badge ton="danger" texte={`${t.nb_en_retard} facture(s) en retard : ${fmt(t.en_retard_usd, 'USD')}`} /></View>}
+          {t.nb_en_retard > 0 && <View style={{ marginTop: 6 }}><Badge ton="danger" texte={`${pluriel(t.nb_en_retard, 'facture(s) en retard')} : ${fmt(t.en_retard_usd, 'USD')}`} /></View>}
           <View style={{ marginTop: 10 }}>
             {t.comptes.map((c: any) => (
               <View key={c.id} style={[s.ligne, { paddingVertical: 4 }]}>
@@ -114,7 +114,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
             <View key={'f' + c.id} style={{ marginTop: 6 }}><Badge ton={c.echu ? 'danger' : 'alerte'} texte={`${c.reference} · ${c.client} : ${c.echu ? 'échu le' : 'échéance le'} ${jour(c.date_fin)}`} /></View>
           ))}
           {d.maintenance.a_facturer.map((c: any) => (
-            <View key={'a' + c.id} style={{ marginTop: 6 }}><Badge ton="alerte" texte={`${c.reference} · ${c.client} : ${c.periodes} période(s) à facturer`} /></View>
+            <View key={'a' + c.id} style={{ marginTop: 6 }}><Badge ton="alerte" texte={`${c.reference} · ${c.client} : ${pluriel(c.periodes, 'période(s) à facturer')}`} /></View>
           ))}
         </Carte>
       )}
@@ -143,7 +143,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
               <View key={e.etape} style={{ paddingVertical: 5 }}>
                 <View style={s.ligne}>
                   <T style={{ fontSize: 14 }}>{e.etape} <T style={{ fontSize: 13, color: C.texte2 }}>· {e.nombre}</T></T>
-                  <T style={{ fontSize: 14, fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} $</T>
+                  <T style={{ fontSize: 14, fontFamily: P.texteMoyen, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} USD</T>
                 </View>
                 <View style={{ height: 8, borderRadius: 4, backgroundColor: C.traitFin, marginTop: 5, overflow: 'hidden' }}>
                   <View style={{ width: `${Math.round(100 * e.valeur_usd / max)}%`, height: '100%', borderRadius: 4, backgroundColor: teintes[i] ?? C.bleu }} />
@@ -153,8 +153,8 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
           })()}
           <View style={{ flexDirection: 'row', gap: 24, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.traitFin }}>
             <View><Note>Conversion</Note><T style={{ fontFamily: P.titre, fontSize: 17 }}>{d.pipeline.taux_conversion === null ? '—' : d.pipeline.taux_conversion + ' %'}</T></View>
-            <View><Note>Gagné · {libelle}</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: C.ok, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.gagne_periode_usd ?? 0)} $</T></View>
-            <View><Note>Prévisionnel pondéré</Note><T style={{ fontFamily: P.titre, fontSize: 17, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.previsionnel_usd)} $</T></View>
+            <View><Note>Gagné · {libelle}</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: C.ok, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.gagne_periode_usd ?? 0)} USD</T></View>
+            <View><Note>Prévisionnel pondéré</Note><T style={{ fontFamily: P.titre, fontSize: 17, fontVariant: ['tabular-nums'] }}>{fmt(d.pipeline.previsionnel_usd)} USD</T></View>
           </View>
         </Carte>
       )}
@@ -167,7 +167,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
               <T style={s.gras}>{p.nom}</T>
               <Note>{p.client}</Note>
               <Barre pct={p.avancement} />
-              <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={`${p.retards} tâche(s) en retard`} />}</View>
+              <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={pluriel(p.retards, 'tâche(s) en retard')} />}</View>
               {p.alerte_budget && <View style={{ marginTop: 4 }}><Badge ton={p.alerte_budget === 'depasse' ? 'danger' : 'alerte'} texte={p.alerte_budget === 'depasse' ? 'Budget dépassé' : 'Budget à 80 %'} /></View>}
             </Carte>
           ))}

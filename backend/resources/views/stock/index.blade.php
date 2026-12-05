@@ -24,11 +24,11 @@
 @include('stock._onglets')
 
 <div class="kpis">
-  @if ($couts)<div class="kpi sombre"><p class="etiquette">Valeur du stock</p><div class="chiffre">{{ fmt($kpi['valeur']) }} <small>USD</small></div><span class="tendance neutre">{{ $kpi['nombre'] }} article(s) actif(s)</span></div>
+  @if ($couts)<div class="kpi sombre"><p class="etiquette">Valeur du stock</p><div class="chiffre">{{ fmt($kpi['valeur']) }} <small>USD</small></div><span class="tendance neutre">{{ pluriel($kpi['nombre'], 'article(s) actif(s)') }}</span></div>
   @else<div class="kpi sombre"><p class="etiquette">Articles actifs</p><div class="chiffre">{{ $kpi['nombre'] }}</div><span class="tendance neutre">en stock ou à commander</span></div>@endif
   <a class="kpi" href="/stock?vue=alerte" style="text-decoration:none;color:inherit"><p class="etiquette">Sous le seuil d'alerte</p><div class="chiffre">{{ $kpi['alerte'] }}</div><span class="tendance {{ $kpi['alerte'] ? 'mauvais' : 'neutre' }}">{{ $kpi['alerte'] ? 'à réapprovisionner' : 'aucun article' }}</span></a>
   <a class="kpi" href="/stock?vue=rupture" style="text-decoration:none;color:inherit"><p class="etiquette">En rupture</p><div class="chiffre">{{ $kpi['rupture'] }}</div><span class="tendance {{ $kpi['rupture'] ? 'mauvais' : 'neutre' }}">{{ $kpi['rupture'] ? 'stock à zéro' : 'aucune rupture' }}</span></a>
-  @if ($couts)<a class="kpi" href="/stock/mouvements?du={{ today()->startOfMonth()->toDateString() }}" style="text-decoration:none;color:inherit"><p class="etiquette">Ce mois</p><div class="chiffre" style="font-size:1.15rem">+ {{ fmt($kpi['entrees_mois']) }} <small>entrées</small></div><span class="tendance neutre">− {{ fmt($kpi['sorties_mois']) }} $ sortis vers les chantiers</span></a>@endif
+  @if ($couts)<a class="kpi" href="/stock/mouvements?du={{ today()->startOfMonth()->toDateString() }}" style="text-decoration:none;color:inherit"><p class="etiquette">Ce mois</p><div class="chiffre" style="font-size:1.15rem">+ {{ fmt($kpi['entrees_mois']) }} <small>entrées</small></div><span class="tendance neutre">− {{ fmt($kpi['sorties_mois']) }} USD sortis vers les chantiers</span></a>@endif
 </div>
 
 <div class="carte liste">

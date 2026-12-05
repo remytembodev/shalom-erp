@@ -67,7 +67,7 @@
           <span class="note">· {{ $t->responsable?->name ?? 'non attribuée' }}{{ $t->echeance ? ' · '.jour($t->echeance) : '' }}</span>
           @if ($t->enRetard())<span class="badge danger">En retard</span>@endif @if ($t->bloquee())<span class="badge">En attente d'une autre tâche</span>@endif @if ($t->priorite === 'Haute')<span class="badge alerte">Priorité haute</span>@endif</span>
         @if ($modifiable || $t->responsable_id === $u->id)
-        <select name="statut" style="width:auto">@foreach (\App\Models\Tache::STATUTS as $s)<option @selected($t->statut === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair petit">OK</button>
+        <select name="statut" style="width:auto" data-enregistrer aria-label="Statut de « {{ $t->titre }} »">@foreach (\App\Models\Tache::STATUTS as $s)<option @selected($t->statut === $s)>{{ $s }}</option>@endforeach</select><noscript><button class="btn clair petit">Enregistrer</button></noscript>
         @else <span class="badge {{ $t->statut === 'Terminé' ? 'ok' : '' }}">{{ $t->statut }}</span>
         @endif
       </form>

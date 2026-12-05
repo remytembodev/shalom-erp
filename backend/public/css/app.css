@@ -729,3 +729,9 @@ input.invalide { border-color: var(--danger) !important; }
 
 /* Montant négatif mis en évidence (marge, résultat) */
 .chiffre.negatif { color: var(--danger, #b3261e); }
+
+/* Tableau de bord : alertes regroupées en un seul bloc */
+.message.a-traiter { align-items: flex-start; }
+.message.a-traiter ul { margin: 6px 0 0; padding-left: 18px; }
+.message.a-traiter li { margin: 2px 0; }
+.etat-enregistrement { margin-left: 8px; font-size: .82rem; }

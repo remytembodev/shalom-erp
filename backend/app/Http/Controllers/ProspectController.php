@@ -99,7 +99,7 @@ class ProspectController extends Controller
         }
         Erp::journal('Import de prospects', 'tiers', null, "{$ajoutes} ajoutés, {$ignores} doublons ignorés");
 
-        return back()->with('ok', "{$ajoutes} prospect(s) importé(s), {$ignores} doublon(s) ignoré(s).");
+        return back()->with('ok', pluriel($ajoutes, 'prospect(s) importé(s)').', '.pluriel($ignores, 'doublon(s) ignoré(s).'));
     }
 
     /** Cherche les fiches existantes de même nom ou même téléphone. */

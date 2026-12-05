@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Projets : liste, fiche, tâches, phases, jalons, budget, documents et modèles. */
 class ProjetController extends Controller
@@ -323,11 +324,12 @@ class ProjetController extends Controller
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Tache::STATUTS)]);
         $tache->load('precedente');
         if ($d['statut'] !== 'À faire' && $tache->precedente && $tache->precedente->statut !== 'Terminé') {
-            return back()->withErrors(['statut' => "Cette tâche dépend de « {$tache->precedente->titre} », qui n'est pas terminée."]);
+            throw ValidationException::withMessages(['statut' => "Cette tâche dépend de « {$tache->precedente->titre} », qui n'est pas terminée."]);
         }
         $tache->update($d);
 
-        return back()->with('ok', 'Tâche mise à jour.');
+        // Depuis la fiche projet, le statut part sans recharger la page
+        return $r->expectsJson() ? response()->json(['message' => 'Tâche mise à jour.', 'statut' => $tache->statut]) : back()->with('ok', 'Tâche mise à jour.');
     }
 
     /**
