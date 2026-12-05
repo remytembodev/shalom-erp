@@ -18,6 +18,16 @@ class Operation extends Model
 
     public const MODES = ['Espèces', 'Virement', 'Chèque', 'Mobile money'];
 
+    protected static function booted(): void
+    {
+        // Paiement, remboursement, annulation ou rétablissement : la facture tient à jour son montant encaissé
+        static::saved(function (Operation $o) {
+            if ($o->facture_id) {
+                Facture::find($o->facture_id)?->recalculer();
+            }
+        });
+    }
+
     protected $casts = ['date' => 'date', 'montant' => 'float', 'montant_usd' => 'float', 'montant_facture' => 'float', 'annulee' => 'boolean', 'rapproche_le' => 'date'];
 
     // --- Relations ---

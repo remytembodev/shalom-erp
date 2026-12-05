@@ -32,8 +32,7 @@ class Notifications
         }
 
         if ($u->peut('tresorerie')) {
-            $retard = Facture::with('tiers')->where('annulee', false)->whereDate('echeance', '<', today())->orderBy('echeance')->limit(20)->get()
-                ->filter->enRetard()->take(4);
+            $retard = Facture::with('tiers')->auStatut('En retard')->orderBy('echeance')->limit(4)->get();
             foreach ($retard as $f) {
                 $liste[] = [
                     'groupe' => 'Retards', 'ton' => 'danger', 'icone' => 'facture', 'url' => '/factures/'.$f->id,

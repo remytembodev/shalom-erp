@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\MessageErp;
+use App\Models\Avoir;
 use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Operation;
@@ -26,6 +27,21 @@ class PdfController extends Controller
     public static function facturePdf(Facture $f): string
     {
         return Pdf::loadView('pdf.facture', ['f' => $f->load(['lignes', 'tiers', 'projet'])])->setPaper('a4')->output();
+    }
+
+    /** PDF d'un avoir (note de crédit), à remettre au client. */
+    public static function avoirPdf(Avoir $a): string
+    {
+        return Pdf::loadView('pdf.avoir', ['a' => $a->load(['facture.tiers'])])->setPaper('a4')->output();
+    }
+
+    /**
+     * PDF d'un avoir.
+     * GET /avoirs/{avoir}/pdf
+     */
+    public function avoir(Avoir $avoir)
+    {
+        return self::telecharger(self::avoirPdf($avoir), "Avoir-{$avoir->numero}.pdf");
     }
 
     /** Réponse HTTP qui affiche un PDF dans le navigateur. */

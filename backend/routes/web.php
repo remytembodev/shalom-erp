@@ -125,11 +125,15 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::post('/factures', [FactureController::class, 'store']);
             Route::post('/factures/{facture}/paiements', [FactureController::class, 'paiement']);
             Route::post('/factures/{facture}/annuler', [FactureController::class, 'annuler'])->middleware('droit:admin');
+            Route::post('/factures/{facture}/avoirs', [FactureController::class, 'avoir']);
+            Route::post('/factures/{facture}/remboursements', [FactureController::class, 'rembourser']);
+            Route::post('/avoirs/{avoir}/annuler', [FactureController::class, 'annulerAvoir'])->middleware('droit:admin');
             Route::post('/factures/{facture}/envoyer', [PdfController::class, 'envoyerFacture']);
             Route::post('/demandes/{demande}/payer', [DemandeController::class, 'payer']);
         });
         Route::get('/factures/{facture}', [FactureController::class, 'show']);
         Route::get('/factures/{facture}/pdf', [PdfController::class, 'facture']);
+        Route::get('/avoirs/{avoir}/pdf', [PdfController::class, 'avoir']);
     });
 
     // --- Demandes de dépense ---

@@ -87,7 +87,7 @@ class PlanningController extends Controller
         }
         // Les échéances de factures sont le travail de ceux qui encaissent
         if ($u->peut('tresorerie', $miennes ? 'w' : 'r')) {
-            Facture::with('tiers')->where('annulee', false)->whereBetween('echeance', [$du, $au])->get()->filter(fn ($f) => $f->reste() > 0.005)
+            Facture::with('tiers')->aEncaisser()->whereBetween('echeance', [$du, $au])->get()
                 ->each(fn ($f) => $ajouter($f->echeance, 'Facture', "{$f->numero} — {$f->tiers->nom}", "/factures/{$f->id}", $f->enRetard() ? 'danger' : 'alerte'));
         }
 

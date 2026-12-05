@@ -118,7 +118,7 @@ class EnvoyerRappels extends Command
     private function blocsFinance(): array
     {
         $b = [];
-        $retards = Facture::with('tiers')->where('annulee', false)->where('echeance', '<', today())->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $retards = Facture::with('tiers')->aEncaisser()->where('echeance', '<', today())->get();
         if ($retards->isNotEmpty()) {
             $b['Factures en retard'] = $retards->map(fn ($f) => "{$f->numero} — {$f->tiers->nom} : ".Erp::fmt($f->reste(), $f->devise).' (échue le '.$f->echeance->format('d/m/Y').')')->values()->all();
         }

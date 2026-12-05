@@ -57,7 +57,7 @@ class TresorerieController extends Controller
         $mois = array_reverse($mois);
         $courant = $mois[5];
         $precedent = $mois[4];
-        $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $impayees = Facture::aEncaisser()->get();
 
         return view('tresorerie.index', $listes + [
             'total' => $total, 'mois' => $mois, 'courant' => $courant, 'precedent' => $precedent,
@@ -251,7 +251,7 @@ class TresorerieController extends Controller
      */
     public function echeancier()
     {
-        $factures = Facture::with('tiers')->where('annulee', false)->orderBy('echeance')->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $factures = Facture::with('tiers')->aEncaisser()->orderBy('echeance')->get();
         $tranche = function ($f) {
             $j = $f->echeance->diffInDays(today(), false);
 
@@ -307,7 +307,7 @@ class TresorerieController extends Controller
     public static function previsionnelDonnees(): array
     {
         $solde = round(Compte::all()->sum(fn ($c) => Erp::versUsd($c->solde(), $c->devise)), 2);
-        $factures = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $factures = Facture::aEncaisser()->get();
         $dettes = Dette::where('payee', false)->get();
         $demandes = round(Demande::where('statut', 'Approuvée')->get()->sum(fn ($d) => Erp::versUsd($d->montant, $d->devise)), 2);
         $charges = round(Charge::where('actif', true)->get()->sum(fn ($c) => Erp::versUsd($c->montant, $c->devise)), 2);

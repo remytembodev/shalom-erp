@@ -53,7 +53,7 @@ class TableauDeBord
             ]);
             $mois = fn ($debut, $fin, $sens) => round((float) Operation::reelles()->where('sens', $sens)->whereDate('date', '>=', $debut)->whereDate('date', '<=', $fin)->sum('montant_usd'), 2);
             [$m0, $m1] = self::bornes($periode);
-            $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+            $impayees = Facture::aEncaisser()->get();
             $d['tresorerie'] = [
                 'comptes' => $comptes->all(), 'total_usd' => round($comptes->sum('solde_usd'), 2),
                 'entrees_mois' => $mois(...[...$m0, 'entree']), 'sorties_mois' => $mois(...[...$m0, 'sortie']),

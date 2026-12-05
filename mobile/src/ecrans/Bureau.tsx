@@ -175,7 +175,7 @@ export function ModifierProspect({ id, origines, onTermine }: { id: number; orig
 
 // --- Factures ---
 
-const TON_FACTURE: Record<string, 'ok' | 'alerte' | 'danger' | 'neutre'> = { Payée: 'ok', Partielle: 'alerte', Impayée: 'neutre', Annulée: 'neutre' };
+const TON_FACTURE: Record<string, 'ok' | 'alerte' | 'danger' | 'neutre'> = { Payée: 'ok', 'Soldée par avoir': 'ok', Partielle: 'alerte', Impayée: 'neutre', Annulée: 'neutre' };
 
 /** Factures à encaisser, en retard ou toutes. */
 export function ListeFactures({ aller, version }: { aller: Aller; version: number }) {

@@ -38,7 +38,7 @@ class CorrectionController extends Controller
     public function retablirFacture(Facture $facture)
     {
         abort_unless($facture->annulee, 422, "Cette facture n'est pas annulée.");
-        $facture->update(['annulee' => false]);
+        $facture->update(['annulee' => false, 'motif_annulation' => null]);
         if ($facture->jalon_id) {
             Jalon::whereKey($facture->jalon_id)->whereNull('facture_id')->update(['facture_id' => $facture->id]);
         }

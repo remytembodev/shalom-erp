@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Avoir;
 use App\Models\Compte;
 use App\Models\ContratMaintenance;
 use App\Models\Devis;
@@ -11,6 +12,7 @@ use App\Models\Jalon;
 use App\Models\Operation;
 use App\Models\Projet;
 use App\Models\Tiers;
+use App\Support\Avoirs;
 use App\Support\Caisse;
 use App\Support\Erp;
 use App\Support\Vente;
@@ -19,16 +21,64 @@ use Illuminate\Http\Request;
 /** Factures clients et encaissements. */
 class FactureController extends Controller
 {
+    /** Vues de la liste des factures (onglets), dans l'ordre d'affichage. */
+    public const VUES = ['Toutes', 'Impayée', 'Partielle', 'En retard', 'Payée', 'Soldée par avoir', 'Annulée'];
+
+    /** Factures filtrées par la recherche et les filtres de l'écran (sans le statut). */
+    private function filtre(Request $r)
+    {
+        return Facture::query()
+            ->when($r->filled('q'), function ($q) use ($r) {
+                $comme = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($r->q)).'%';
+                $q->where(fn ($w) => $w->where('numero', 'like', $comme)->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', $comme)));
+            })
+            ->when($r->filled('client'), fn ($q) => $q->where('tiers_id', $r->integer('client')))
+            ->when(in_array($r->devise, ['USD', 'CDF'], true), fn ($q) => $q->where('devise', $r->devise))
+            ->when($r->date('du'), fn ($q, $du) => $q->whereDate('date', '>=', $du))
+            ->when($r->date('au'), fn ($q, $au) => $q->whereDate('date', '<=', $au));
+    }
+
     /**
-     * Liste des factures, filtrable par statut (payée, en retard…).
+     * Liste des factures : recherche (numéro, client), filtres client / devise / période, onglets par statut,
+     * totaux par devise de la sélection, pagination et export CSV. Tout est filtré et totalisé en base.
      * GET /factures
      */
     public function index(Request $r)
     {
-        $factures = Facture::with('tiers')->orderByDesc('id')->get()
-            ->when($r->filled('statut'), fn ($c) => $c->filter(fn ($f) => $f->statut() === $r->statut));
+        $vue = in_array($r->statut, self::VUES, true) ? $r->statut : 'Toutes';
+        $requete = fn () => $this->filtre($r)->auStatut($vue === 'Toutes' ? null : $vue);
 
-        return view('tresorerie.factures', ['factures' => $factures]);
+        if ($r->query('format') === 'csv') {
+            $factures = $requete()->with('tiers')->orderBy('date')->orderBy('id')->get();
+
+            return response()->streamDownload(function () use ($factures) {
+                $f = fopen('php://output', 'w');
+                fwrite($f, "\u{FEFF}");
+                fputcsv($f, ['Numéro', 'Date', 'Échéance', 'Client', 'Devise', 'Total TTC', 'Avoirs', 'Encaissé', 'Reste', 'Statut', 'En retard'], ';');
+                $n = fn ($v) => number_format($v, 2, ',', '');
+                foreach ($factures as $x) {
+                    fputcsv($f, [$x->numero, $x->date->format('d/m/Y'), $x->echeance->format('d/m/Y'), $x->tiers?->nom, $x->devise,
+                        $n($x->total), $n($x->montant_avoirs), $n($x->paye()), $n($x->reste()), $x->statut(), $x->enRetard() ? 'Oui' : ''], ';');
+                }
+                fclose($f);
+            }, 'factures.csv', ['Content-Type' => 'text/csv; charset=utf-8']);
+        }
+
+        // Nombre de factures par onglet, avec la recherche et les filtres en cours
+        $compteurs = collect(self::VUES)->mapWithKeys(fn ($v) => [$v => $this->filtre($r)->auStatut($v === 'Toutes' ? null : $v)->count()]);
+
+        // Totaux de la sélection par devise (les factures annulées ne comptent pas)
+        $reste = 'total - montant_avoirs - montant_paye';
+        $totaux = $requete()->where('annulee', false)->groupBy('devise')->orderBy('devise')
+            ->selectRaw("devise, COUNT(*) AS nombre, SUM(total - montant_avoirs) AS facture, SUM(montant_paye) AS encaisse,
+                SUM(CASE WHEN $reste > 0 THEN $reste ELSE 0 END) AS reste")
+            ->get();
+
+        return view('tresorerie.factures', [
+            'factures' => $requete()->with('tiers')->orderByDesc('date')->orderByDesc('id')->paginate(40)->withQueryString(),
+            'vue' => $vue, 'compteurs' => $compteurs, 'totaux' => $totaux,
+            'clients' => Tiers::whereIn('id', Facture::select('tiers_id'))->orderBy('nom')->get(['id', 'nom']),
+        ]);
     }
 
     /** Facture préremplie depuis un devis accepté ou un jalon de projet, ou facture libre. */
@@ -111,9 +161,9 @@ class FactureController extends Controller
      */
     public function show(Facture $facture)
     {
-        $facture->load(['lignes', 'tiers', 'projet']);
+        $facture->load(['lignes', 'tiers', 'projet', 'avoirs.user']);
 
-        return view('tresorerie.facture', ['f' => $facture, 'paiements' => $facture->paiements()->with('compte')->orderBy('date')->get(), 'comptes' => Compte::orderBy('nom')->get()]);
+        return view('tresorerie.facture', ['f' => $facture, 'paiements' => $facture->paiements()->with('compte')->orderBy('date')->orderBy('id')->get(), 'comptes' => Compte::orderBy('nom')->get()]);
     }
 
     /**
@@ -131,17 +181,66 @@ class FactureController extends Controller
     }
 
     /**
-     * Annule une facture sans paiement et libère le jalon associé.
+     * Annule une facture sans paiement et libère le jalon associé. Le motif est obligatoire :
+     * il est conservé sur la facture et au journal (une facture numérotée ne disparaît jamais).
      * POST /factures/{facture}/annuler
      */
-    public function annuler(Facture $facture)
+    public function annuler(Request $r, Facture $facture)
     {
-        abort_if($facture->paye() > 0, 422, 'Annulez d\'abord les paiements reçus sur cette facture.');
-        $facture->update(['annulee' => true]);
+        $d = $r->validate(['motif' => 'required|string|min:3|max:250'], ['motif.required' => 'Indiquez le motif de l\'annulation.']);
+        if ($facture->annulee) {
+            return back()->withErrors(['motif' => 'Cette facture est déjà annulée.']);
+        }
+        if ($facture->paye() > 0.005) {
+            return back()->withErrors(['motif' => 'Des paiements ont été reçus sur cette facture : annulez-les d\'abord, ou émettez un avoir.']);
+        }
+        $facture->update(['annulee' => true, 'motif_annulation' => $d['motif']]);
         Jalon::where('facture_id', $facture->id)->update(['facture_id' => null]);
-        Erp::journal('Annulation de facture', 'facture', $facture->id, $facture->numero);
+        Erp::journal('Annulation de facture', 'facture', $facture->id, "{$facture->numero} — {$d['motif']}");
 
         return back()->with('ok', 'Facture annulée.');
+    }
+
+    /**
+     * Émet un avoir qui réduit la facture (remise après coup, prestation non rendue, erreur de prix).
+     * POST /factures/{facture}/avoirs
+     */
+    public function avoir(Request $r, Facture $facture)
+    {
+        $d = $r->validate(['montant' => 'required', 'motif' => 'required|string|min:3|max:250', 'date' => 'required|date|before_or_equal:today'],
+            ['motif.required' => 'Indiquez le motif de l\'avoir : il figure sur le document remis au client.']);
+        $avoir = Avoirs::emettre($facture, Erp::nombre($d['montant']), $d['motif'], $d['date']);
+        $message = "Avoir {$avoir->numero} émis.";
+        if (($trop = $facture->fresh()->tropPercu()) > 0) {
+            $message .= ' Le client a payé '.Erp::fmt($trop, $facture->devise).' de trop : vous pouvez le rembourser depuis cette page.';
+        }
+
+        return redirect("/factures/{$facture->id}")->with('ok', $message)->with('avoir', $avoir->id);
+    }
+
+    /**
+     * Rembourse au client le trop-perçu (après un avoir sur une facture déjà payée).
+     * POST /factures/{facture}/remboursements
+     */
+    public function rembourser(Request $r, Facture $facture)
+    {
+        $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'montant' => 'required', 'date' => 'required|date|before_or_equal:today',
+            'mode' => 'nullable|in:'.implode(',', Operation::MODES)]);
+        Avoirs::rembourser($facture, Compte::find($d['compte_id']), Erp::nombre($d['montant']), $d['date'], $d['mode'] ?? null);
+
+        return redirect("/factures/{$facture->id}")->with('ok', 'Remboursement enregistré en sortie de caisse.');
+    }
+
+    /**
+     * Annule un avoir (administrateur, motif obligatoire) : la facture redevient due d'autant.
+     * POST /avoirs/{avoir}/annuler
+     */
+    public function annulerAvoir(Request $r, Avoir $avoir)
+    {
+        $d = $r->validate(['motif' => 'required|string|min:3|max:250'], ['motif.required' => 'Indiquez le motif de l\'annulation.']);
+        Avoirs::annuler($avoir, $d['motif']);
+
+        return back()->with('ok', "Avoir {$avoir->numero} annulé.");
     }
 
     /**

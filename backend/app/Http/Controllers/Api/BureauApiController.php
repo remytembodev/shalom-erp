@@ -157,13 +157,17 @@ class BureauApiController extends Controller
     public function factures(Request $r)
     {
         $vue = $r->query('vue', 'impayees');
-        $factures = Facture::with('tiers')->orderByDesc('id')->limit(300)->get()
-            ->filter(fn ($f) => match ($vue) {
-                'impayees' => $f->reste() > 0.005, 'retard' => $f->enRetard(), default => true
+        // Filtre et recherche en base : un vieil impayé reste trouvable, quel que soit le nombre de factures
+        $factures = Facture::with('tiers')
+            ->when($vue === 'impayees', fn ($q) => $q->aEncaisser())
+            ->when($vue === 'retard', fn ($q) => $q->auStatut('En retard'))
+            ->when($r->filled('q'), function ($q) use ($r) {
+                $comme = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($r->q)).'%';
+                $q->where(fn ($w) => $w->where('numero', 'like', $comme)->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', $comme)));
             })
-            ->when($r->filled('q'), fn ($c) => $c->filter(fn ($f) => mb_stripos($f->numero.' '.$f->tiers?->nom, trim($r->q)) !== false));
+            ->orderByDesc('id')->limit(100)->get();
 
-        return $factures->take(100)->map(fn ($f) => self::facture($f))->values();
+        return $factures->map(fn ($f) => self::facture($f))->values();
     }
 
     /**

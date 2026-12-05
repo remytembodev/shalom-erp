@@ -33,10 +33,14 @@ class Erp
 
     private static ?array $cache = null;
 
+    /** Taux déjà lus pendant la requête, par date. */
+    private static array $taux = [];
+
     /** Vide le cache des paramètres (entre deux tests, ou après une modification directe en base). */
     public static function oublier(): void
     {
         self::$cache = null;
+        self::$taux = [];
     }
 
     /** Tous les paramètres de l'entreprise (valeurs par défaut + base), mis en cache pour la requête. */
@@ -61,9 +65,13 @@ class Erp
     /** Taux USD → CDF applicable à une date : dernier taux saisi, sinon taux par défaut. */
     public static function taux(?string $date = null): float
     {
-        $t = Taux::whereDate('date', '<=', $date ?? today()->toDateString())->orderByDesc('date')->value('usd_cdf');
+        $date = substr($date ?? today()->toDateString(), 0, 10);
 
-        return (float) ($t ?: (self::param('taux_defaut') ?: 2800));
+        return self::$taux[$date] ??= (function () use ($date) {
+            $t = Taux::whereDate('date', '<=', $date)->orderByDesc('date')->value('usd_cdf');
+
+            return (float) ($t ?: (self::param('taux_defaut') ?: 2800));
+        })();
     }
 
     /** Convertit un montant en USD au taux du jour (ou d'une date). */
