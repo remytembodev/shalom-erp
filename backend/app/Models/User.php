@@ -38,6 +38,13 @@ class User extends Authenticatable
     }
 
     /** Vrai si le profil a le droit demandé : peut('stock') pour lire, peut('stock', 'w') pour modifier. */
+    /** Coupe l'accès de tous ses téléphones : jetons de session et clés de connexion par empreinte. */
+    public function revoquerAppareils(): void
+    {
+        $this->tokens()->delete();
+        CleBiometrique::where('user_id', $this->id)->delete();
+    }
+
     /** Administrateur : seul à pouvoir corriger après coup (annulations, retours en arrière, suppressions). */
     public function estAdmin(): bool
     {

@@ -30,6 +30,12 @@ class Erp
 
     private static ?array $cache = null;
 
+    /** Vide le cache des paramètres (entre deux tests, ou après une modification directe en base). */
+    public static function oublier(): void
+    {
+        self::$cache = null;
+    }
+
     /** Tous les paramètres de l'entreprise (valeurs par défaut + base), mis en cache pour la requête. */
     public static function params(): array
     {

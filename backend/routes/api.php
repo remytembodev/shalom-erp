@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
+use App\Http\Controllers\Api\InterventionApiController;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
+use App\Http\Controllers\BiometrieController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\DeploiementController;
 use App\Http\Controllers\FichierController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\SanteController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
+Route::post('/connexion/empreinte', [BiometrieController::class, 'connexion'])->middleware('throttle:10,1');
 
 // Surveillance de disponibilité (sans session ni connexion). Pas de limiteur : ses compteurs sont en base
 // et l'adresse doit répondre proprement même quand la base est en panne.
@@ -27,6 +30,9 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [M::class, 'deconnexion']);
     Route::get('/moi', [M::class, 'moi']);
+    // Connexion par empreinte digitale : activer ou désactiver sur ce téléphone
+    Route::post('/biometrie/activer', [BiometrieController::class, 'activer'])->middleware('throttle:10,1');
+    Route::post('/biometrie/desactiver', [BiometrieController::class, 'desactiver']);
     // Notifications push : jeton Expo du téléphone
     Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
     Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);
@@ -71,6 +77,13 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
     Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
     Route::post('/taches/{tache}/photos', [M::class, 'photoTache'])->middleware('throttle:30,1');
+    // Interventions de maintenance (le technicien les voit même sans le module ; contrôle dans le contrôleur)
+    Route::get('/interventions', [InterventionApiController::class, 'index']);
+    Route::get('/interventions/{intervention}', [InterventionApiController::class, 'show']);
+    Route::post('/interventions/{intervention}/demarrer', [InterventionApiController::class, 'demarrer']);
+    Route::post('/interventions/{intervention}/terminer', [InterventionApiController::class, 'terminer']);
+    Route::post('/interventions/{intervention}/signature', [InterventionApiController::class, 'signature'])->middleware('throttle:20,1');
+    Route::post('/interventions/{intervention}/photos', [InterventionApiController::class, 'photo'])->middleware('throttle:30,1');
     Route::get('/documents/{document}', [FichierController::class, 'document']);
 
     Route::middleware('droit:courrier')->group(function () {

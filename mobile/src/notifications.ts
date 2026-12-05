@@ -11,7 +11,7 @@ import type { Ecran } from './nav';
 const CLE_JETON = 'shalom_jeton_push';
 
 // Application ouverte : la notification s'affiche quand même (bandeau et liste)
-Notifications.setNotificationHandler({
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
@@ -55,14 +55,19 @@ export async function retirerNotifications(): Promise<void> {
 /** Écran à ouvrir pour une notification touchée ; à défaut, la liste des notifications. */
 export function ecranDeNotification(r: Notifications.NotificationResponse): Ecran {
   const cible = (r.notification.request.content.data as any)?.cible;
-  return cible && ['tache', 'projet', 'prospect', 'courrier'].includes(cible.nom) && Number.isInteger(cible.id)
+  return cible && ['tache', 'projet', 'prospect', 'courrier', 'intervention'].includes(cible.nom) && Number.isInteger(cible.id)
     ? { nom: cible.nom, id: cible.id } : { nom: 'notifications' };
 }
 
 /** Écoute les notifications touchées (y compris celle qui a ouvert l'application). Renvoie la fonction d'arrêt. */
 export function surNotificationTouchee(ouvrir: (e: Ecran) => void): () => void {
-  const derniere = Notifications.getLastNotificationResponse();
-  if (derniere) ouvrir(ecranDeNotification(derniere));
-  const abonnement = Notifications.addNotificationResponseReceivedListener((r) => ouvrir(ecranDeNotification(r)));
-  return () => abonnement.remove();
+  if (Platform.OS === 'web') return () => {}; // pas de notification push dans la version web de l'application
+  try {
+    const derniere = Notifications.getLastNotificationResponse();
+    if (derniere) ouvrir(ecranDeNotification(derniere));
+    const abonnement = Notifications.addNotificationResponseReceivedListener((r) => ouvrir(ecranDeNotification(r)));
+    return () => abonnement.remove();
+  } catch {
+    return () => {};
+  }
 }

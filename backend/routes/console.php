@@ -3,6 +3,9 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
+// Visites préventives des contrats de maintenance de la semaine, créées avant le récapitulatif du matin
+Schedule::command('erp:visites')->dailyAt('06:30');
+
 // Récapitulatif quotidien par e-mail, chaque matin à 7 h (heure de l'application, APP_TIMEZONE)
 Schedule::command('erp:rappels')->dailyAt('07:00');
 

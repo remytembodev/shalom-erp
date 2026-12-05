@@ -51,6 +51,18 @@
           "color": "#F28705",
           "defaultChannel": "defaut"
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Ekenge Pilote utilise Face ID pour vous connecter sans saisir votre mot de passe."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Ekenge Pilote utilise Face ID pour protéger votre clé de connexion."
+        }
       ]
     ]
   }

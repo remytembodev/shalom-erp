@@ -22,6 +22,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {peut('tresorerie') && <Raccourci icone="file-text" libelle="Factures" onPress={() => aller({ nom: 'factures' })} />}
         {peut('courrier') && !onglets.includes('courrier') && <Raccourci icone="mail" libelle="Courrier" onPress={() => aller({ nom: 'courriers' })} />}
         {peut('stock') && !onglets.includes('stock') && <Raccourci icone="package" libelle="Stock" onPress={() => aller({ nom: 'stock' })} />}
+        {(peut('maintenance') || (d.mes_interventions ?? []).length > 0) && !onglets.includes('interventions') && <Raccourci icone="tool" libelle="Interventions" onPress={() => aller({ nom: 'interventions' })} />}
         <Raccourci icone="search" libelle="Rechercher" onPress={() => aller({ nom: 'recherche' })} />
       </View>
       {(t || d.pipeline) && (
@@ -83,6 +84,39 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         })}
         </View>
       </Carte>}
+
+      {(d.mes_interventions ?? []).length > 0 && (
+        <Carte>
+          <Titre>Mes interventions</Titre>
+          {d.mes_interventions.map((x: any) => (
+            <Carte key={x.id} onPress={() => aller({ nom: 'intervention', id: x.id })} style={{ marginBottom: 8, padding: 10 }}>
+              <T style={s.gras}>{x.client}</T>
+              <Note>{x.titre}</Note>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                {x.urgente && <Badge ton="danger" texte="Urgent" />}
+                <Badge ton={x.retard ? 'danger' : 'neutre'} texte={`${x.statut}${x.date_prevue ? ' · ' + jour(x.date_prevue.slice(0, 10)) + ' ' + x.date_prevue.slice(11, 16) : ''}`} />
+              </View>
+            </Carte>
+          ))}
+        </Carte>
+      )}
+
+      {d.maintenance && (d.maintenance.en_retard > 0 || d.maintenance.delais_depasses > 0 || d.maintenance.contrats_fin.length > 0 || d.maintenance.a_facturer.length > 0) && (
+        <Carte onPress={() => aller({ nom: 'interventions' })}>
+          <Titre>Maintenance</Titre>
+          <View style={{ flexDirection: 'row', gap: 24, marginTop: 8 }}>
+            <View><Note>Ouvertes</Note><T style={{ fontFamily: P.titre, fontSize: 17 }}>{d.maintenance.ouvertes}</T></View>
+            <View><Note>En retard</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: d.maintenance.en_retard ? C.danger : C.texte }}>{d.maintenance.en_retard}</T></View>
+            <View><Note>Délai dépassé</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: d.maintenance.delais_depasses ? C.danger : C.texte }}>{d.maintenance.delais_depasses}</T></View>
+          </View>
+          {d.maintenance.contrats_fin.map((c: any) => (
+            <View key={'f' + c.id} style={{ marginTop: 6 }}><Badge ton={c.echu ? 'danger' : 'alerte'} texte={`${c.reference} · ${c.client} : ${c.echu ? 'échu le' : 'échéance le'} ${jour(c.date_fin)}`} /></View>
+          ))}
+          {d.maintenance.a_facturer.map((c: any) => (
+            <View key={'a' + c.id} style={{ marginTop: 6 }}><Badge ton="alerte" texte={`${c.reference} · ${c.client} : ${c.periodes} période(s) à facturer`} /></View>
+          ))}
+        </Carte>
+      )}
 
       {d.mes_taches.length > 0 && (
         <Carte>

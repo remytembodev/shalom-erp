@@ -29,6 +29,8 @@ class Permissions
         'valider' => ['Validation des dépenses', 'Voir toutes les demandes et les approuver ou les rejeter.', 'oui', false],
         'stock' => ['Stock', 'Articles, quantités et mouvements de stock.', 'niveaux', false],
         'couts_stock' => ['Prix et valeur du stock', "Prix d'achat, coût moyen et valeur du stock.", 'lecture', false],
+        'maintenance' => ['Maintenance et SAV', "Contrats de maintenance, parc d'équipements chez les clients, interventions et bons signés. Une intervention reste toujours accessible au technicien à qui elle est confiée.", 'niveaux', true],
+        'achats' => ['Achats et fournisseurs', 'Fiches fournisseurs, bons de commande, réceptions de marchandise et factures fournisseur (qui créent les dettes à payer).', 'niveaux', false],
         'courrier' => ['Courrier', 'Lecture : seulement les courriers confiés à la personne ou à son service. Écriture : tout le registre (hors confidentiel).', 'niveaux', false],
     ];
 
@@ -47,6 +49,9 @@ class Permissions
             'tresorerie' => ['niveau' => 'lecture'], 'demandes' => ['niveau' => 'oui'], 'valider' => ['niveau' => 'oui'],
             // La direction contrôle le stock, elle ne le manipule pas
             'stock' => ['niveau' => 'lecture'], 'couts_stock' => ['niveau' => 'lecture'], 'courrier' => ['niveau' => 'ecriture'],
+            'maintenance' => ['niveau' => 'ecriture', 'portee' => 'tout'],
+            // Pour l'instant réservé à la direction
+            'achats' => ['niveau' => 'ecriture'],
         ],
         'commercial' => [
             // Ses propres clients (et les prospects pas encore attribués), ses propres chiffres
@@ -54,12 +59,18 @@ class Permissions
             'projets' => ['niveau' => 'lecture', 'portee' => 'miens'], 'finances_projets' => self::A, 'charge' => self::A,
             'tresorerie' => self::A, 'demandes' => self::A, 'valider' => self::A,
             'stock' => self::A, 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
+            // Les contrats et le parc de ses propres clients
+            'maintenance' => ['niveau' => 'lecture', 'portee' => 'miens'],
+            'achats' => self::A,
         ],
         'financier' => [
             'prospects' => self::A, 'rapports_commerciaux' => self::A,
             'projets' => ['niveau' => 'lecture', 'portee' => 'tout'], 'finances_projets' => ['niveau' => 'lecture'], 'charge' => self::A,
             'tresorerie' => ['niveau' => 'ecriture'], 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
             'stock' => ['niveau' => 'ecriture'], 'couts_stock' => ['niveau' => 'lecture'], 'courrier' => ['niveau' => 'lecture'],
+            // Pour facturer les contrats et les dépannages
+            'maintenance' => ['niveau' => 'lecture', 'portee' => 'tout'],
+            'achats' => self::A,
         ],
         'chef_projet' => [
             // Les projets qu'il dirige ou sur lesquels il a des tâches
@@ -68,17 +79,26 @@ class Permissions
             'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
             // Sort le matériel pour ses chantiers, sans voir les prix d'achat
             'stock' => ['niveau' => 'ecriture'], 'couts_stock' => self::A, 'courrier' => ['niveau' => 'lecture'],
+            // Responsable technique : planifie les visites et les dépannages
+            'maintenance' => ['niveau' => 'ecriture', 'portee' => 'tout'],
+            'achats' => self::A,
         ],
         'technicien' => [
             // Uniquement les tâches qui lui sont confiées (accès accordé tâche par tâche, sans le module Projets)
             'prospects' => self::A, 'rapports_commerciaux' => self::A, 'projets' => self::A, 'finances_projets' => self::A, 'charge' => self::A,
             'calendrier_equipe' => self::A, 'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
             'stock' => self::A, 'couts_stock' => self::A, 'courrier' => self::A,
+            // Seulement les interventions qui lui sont confiées (accès accordé intervention par intervention)
+            'maintenance' => self::A,
+            'achats' => self::A,
         ],
         'secretariat' => [
             'prospects' => self::A, 'rapports_commerciaux' => self::A, 'projets' => self::A, 'finances_projets' => self::A, 'charge' => self::A,
             'tresorerie' => self::A, 'demandes' => ['niveau' => 'oui'], 'valider' => self::A,
             'stock' => self::A, 'couts_stock' => self::A, 'courrier' => ['niveau' => 'ecriture'],
+            // Reçoit les appels de panne : enregistre les dépannages
+            'maintenance' => ['niveau' => 'ecriture', 'portee' => 'tout'],
+            'achats' => self::A,
         ],
     ];
 

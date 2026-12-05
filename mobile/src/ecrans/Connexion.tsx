@@ -1,8 +1,10 @@
-// Écran de connexion : identifiant, mot de passe et code 2FA si demandé (le serveur est fixe).
-import React, { useState } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+// Écran de connexion : empreinte digitale si elle est activée sur ce téléphone, sinon identifiant, mot de passe
+// et code 2FA si demandé (le serveur est fixe).
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { connecter, ErreurApi, SERVEUR, Session } from '../api';
+import { activerEmpreinte, compteEmpreinte, CompteEmpreinte, connecterAvecEmpreinte, empreinteDisponible } from '../empreinte';
 import { Bouton, C, Champ, Icone, Message, P, T } from '../ui';
 
 
@@ -15,12 +17,44 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
   const [charge, setCharge] = useState(false);
   const [code, setCode] = useState('');
   const [codeRequis, setCodeRequis] = useState(false);
+  // Empreinte activée sur ce téléphone : on la propose d'emblée (le formulaire reste accessible)
+  const [compte, setCompte] = useState<CompteEmpreinte | null>(null);
+  const [avecMotDePasse, setAvecMotDePasse] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const c = (await empreinteDisponible()) ? await compteEmpreinte() : null;
+      setCompte(c);
+      if (c && !message) parEmpreinte();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function parEmpreinte() {
+    setErreur(null); setCharge(true);
+    try {
+      const s = await connecterAvecEmpreinte();
+      if (s) onConnecte(s);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Connexion impossible.');
+      setCompte(await compteEmpreinte()); // l'empreinte a pu être retirée (clé invalide)
+    } finally { setCharge(false); }
+  }
+
+  /** Après une connexion par mot de passe : propose une fois d'activer l'empreinte sur ce téléphone. */
+  async function proposerEmpreinte(s: Session) {
+    if (compte || !(await empreinteDisponible())) return onConnecte(s);
+    Alert.alert('Connexion par empreinte', 'La prochaine fois, vous connecter avec votre empreinte plutôt qu\'avec votre mot de passe ?', [
+      { text: 'Plus tard', style: 'cancel', onPress: () => onConnecte(s) },
+      { text: 'Activer', onPress: async () => { await activerEmpreinte(s).catch(() => {}); onConnecte(s); } },
+    ], { cancelable: false });
+  }
 
   async function valider() {
     if (!email.trim() || !mdp) { setErreur('Renseignez votre adresse e-mail et votre mot de passe.'); return; }
     if (codeRequis && !code.trim()) { setErreur("Saisissez le code de votre application d'authentification."); return; }
     setCharge(true); setErreur(null);
-    try { onConnecte(await connecter(email.trim(), mdp, codeRequis ? code.trim() : undefined)); }
+    try { await proposerEmpreinte(await connecter(email.trim(), mdp, codeRequis ? code.trim() : undefined)); }
     catch (e) {
       if (e instanceof ErreurApi && e.donnees?.code_requis) {
         // Le premier refus « code requis » n'est pas une erreur : on affiche simplement le champ
@@ -56,7 +90,15 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
             {codeRequis && <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>Code à 6 chiffres ou code de secours.</T>}
             <Message texte={erreur ?? message ?? null} ton={erreur ? 'danger' : 'alerte'} />
 
-            {!codeRequis && (
+            {compte && !avecMotDePasse && !codeRequis && (
+              <View style={{ gap: 10, marginBottom: 8 }}>
+                <Bouton titre="Se connecter avec l'empreinte" icone="unlock" onPress={parEmpreinte} charge={charge} />
+                <Pressable onPress={() => { setAvecMotDePasse(true); setEmail(compte.email); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+                  <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Utiliser le mot de passe</T>
+                </Pressable>
+              </View>
+            )}
+            {(!compte || avecMotDePasse) && !codeRequis && (
               <>
                 <Champ libelle="Adresse e-mail" icone="mail" placeholder="Votre adresse e-mail professionnelle" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="username" />
                 <View>
@@ -72,9 +114,11 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
               <Champ libelle="Code de vérification" icone="shield" placeholder="123 456" value={code} onChangeText={setCode} keyboardType="number-pad" autoFocus autoComplete="one-time-code" textContentType="oneTimeCode" onSubmitEditing={valider} />
             )}
 
-            <View style={{ marginTop: 4 }}>
-              <Bouton titre={codeRequis ? 'Valider le code' : 'Se connecter'} onPress={valider} charge={charge} />
-            </View>
+            {(!compte || avecMotDePasse || codeRequis) && (
+              <View style={{ marginTop: 4 }}>
+                <Bouton titre={codeRequis ? 'Valider le code' : 'Se connecter'} onPress={valider} charge={charge} />
+              </View>
+            )}
             {codeRequis && (
               <Pressable onPress={() => { setCodeRequis(false); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
                 <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Revenir à l'identifiant</T>

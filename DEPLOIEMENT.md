@@ -57,7 +57,7 @@ Dans le LWS Panel, créez une tâche planifiée (cron) qui appelle **une fois pa
 https://app.shalomekenge.com/api/planificateur?jeton=VOTRE-PHRASE
 ```
 
-Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une seule fois par jour.
+Le récapitulatif par e-mail et WhatsApp part au premier appel après 7 h, une seule fois par jour. Le même appel crée les visites préventives des contrats de maintenance de la semaine à venir.
 
 ## Autre méthode : installation manuelle, sans GitHub Actions
 

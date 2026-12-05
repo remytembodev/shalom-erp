@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=20">
+<link rel="stylesheet" href="/css/app.css?v=22">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -57,10 +57,21 @@
     }
     $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => $liens];
   }
+  if ($u->peut('achats')) {
+    $aRecevoir = \App\Models\BonCommande::whereIn('statut', \App\Models\BonCommande::A_RECEVOIR)->whereDate('livraison_prevue', '<', today())->count();
+    $lienAchats = ['/achats', 'chariot', 'Achats et fournisseurs', request()->is('achats', 'achats/*'), $aRecevoir, 'livraison en retard'];
+    if (($sections[count($sections) - 1]['cle'] ?? null) === 'finances') $sections[count($sections) - 1]['liens'][] = $lienAchats;
+    else $sections[] = ['cle' => 'finances', 'titre' => 'Finances', 'liens' => [$lienAchats]];
+  }
   $liens = [];
   if ($u->peut('projets')) {
     $liens[] = ['/projets', 'mallette', 'Projets', request()->is('projets', 'projets/*', 'taches/*') && ! request()->is('projets/charge')];
     if ($u->peut('charge')) $liens[] = ['/projets/charge', 'charge', 'Charge par personne', request()->is('projets/charge')];
+  }
+  // Maintenance : tout le module avec le droit, sinon les seules interventions confiées (technicien)
+  $mesInterventions = \App\Models\Intervention::where('technicien_id', $u->id)->whereIn('statut', \App\Models\Intervention::OUVERTES)->count();
+  if ($u->peut('maintenance') || $mesInterventions || \App\Models\Intervention::where('technicien_id', $u->id)->exists()) {
+    $liens[] = ['/maintenance', 'outil', 'Maintenance', request()->is('maintenance', 'maintenance/*', 'interventions/*'), $mesInterventions, 'à faire'];
   }
   if ($u->peut('stock')) {
     $alerteStock = $u->peut('stock', 'w') ? \App\Models\Article::where('actif', true)->where('seuil', '>', 0)->whereColumn('quantite', '<=', 'seuil')->count() : 0;
@@ -202,6 +213,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=12"></script>
+<script src="/js/app.js?v=17"></script>
 </body>
 </html>

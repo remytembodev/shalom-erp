@@ -67,6 +67,16 @@
       </a>
     @empty <p class="note">Aucune relance en attente.</p>
     @endforelse
+    @if ($mes_interventions)
+      <h3>Mes interventions</h3>
+      @foreach ($mes_interventions as $x)
+        <a href="/interventions/{{ $x['id'] }}" style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;text-decoration:none;color:inherit">
+          <x-icone nom="outil" taille="18" style="margin-top:2px;color:var(--texte-2)" />
+          <span style="flex-grow:1;min-width:0"><b style="display:block;font-weight:600">{{ $x['client'] }}</b><span class="note">{{ $x['titre'] }}</span></span>
+          <span class="badge {{ $x['retard'] || $x['urgente'] ? 'danger' : '' }}">{{ $x['urgente'] ? 'Urgent · ' : '' }}{{ $x['statut'] }}{{ $x['date_prevue'] ? ' · '.\Carbon\Carbon::parse($x['date_prevue'])->format('d/m H:i') : '' }}</span>
+        </a>
+      @endforeach
+    @endif
     @if ($mes_taches)
       <h3>Mes tâches</h3>
       @foreach ($mes_taches as $t)
@@ -93,6 +103,31 @@
       <div><div class="etiquette">Prévisionnel pondéré</div><div class="chiffre" style="font-size:1.15rem">{{ fmt($pipeline['previsionnel_usd']) }} USD</div></div>
       <div><div class="etiquette">Gagné · {{ mb_strtolower($periode_libelle) }}</div><div class="chiffre" style="font-size:1.15rem;color:var(--ok)">{{ fmt($pipeline['gagne_periode_usd']) }} USD</div></div>
     </div>
+  </section>
+  @endif
+
+  @if ($maintenance)
+  <section class="carte">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Maintenance</h2><a href="/maintenance" style="font-weight:600;font-size:.9rem">Interventions</a></div>
+    <div style="display:flex;flex-wrap:wrap;gap:28px">
+      <div><div class="etiquette">Ouvertes</div><div class="chiffre" style="font-size:1.15rem">{{ $maintenance['ouvertes'] }}</div></div>
+      <div><div class="etiquette">En retard</div><div class="chiffre" style="font-size:1.15rem;{{ $maintenance['en_retard'] ? 'color:var(--danger)' : '' }}">{{ $maintenance['en_retard'] }}</div></div>
+      <div><div class="etiquette">Délai promis dépassé</div><div class="chiffre" style="font-size:1.15rem;{{ $maintenance['delais_depasses'] ? 'color:var(--danger)' : '' }}">{{ $maintenance['delais_depasses'] }}</div></div>
+    </div>
+    @if ($maintenance['contrats_fin'])
+      <h3>Contrats à renouveler</h3>
+      @foreach ($maintenance['contrats_fin'] as $c)
+        <a href="/maintenance/contrats/{{ $c['id'] }}" style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;text-decoration:none;color:inherit"><span><b style="font-weight:600">{{ $c['reference'] }}</b> · {{ $c['client'] }}</span>
+          <span class="badge {{ $c['echu'] ? 'danger' : 'alerte' }}">{{ $c['echu'] ? 'Échu le' : 'Échéance le' }} {{ jour($c['date_fin']) }}</span></a>
+      @endforeach
+    @endif
+    @if ($maintenance['a_facturer'])
+      <h3>Contrats à facturer</h3>
+      @foreach ($maintenance['a_facturer'] as $c)
+        <a href="/maintenance/contrats/{{ $c['id'] }}" style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;text-decoration:none;color:inherit"><span><b style="font-weight:600">{{ $c['reference'] }}</b> · {{ $c['client'] }}</span>
+          <span class="badge alerte">{{ $c['periodes'] }} période(s)</span></a>
+      @endforeach
+    @endif
   </section>
   @endif
 

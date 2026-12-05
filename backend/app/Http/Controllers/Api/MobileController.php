@@ -15,6 +15,7 @@ use App\Models\CourrierAnnotation;
 use App\Models\Demande;
 use App\Models\Departement;
 use App\Models\Interaction;
+use App\Models\Intervention;
 use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tache;
@@ -41,6 +42,7 @@ class MobileController extends Controller
             'confidentialite' => Confidentialite::acceptee($u),
             // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
             'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists(),
+            'interventions' => $u->peut('maintenance') || Intervention::where('technicien_id', $u->id)->exists(),
             // Déconnexion de l'application après ce nombre de minutes sans activité
             'inactivite' => DeconnexionInactivite::minutes()];
     }
@@ -71,7 +73,13 @@ class MobileController extends Controller
         }
         Erp::journal('Connexion mobile', 'utilisateur', $u->id);
 
-        return ['token' => $u->createToken(mb_substr((string) $r->input('appareil', 'mobile'), 0, 60), ['*'], now()->addDays(30))->plainTextToken,
+        return self::sessionMobile($u, (string) $r->input('appareil', 'mobile'));
+    }
+
+    /** Ouvre une session mobile (jeton de 30 jours) ; partagé avec la connexion par empreinte. */
+    public static function sessionMobile(User $u, string $appareil): array
+    {
+        return ['token' => $u->createToken(mb_substr($appareil, 0, 60), ['*'], now()->addDays(30))->plainTextToken,
             'utilisateur' => self::profil($u), 'entreprise' => Erp::param('entreprise')];
     }
 

@@ -80,7 +80,7 @@ class AdminController extends Controller
         }
         $user->update($d + ['echecs' => 0, 'verrou_jusqua' => null]);
         if (! $d['actif'] || isset($d['password'])) {
-            $user->tokens()->delete();
+            $user->revoquerAppareils();
             DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $r->session()->getId())->delete();
         }
         Erp::journal('Modification d\'utilisateur', 'utilisateur', $user->id, "{$user->email} ({$user->role})".($d['actif'] ? '' : ' désactivé').($sensible ? ' · confirmé par mot de passe' : ''));
@@ -111,7 +111,7 @@ class AdminController extends Controller
     {
         abort_if($user->id === $r->user()->id, 422, 'Un administrateur ne peut pas réinitialiser sa propre double authentification.');
         DeuxFacteurs::desactiver($user);
-        $user->tokens()->delete();
+        $user->revoquerAppareils();
         DB::table('sessions')->where('user_id', $user->id)->delete();
         Erp::journal('Réinitialisation de la double authentification', 'utilisateur', $user->id, $user->email);
 
@@ -159,7 +159,7 @@ class AdminController extends Controller
         }
         // 2FA désormais exigée de tous : les téléphones connectés sans 2FA devront se reconnecter (et l'activer d'abord)
         if ($activation2fa) {
-            User::whereNull('deux_facteurs_actif_le')->each(fn ($u) => $u->tokens()->delete());
+            User::whereNull('deux_facteurs_actif_le')->each(fn ($u) => $u->revoquerAppareils());
             Erp::journal('Double authentification obligatoire pour tous');
         }
         Erp::journal('Modification des paramètres');

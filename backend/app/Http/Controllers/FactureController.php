@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Compte;
+use App\Models\ContratMaintenance;
 use App\Models\Devis;
 use App\Models\Facture;
+use App\Models\Intervention;
 use App\Models\Jalon;
 use App\Models\Operation;
 use App\Models\Projet;
@@ -32,12 +34,28 @@ class FactureController extends Controller
     /** Facture préremplie depuis un devis accepté ou un jalon de projet, ou facture libre. */
     public function create(Request $r)
     {
-        $pre = ['tiers_id' => null, 'devise' => 'USD', 'taxe_pct' => 0, 'projet_id' => null, 'devis_id' => null, 'jalon_id' => null, 'lignes' => []];
+        $pre = ['tiers_id' => null, 'devise' => 'USD', 'taxe_pct' => 0, 'projet_id' => null, 'devis_id' => null, 'jalon_id' => null,
+            'intervention_id' => null, 'contrat_id' => null, 'periode_debut' => null, 'periode_fin' => null, 'lignes' => []];
         if ($r->filled('jalon')) {
             $j = Jalon::with('projet')->findOrFail($r->jalon);
             abort_if($j->facture_id, 422, 'Ce jalon est déjà facturé.');
             $pre = array_merge($pre, ['tiers_id' => $j->projet->tiers_id, 'devise' => $j->projet->devise, 'projet_id' => $j->projet_id, 'jalon_id' => $j->id,
                 'lignes' => [['designation' => "{$j->projet->nom} — {$j->nom}", 'quantite' => 1, 'prix' => $j->montant]]]);
+        } elseif ($r->filled('intervention')) {
+            // Dépannage hors contrat et hors garantie : prix à compléter
+            $i = Intervention::with(['tiers', 'equipement'])->findOrFail($r->intervention);
+            abort_unless($i->facturable(), 422, "Cette intervention n'est pas à facturer (couverte, non terminée ou déjà facturée).");
+            $pre = array_merge($pre, ['tiers_id' => $i->tiers_id, 'intervention_id' => $i->id, 'lignes' => [
+                ['designation' => "Intervention {$i->numero} · {$i->titre}".($i->equipement ? ' ('.$i->equipement->libelle().')' : ''), 'quantite' => 1, 'prix' => 0],
+            ]]);
+        } elseif ($r->filled('contrat')) {
+            // Contrat de maintenance : la période qui suit la dernière facturée, au montant du contrat
+            $c = ContratMaintenance::findOrFail($r->contrat);
+            [$debut, $fin] = $c->prochainePeriode();
+            $pre = array_merge($pre, ['tiers_id' => $c->tiers_id, 'devise' => $c->devise, 'contrat_id' => $c->id,
+                'periode_debut' => $debut->toDateString(), 'periode_fin' => $fin->toDateString(), 'lignes' => [
+                    ['designation' => "Contrat de maintenance {$c->reference} · {$c->objet} · du {$debut->format('d/m/Y')} au {$fin->format('d/m/Y')}", 'quantite' => 1, 'prix' => $c->montant],
+                ]]);
         } elseif ($r->filled('devis')) {
             $d = Devis::with('lignes')->findOrFail($r->devis);
             $coef = 1 - $d->remise_pct / 100;
@@ -59,7 +77,19 @@ class FactureController extends Controller
             'tiers_id' => 'required|exists:tiers,id', 'devise' => 'required|in:USD,CDF', 'taxe_pct' => 'nullable|numeric|min:0|max:100',
             'date' => 'required|date', 'echeance' => 'required|date|after_or_equal:date', 'projet_id' => 'nullable|exists:projets,id',
             'devis_id' => 'nullable|exists:devis,id', 'jalon_id' => 'nullable|exists:jalons,id',
-        ]);
+            'intervention_id' => 'nullable|exists:interventions,id', 'contrat_id' => 'nullable|exists:contrats_maintenance,id',
+            'periode_debut' => 'nullable|required_with:contrat_id|date', 'periode_fin' => 'nullable|required_with:contrat_id|date|after_or_equal:periode_debut',
+        ], ['periode_debut.required_with' => 'Indiquez la période facturée du contrat.', 'periode_fin.required_with' => 'Indiquez la période facturée du contrat.']);
+        if (empty($d['contrat_id'])) {
+            unset($d['periode_debut'], $d['periode_fin']);
+        } elseif ($autre = Facture::where('contrat_id', $d['contrat_id'])->where('annulee', false)
+            ->where('periode_debut', '<=', $d['periode_fin'])->where('periode_fin', '>=', $d['periode_debut'])->first()) {
+            // Une période de contrat ne se facture qu'une fois
+            return back()->withInput()->withErrors(['periode_debut' => "Cette période est déjà facturée (facture {$autre->numero}, du {$autre->periode_debut->format('d/m/Y')} au {$autre->periode_fin->format('d/m/Y')})."]);
+        }
+        if (! empty($d['intervention_id']) && ! Intervention::find($d['intervention_id'])->facturable()) {
+            return back()->withErrors(['lignes' => 'Cette intervention est déjà facturée ou ne doit pas l\'être.']);
+        }
         $lignes = collect($r->input('lignes', []))->filter(fn ($l) => trim($l['designation'] ?? '') !== '')
             ->map(fn ($l) => ['designation' => mb_substr(trim($l['designation']), 0, 250), 'quantite' => Erp::nombre($l['quantite'] ?? 1) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0), 0)])->values()->all();
         if (! $lignes) {

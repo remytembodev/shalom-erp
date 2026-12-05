@@ -90,8 +90,8 @@ class Push
     /** Écran mobile correspondant à une page web, comme pour la liste des notifications de l'application. */
     public static function cible(string $chemin): ?array
     {
-        return preg_match('#^/(taches|projets|prospects|courriers)/(\d+)$#', $chemin, $m)
-            ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect', 'courriers' => 'courrier'][$m[1]], 'id' => (int) $m[2]] : null;
+        return preg_match('#^/(taches|projets|prospects|courriers|interventions)/(\d+)$#', $chemin, $m)
+            ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect', 'courriers' => 'courrier', 'interventions' => 'intervention'][$m[1]], 'id' => (int) $m[2]] : null;
     }
 
     /** Web Push : chiffré pour chaque navigateur ; un abonnement expiré (navigateur désinstallé…) est oublié. */
