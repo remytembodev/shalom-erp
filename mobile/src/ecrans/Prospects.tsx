@@ -5,25 +5,26 @@ import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } f
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { TiersResume } from '../types';
 
 /** Liste des prospects et clients avec recherche. */
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/prospects?q=${encodeURIComponent(recherche)}`), [recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<TiersResume[]>(() => api.get(`/prospects?q=${encodeURIComponent(recherche)}`), [recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou téléphone" libelle="Rechercher un prospect" />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune fiche ne correspond.</Note>}
-      {donnees?.map((t) => (
-        <Carte key={t.id} onPress={() => aller({ nom: 'prospect', id: t.id })}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune fiche ne correspond."
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou téléphone" libelle="Rechercher un prospect" />
+        <Message texte={erreur} />
+      </>}
+      rendu={(t) => (
+        <Carte onPress={() => aller({ nom: 'prospect', id: t.id })}>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{t.nom}</T><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
           <Note>{[t.contact, t.telephone, t.secteur].filter(Boolean).join(' · ') || 'Aucune coordonnée'}</Note>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

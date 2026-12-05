@@ -5,9 +5,11 @@ import { api, envoyerOuDifferer, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { ListeStock as ListeStockApi } from '../types';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
-const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
+const qte = (n: number | string) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
 
 const VUES = [{ cle: '', libelle: 'Tous' }, { cle: 'alerte', libelle: 'Sous le seuil' }, { cle: 'rupture', libelle: 'En rupture' }];
 
@@ -16,16 +18,16 @@ export function ListeStock({ aller, version }: { aller: Aller; version: number }
   const [vue, setVue] = useState('');
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/stock?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<ListeStockApi>(() => api.get(`/stock?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Article, référence, emplacement" libelle="Rechercher un article" />
-      <Onglets options={VUES.map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.articles.length === 0 && <Note>Aucun article.</Note>}
-      {donnees?.articles.map((a: any) => (
-        <Carte key={a.id} onPress={() => aller({ nom: 'article', id: a.id })} accessibilityLabel={`${a.nom}, ${qte(a.quantite)} ${a.unite} en stock`}>
+    <Liste donnees={donnees?.articles} charge={charge} recharger={recharger} vide="Aucun article."
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Article, référence, emplacement" libelle="Rechercher un article" />
+        <Onglets options={VUES.map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      rendu={(a) => (
+        <Carte onPress={() => aller({ nom: 'article', id: a.id })} accessibilityLabel={`${a.nom}, ${qte(a.quantite)} ${a.unite} en stock`}>
           <View style={s.ligne}>
             <View style={{ flex: 1 }}>
               <T style={s.gras} numberOfLines={2}>{a.nom}</T>
@@ -36,10 +38,9 @@ export function ListeStock({ aller, version }: { aller: Aller; version: number }
               {a.rupture ? <Badge ton="danger" texte="Rupture" /> : a.alerte ? <Badge ton="alerte" texte="Sous le seuil" /> : null}
             </View>
           </View>
-          {donnees.couts && <Note>Coût moyen {fmt(a.cmp)} $ · valeur {fmt(a.valeur)} $</Note>}
+          {donnees?.couts && <Note>Coût moyen {fmt(a.cmp)} $ · valeur {fmt(a.valeur)} $</Note>}
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

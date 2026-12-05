@@ -5,6 +5,8 @@ import { api, aujourdhui, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { FactureResume } from '../types';
 
 const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
 
@@ -182,22 +184,21 @@ export function ListeFactures({ aller, version }: { aller: Aller; version: numbe
   const [vue, setVue] = useState('impayees');
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/factures?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<FactureResume[]>(() => api.get(`/factures?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou client" libelle="Rechercher une facture" />
-      <Vues vues={[{ cle: 'impayees', libelle: 'À encaisser' }, { cle: 'retard', libelle: 'En retard' }, { cle: 'toutes', libelle: 'Toutes' }]} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune facture.</Note>}
-      {donnees?.map((f) => (
-        <Carte key={f.id} onPress={() => aller({ nom: 'facture', id: f.id })} accessibilityLabel={`Facture ${f.numero}, ${f.client}`}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune facture."
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou client" libelle="Rechercher une facture" />
+        <Vues vues={[{ cle: 'impayees', libelle: 'À encaisser' }, { cle: 'retard', libelle: 'En retard' }, { cle: 'toutes', libelle: 'Toutes' }]} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      rendu={(f) => (
+        <Carte onPress={() => aller({ nom: 'facture', id: f.id })} accessibilityLabel={`Facture ${f.numero}, ${f.client}`}>
           <View style={s.ligne}><T style={s.gras}>{f.numero}</T><Badge ton={f.retard ? 'danger' : TON_FACTURE[f.statut] ?? 'neutre'} texte={f.retard ? 'En retard' : f.statut} /></View>
           <T>{f.client}</T>
           <Note>Reste {fmt(f.reste, f.devise)} sur {fmt(f.total, f.devise)}{f.echeance ? ` · échéance ${jour(f.echeance)}` : ''}</Note>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

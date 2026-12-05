@@ -5,13 +5,15 @@ import { Image, Platform, Pressable, View } from 'react-native';
 import { api, envoyerOuDifferer, Fichier, fmt, jour, lireNombre, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, P, T, s } from '../ui';
+import { Badge, Bouton, C, Carte, Champ, Choix, Icone, Message, Note, P, T, s } from '../ui';
+import { Liste } from '../cadre';
+import { CompteTresorerie, Demande } from '../types';
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
 /** Demandes de dépense avec validation et décaissement selon les droits. */
 export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; version: number; onMessage: (m: string) => void }) {
-  const { donnees, erreur, charge, recharger } = useDonnees<any[]>(() => api.get('/demandes'), [version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<Demande[]>(() => api.get('/demandes'), [version]);
   const [occupe, setOccupe] = useState<number | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
@@ -19,7 +21,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
   const [motifRejet, setMotifRejet] = useState('');
   const [aPayer, setAPayer] = useState<number | null>(null);
   const [compte, setCompte] = useState<number | null>(null);
-  const { donnees: comptes } = useDonnees<any[]>(() => (peut('tresorerie', 'w') ? api.get('/comptes') : Promise.resolve([])), [version]);
+  const { donnees: comptes } = useDonnees<CompteTresorerie[]>(() => (peut('tresorerie', 'w') ? api.get('/comptes') : Promise.resolve([])), [version]);
 
   async function decaisser(id: number) {
     if (!compte) { setErreurAction('Choisissez le compte à débiter.'); return; }
@@ -41,12 +43,9 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 
 
   return (
-    <View>
-      <Message texte={erreur ?? erreurAction} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune demande.</Note>}
-      {donnees?.map((d) => (
-        <Carte key={d.id}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune demande." entete={<Message texte={erreur ?? erreurAction} />}
+      rendu={(d) => (
+        <Carte>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{fmt(d.montant, d.devise)}</T><Badge ton={TON[d.statut] ?? 'alerte'} texte={d.statut} /></View>
           <T>{d.motif}</T>
           {d.justificatif && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}><Icone nom="paperclip" taille={14} couleur={C.texte2} /><Note>Justificatif joint</Note></View>}
@@ -57,7 +56,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
           {d.statut === 'Approuvée' && d.decaissable && (aPayer === d.id ? (
             <View style={{ marginTop: 10 }}>
               <Choix libelle="Compte à débiter" mode="feuille" valeur={compte} onChange={setCompte}
-                options={(comptes ?? []).map((c: any) => ({ valeur: c.id, texte: `${c.nom} (${c.devise})`, detail: `Solde ${fmt(c.solde, c.devise)}` }))} />
+                options={(comptes ?? []).map((c) => ({ valeur: c.id, texte: `${c.nom} (${c.devise})`, detail: `Solde ${fmt(c.solde, c.devise)}` }))} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => { setAPayer(null); setCompte(null); }} /></View>
                 <View style={{ flex: 1 }}><Bouton titre="Décaisser" charge={occupe === d.id} onPress={() => decaisser(d.id)} /></View>
@@ -79,8 +78,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
             </View>
           ))}
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

@@ -5,26 +5,24 @@ import { api, dansJours, envoyerOuDifferer, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, Barre, Bouton, Carte, Champ, Chargement, Choix, Message, Note, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { ProjetResume } from '../types';
 
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { 'En cours': 'marque', 'Terminé': 'ok', 'Suspendu': 'alerte' };
 
 /** Liste des projets visibles. */
 export function ListeProjets({ aller, version }: { aller: Aller; version: number }) {
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get('/projets'), [version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<ProjetResume[]>(() => api.get('/projets'), [version]);
   return (
-    <View>
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucun projet.</Note>}
-      {donnees?.map((p) => (
-        <Carte key={p.id} onPress={() => aller({ nom: 'projet', id: p.id })}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucun projet." entete={<Message texte={erreur} />}
+      rendu={(p) => (
+        <Carte onPress={() => aller({ nom: 'projet', id: p.id })}>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{p.nom}</T><Badge ton={TON[p.statut] ?? 'neutre'} texte={p.statut} /></View>
           <Note>{[p.client, p.fin ? 'fin prévue ' + jour(p.fin) : null].filter(Boolean).join(' · ')}</Note>
           <Barre pct={p.avancement} />
           <View style={s.ligne}><Note>Avancement {p.avancement} %</Note>{p.retards > 0 && <Badge ton="danger" texte={`${p.retards} tâche(s) en retard`} />}</View>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

@@ -6,9 +6,11 @@ import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, li
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, Note, Onglets, P, Segment, T, Titre, s, vibrer } from '../ui';
+import { Liste } from '../cadre';
+import { CommandeResume, FactureFournisseurResume, Fournisseur, ListeAchats } from '../types';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
-const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
+const qte = (n: number | string) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
 /** Nombre saisi (même règle que le serveur) ; NaN si illisible ou ambigu. Quantités : mode souple (« 1,500 » = 1,5). */
 const nombre = (v: string, strict = true) => { const l = lireNombre(v, strict); return l.erreur !== undefined ? NaN : l.n; };
 /** Message d'erreur de lecture d'un nombre, ou null. */
@@ -27,23 +29,24 @@ type Rubrique = 'commandes' | 'factures' | 'fournisseurs';
 export function Achats({ aller, version }: { aller: Aller; version: number }) {
   const [rubrique, setRubrique] = useState<Rubrique>('commandes');
   const [vue, setVue] = useState('a_recevoir');
-  return (
-    <View>
-      <Segment options={[{ valeur: 'commandes', texte: 'Commandes' }, { valeur: 'factures', texte: 'Factures' }, { valeur: 'fournisseurs', texte: 'Fournisseurs' }]} valeur={rubrique} onChange={setRubrique} />
-      {rubrique === 'commandes' && <Commandes aller={aller} version={version} vue={vue} setVue={setVue} voirFactures={() => setRubrique('factures')} />}
-      {rubrique === 'factures' && <Factures aller={aller} version={version} />}
-      {rubrique === 'fournisseurs' && <Fournisseurs aller={aller} version={version} />}
-    </View>
-  );
+  const segment = <Segment options={[{ valeur: 'commandes', texte: 'Commandes' }, { valeur: 'factures', texte: 'Factures' }, { valeur: 'fournisseurs', texte: 'Fournisseurs' }]} valeur={rubrique} onChange={setRubrique} />;
+  if (rubrique === 'factures') return <Factures aller={aller} version={version} segment={segment} />;
+  if (rubrique === 'fournisseurs') return <Fournisseurs aller={aller} version={version} segment={segment} />;
+  return <Commandes aller={aller} version={version} vue={vue} setVue={setVue} voirFactures={() => setRubrique('factures')} segment={segment} />;
 }
 
-function Commandes({ aller, version, vue, setVue, voirFactures }: { aller: Aller; version: number; vue: string; setVue: (v: string) => void; voirFactures: () => void }) {
+function Commandes({ aller, version, vue, setVue, voirFactures, segment }: { aller: Aller; version: number; vue: string; setVue: (v: string) => void; voirFactures: () => void; segment: React.ReactNode }) {
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees: d, erreur, charge } = useDonnees<any>(() => api.get(`/achats?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees: d, erreur, charge, recharger } = useDonnees<ListeAchats>(() => api.get(`/achats?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   const k = d?.chiffres;
   return (
-    <View>
+    <Liste donnees={d?.commandes} charge={charge} recharger={recharger}
+      vide={<Vide texte={vue === 'a_recevoir' ? 'Aucune livraison attendue.' : vue === 'en_retard' ? 'Aucune livraison en retard.' : 'Aucune commande.'} />}
+      rendu={(c) => <CarteCommande c={c} onPress={() => aller({ nom: 'commande', id: c.id })} />}
+      pied={d?.modifiable && <View style={{ marginTop: 4 }}><Bouton titre="Nouveau bon de commande" icone="plus" onPress={() => aller({ nom: 'nouvelleCommande' })} /></View>}
+      entete={<>
+      {segment}
       {k && (
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
           <Indicateur libelle="À recevoir" valeur={String(k.a_recevoir)} onPress={() => setVue('a_recevoir')} />
@@ -54,15 +57,11 @@ function Commandes({ aller, version, vue, setVue, voirFactures }: { aller: Aller
       <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou fournisseur" libelle="Rechercher une commande" />
       <Onglets options={[{ valeur: 'a_recevoir', texte: 'À recevoir' }, { valeur: 'en_retard', texte: 'En retard' }, { valeur: 'brouillons', texte: 'Brouillons' }, { valeur: 'recues', texte: 'Reçues' }, { valeur: 'toutes', texte: 'Toutes' }]} valeur={vue} onChange={setVue} />
       <Message texte={erreur} />
-      {charge && !d && <Chargement />}
-      {d?.commandes.length === 0 && <Vide texte={vue === 'a_recevoir' ? 'Aucune livraison attendue.' : vue === 'en_retard' ? 'Aucune livraison en retard.' : 'Aucune commande.'} />}
-      {d?.commandes.map((c: any) => <CarteCommande key={c.id} c={c} onPress={() => aller({ nom: 'commande', id: c.id })} />)}
-      {d?.modifiable && <View style={{ marginTop: 4 }}><Bouton titre="Nouveau bon de commande" icone="plus" onPress={() => aller({ nom: 'nouvelleCommande' })} /></View>}
-    </View>
+      </>} />
   );
 }
 
-function CarteCommande({ c, onPress }: { c: any; onPress: () => void }) {
+function CarteCommande({ c, onPress }: { c: CommandeResume; onPress: () => void }) {
   return (
     <Carte onPress={onPress} accessibilityLabel={`Commande ${c.numero}, ${c.fournisseur}, ${c.statut}${c.retard ? ', livraison en retard' : ''}`}>
       <View style={s.ligne}>
@@ -79,17 +78,20 @@ function CarteCommande({ c, onPress }: { c: any; onPress: () => void }) {
   );
 }
 
-function Factures({ aller, version }: { aller: Aller; version: number }) {
+function Factures({ aller, version, segment }: { aller: Aller; version: number; segment: React.ReactNode }) {
   const [vue, setVue] = useState('a_payer');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/achats/factures?vue=${vue}`), [vue, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<FactureFournisseurResume[]>(() => api.get(`/achats/factures?vue=${vue}`), [vue, version]);
   return (
-    <View>
-      <Onglets options={[{ valeur: 'a_payer', texte: 'À payer' }, { valeur: 'payees', texte: 'Payées' }, { valeur: 'toutes', texte: 'Toutes' }]} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Vide texte={vue === 'a_payer' ? 'Aucune facture fournisseur à payer.' : 'Aucune facture.'} />}
-      {donnees?.map((f) => (
-        <Carte key={f.id} onPress={f.commande_id ? () => aller({ nom: 'commande', id: f.commande_id }) : undefined} accessibilityLabel={`Facture ${f.numero}, ${f.fournisseur}, ${f.etat}`}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger}
+      entete={<>
+        {segment}
+        <Onglets options={[{ valeur: 'a_payer', texte: 'À payer' }, { valeur: 'payees', texte: 'Payées' }, { valeur: 'toutes', texte: 'Toutes' }]} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      vide={<Vide texte={vue === 'a_payer' ? 'Aucune facture fournisseur à payer.' : 'Aucune facture.'} />}
+      pied={donnees && donnees.length > 0 && vue === 'a_payer' && <Note>Le paiement se fait par la caisse, depuis l'échéancier de la trésorerie.</Note>}
+      rendu={(f) => (
+        <Carte onPress={f.commande_id ? () => aller({ nom: 'commande', id: f.commande_id! }) : undefined} accessibilityLabel={`Facture ${f.numero}, ${f.fournisseur}, ${f.etat}`}>
           <View style={s.ligne}>
             <T style={[s.gras, { flex: 1 }]} numberOfLines={1}>{f.fournisseur}</T>
             <T style={{ fontFamily: P.titre, fontSize: 15, fontVariant: ['tabular-nums'] }}>{fmt(f.montant, f.devise)}</T>
@@ -98,24 +100,23 @@ function Factures({ aller, version }: { aller: Aller; version: number }) {
           {!!f.motif_ecart && <Note>Écart : {f.motif_ecart}</Note>}
           <View style={{ marginTop: 6, flexDirection: 'row' }}><Badge ton={TON_FACTURE[f.etat] ?? 'neutre'} texte={f.etat} /></View>
         </Carte>
-      ))}
-      {donnees && donnees.length > 0 && vue === 'a_payer' && <Note>Le paiement se fait par la caisse, depuis l'échéancier de la trésorerie.</Note>}
-    </View>
+      )} />
   );
 }
 
-function Fournisseurs({ aller, version }: { aller: Aller; version: number }) {
+function Fournisseurs({ aller, version, segment }: { aller: Aller; version: number; segment: React.ReactNode }) {
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/achats/fournisseurs?q=${encodeURIComponent(recherche)}`), [recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<Fournisseur[]>(() => api.get(`/achats/fournisseurs?q=${encodeURIComponent(recherche)}`), [recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou secteur" libelle="Rechercher un fournisseur" />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Vide texte="Aucun fournisseur. Les fiches se créent sur le web." />}
-      {donnees?.map((t) => (
-        <Carte key={t.id}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide={<Vide texte="Aucun fournisseur. Les fiches se créent sur le web." />}
+      entete={<>
+        {segment}
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou secteur" libelle="Rechercher un fournisseur" />
+        <Message texte={erreur} />
+      </>}
+      rendu={(t) => (
+        <Carte>
           <T style={s.gras}>{t.nom}</T>
           <Note>{[t.contact, t.secteur].filter(Boolean).join(' · ') || 'Fournisseur'}</Note>
           {(t.en_cours > 0 || t.a_payer.length > 0) && (
@@ -129,8 +130,7 @@ function Fournisseurs({ aller, version }: { aller: Aller; version: number }) {
             <View style={{ flex: 1 }}><Bouton titre="Commander" icone="shopping-cart" variante="clair" onPress={() => aller({ nom: 'nouvelleCommande', fournisseur: t.id })} /></View>
           </View>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

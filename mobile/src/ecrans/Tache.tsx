@@ -6,27 +6,31 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { MesTaches as MesTachesApi, TacheResume } from '../types';
 
 /** « Mes tâches » groupées par urgence (onglet du technicien). */
 export function MesTaches({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
-  const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/mes-taches?vue=${vue}`), [vue, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<MesTachesApi>(() => api.get(`/mes-taches?vue=${vue}`), [vue, version]);
+  // Les groupes (en retard, aujourd'hui…) deviennent des lignes de titre dans une seule liste
+  const lignes: ({ titre: string; nb: number } | TacheResume)[] | undefined = donnees?.groupes.flatMap((g) => [{ titre: g.titre, nb: g.taches.length }, ...g.taches]);
   return (
-    <View>
-      <Onglets valeur={vue} onChange={setVue} options={[{ valeur: 'ouvertes', texte: 'À faire' }, { valeur: 'terminees', texte: 'Terminées' }]} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees && donnees.groupes.length === 0 && (
+    <Liste donnees={lignes} charge={charge} recharger={recharger} cle={(x) => ('id' in x ? `t${x.id}` : `g${x.titre}`)}
+      entete={<>
+        <Onglets valeur={vue} onChange={setVue} options={[{ valeur: 'ouvertes', texte: 'À faire' }, { valeur: 'terminees', texte: 'Terminées' }]} />
+        <Message texte={erreur} />
+      </>}
+      vide={(
         <View style={{ alignItems: 'center', paddingVertical: 40, gap: 10 }}>
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.bleuClair, alignItems: 'center', justifyContent: 'center' }}><Icone nom="check-square" taille={24} couleur={C.bleu} /></View>
           <T style={{ color: C.texte2 }}>{vue === 'ouvertes' ? 'Aucune tâche à faire.' : 'Aucune tâche terminée.'}</T>
         </View>
       )}
-      {donnees?.groupes.map((g: any) => (
-        <View key={g.titre} style={{ marginBottom: 6 }}>
-          <T style={{ fontFamily: P.titre, fontSize: 14, color: g.titre === 'En retard' ? C.danger : C.texte2, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{g.titre} · {g.taches.length}</T>
-          {g.taches.map((x: any) => (
-            <Carte key={x.id} onPress={() => aller({ nom: 'tache', id: x.id })} accessibilityLabel={`${x.titre}, ${x.statut}`} style={{ padding: 14 }}>
+      rendu={(x) => !('id' in x)
+        ? <T style={{ fontFamily: P.titre, fontSize: 14, color: x.titre === 'En retard' ? C.danger : C.texte2, marginTop: 6, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{x.titre} · {x.nb}</T>
+        : (
+            <Carte onPress={() => aller({ nom: 'tache', id: x.id })} accessibilityLabel={`${x.titre}, ${x.statut}`} style={{ padding: 14 }}>
               <View style={s.ligne}>
                 <View style={{ flex: 1 }}>
                   <T style={s.gras} numberOfLines={2}>{x.titre}</T>
@@ -41,10 +45,7 @@ export function MesTaches({ aller, version }: { aller: Aller; version: number })
                 {x.photos > 0 && <Badge texte={`${x.photos} photo(s)`} />}
               </View>
             </Carte>
-          ))}
-        </View>
-      ))}
-    </View>
+          )} />
   );
 }
 

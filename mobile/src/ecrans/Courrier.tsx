@@ -6,6 +6,8 @@ import { useDonnees } from '../hooks';
 import { Aller, OrigineCourrier } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
+import { Liste } from '../cadre';
+import { ListeCourriers as ListeCourriersApi } from '../types';
 
 const TON_STATUT: Record<string, 'alerte' | 'marque' | 'ok' | 'neutre'> = { 'À traiter': 'alerte', 'En cours': 'marque', 'Traité': 'ok', 'Classé': 'neutre', 'À envoyer': 'alerte', 'Envoyé': 'ok' };
 const ICONE_ETAPE: Record<string, NomIcone> = { annotation: 'edit-3', imputation: 'user', transfert: 'repeat', statut: 'check' };
@@ -49,16 +51,16 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
   const [vue, setVue] = useState('mes');
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<ListeCourriersApi>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
-      <Onglets options={(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.courriers.length === 0 && <Note>{vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}</Note>}
-      {donnees?.courriers.map((c: any) => (
-        <Carte key={c.id} onPress={() => aller({ nom: 'courrier', id: c.id })} accessibilityLabel={`${c.numero}, ${c.objet}`}>
+    <Liste donnees={donnees?.courriers} charge={charge} recharger={recharger} vide={vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
+        <Onglets options={(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      rendu={(c) => (
+        <Carte onPress={() => aller({ nom: 'courrier', id: c.id })} accessibilityLabel={`${c.numero}, ${c.objet}`}>
           <View style={[s.ligne, { marginBottom: 4 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               <Icone nom={c.sens === 'entrant' ? 'download' : 'upload'} taille={16} couleur={c.sens === 'entrant' ? C.bleu : C.orTexte} />
@@ -75,8 +77,7 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
             </View>
           )}
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 

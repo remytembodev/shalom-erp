@@ -357,7 +357,7 @@ export function lireNombre(v: string | number | null | undefined, strict = true)
 }
 
 /** Formate un montant : 1 234,50 (avec la devise si donnée). */
-export const fmt = (n: number | null | undefined, devise?: string) =>
+export const fmt = (n: number | string | null | undefined, devise?: string) =>
   (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (devise ? ' ' + devise : '');
 /** Date lisible jj/mm/aaaa à partir d'une date ISO. */
 export const jour = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');

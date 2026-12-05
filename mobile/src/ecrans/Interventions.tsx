@@ -8,6 +8,8 @@ import { Aller } from '../nav';
 import PaveSignature, { Traits } from '../PaveSignature';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { InterventionResume } from '../types';
 
 type Vue = 'miennes' | 'a_faire' | 'terminees';
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { Nouvelle: 'alerte', 'Planifiée': 'marque', 'En cours': 'marque', 'Terminée': 'ok' };
@@ -18,21 +20,22 @@ const quand = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)} à
 export function ListeInterventions({ aller, version }: { aller: Aller; version: number }) {
   const tout = peut('maintenance');
   const [vue, setVue] = useState<Vue>(tout ? 'a_faire' : 'miennes');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/interventions?vue=${vue}`), [vue, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<InterventionResume[]>(() => api.get(`/interventions?vue=${vue}`), [vue, version]);
   const options: { valeur: Vue; texte: string }[] = [...(tout ? [{ valeur: 'a_faire' as Vue, texte: 'À faire' }] : []), { valeur: 'miennes', texte: 'Les miennes' }, { valeur: 'terminees', texte: 'Terminées' }];
   return (
-    <View>
-      <Onglets valeur={vue} onChange={setVue} options={options} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && (
+    <Liste donnees={donnees} charge={charge} recharger={recharger}
+      entete={<>
+        <Onglets valeur={vue} onChange={setVue} options={options} />
+        <Message texte={erreur} />
+      </>}
+      vide={(
         <View style={{ alignItems: 'center', paddingVertical: 40, gap: 10 }}>
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.bleuClair, alignItems: 'center', justifyContent: 'center' }}><Icone nom="tool" taille={24} couleur={C.bleu} /></View>
           <T style={{ color: C.texte2 }}>{vue === 'terminees' ? 'Aucune intervention terminée.' : 'Aucune intervention à faire.'}</T>
         </View>
       )}
-      {donnees?.map((x) => (
-        <Carte key={x.id} onPress={() => aller({ nom: 'intervention', id: x.id })} accessibilityLabel={`${x.numero}, ${x.client}, ${x.statut}`} style={{ padding: 14 }}>
+      rendu={(x) => (
+        <Carte onPress={() => aller({ nom: 'intervention', id: x.id })} accessibilityLabel={`${x.numero}, ${x.client}, ${x.statut}`} style={{ padding: 14 }}>
           <View style={s.ligne}>
             <View style={{ flex: 1 }}>
               <T style={s.gras} numberOfLines={1}>{x.client}</T>
@@ -49,8 +52,7 @@ export function ListeInterventions({ aller, version }: { aller: Aller; version: 
             <Badge texte={x.type} />
           </View>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 
