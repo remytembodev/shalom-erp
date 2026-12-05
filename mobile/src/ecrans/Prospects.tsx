@@ -4,7 +4,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 
 /** Liste des prospects et clients avec recherche. */
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
@@ -71,7 +71,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
   const [type, setType] = useState(types[0] ?? 'Appel');
   const [compteRendu, setCompteRendu] = useState('');
   const [relance, setRelance] = useState('');
-  const [delai, setDelai] = useState(3);
+  const [echeance, setEcheance] = useState(() => dansJours(3));
   const [occupe, setOccupe] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
@@ -116,9 +116,12 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
         {t.modifiable && (
           <View style={{ marginTop: 6 }}>
             <Champ libelle="Prochaine action" value={relance} onChangeText={setRelance} placeholder="Rappeler pour le devis" />
-            <Choix libelle="Échéance" valeur={delai} onChange={setDelai} options={[{ valeur: 0, texte: "Aujourd'hui" }, { valeur: 1, texte: 'Demain' }, { valeur: 3, texte: 'Dans 3 jours' }, { valeur: 7, texte: 'Dans 7 jours' }]} />
+            <Choix libelle="Date de la relance" valeur={echeance} onChange={setEcheance}
+              options={[{ valeur: aujourdhui(), texte: "Aujourd'hui" }, { valeur: dansJours(1), texte: 'Demain' }, { valeur: dansJours(3), texte: 'Dans 3 jours' }, { valeur: dansJours(7), texte: 'Dans 7 jours' }]} />
+            {/* Ou n'importe quelle date, au calendrier (pas avant aujourd'hui) */}
+            <ChampDate libelle="Ou une autre date" valeur={echeance} onChange={setEcheance} min={aujourdhui()} />
             <Bouton titre="Planifier la relance" variante="clair" charge={occupe === 'relance'} desactive={!relance.trim()}
-              onPress={() => agir('relance', async () => { const r = await envoyerOuDifferer(`/prospects/${id}/relances`, { libelle: relance.trim(), echeance: dansJours(delai) }, `Relance : ${t.nom}`); setRelance(''); return r; }, 'Relance planifiée.')} />
+              onPress={() => agir('relance', async () => { const r = await envoyerOuDifferer(`/prospects/${id}/relances`, { libelle: relance.trim(), echeance }, `Relance : ${t.nom}`); setRelance(''); setEcheance(dansJours(3)); return r; }, 'Relance planifiée.')} />
           </View>
         )}
       </Carte>

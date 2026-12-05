@@ -194,6 +194,82 @@ export function Choix<T extends string | number | null>({ libelle, options, vale
   );
 }
 
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const iso = (a: number, m: number, j: number) => `${a}-${String(m + 1).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
+
+/** Grille d'un mois (semaines commençant le lundi) : cases vides avant le 1er, puis les jours. */
+export function grilleMois(annee: number, mois: number): (number | null)[] {
+  const decalage = (new Date(annee, mois, 1).getDay() + 6) % 7;
+  const nb = new Date(annee, mois + 1, 0).getDate();
+  return [...Array(decalage).fill(null), ...Array.from({ length: nb }, (_, i) => i + 1)];
+}
+
+/**
+ * Champ date (aaaa-mm-jj) avec calendrier dans un panneau du bas — en pur JavaScript, sans module natif.
+ * min / max (aaaa-mm-jj) grisent les jours hors limites.
+ */
+export function ChampDate({ libelle, valeur, onChange, min, max }: { libelle: string; valeur: string; onChange: (v: string) => void; min?: string; max?: string }) {
+  const [ouvert, setOuvert] = React.useState(false);
+  const base = valeur || min || new Date().toISOString().slice(0, 10);
+  const [vue, setVue] = React.useState({ a: +base.slice(0, 4), m: +base.slice(5, 7) - 1 });
+  const marges = useSafeAreaInsets();
+  React.useEffect(() => { if (ouvert) setVue({ a: +base.slice(0, 4), m: +base.slice(5, 7) - 1 }); }, [ouvert]); // eslint-disable-line react-hooks/exhaustive-deps
+  const d = valeur ? new Date(+valeur.slice(0, 4), +valeur.slice(5, 7) - 1, +valeur.slice(8, 10)) : null;
+  const lisible = d ? `${JOURS_SEMAINE[(d.getDay() + 6) % 7]} ${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : 'Choisir une date';
+  const changerMois = (n: number) => setVue(({ a, m }) => { const x = new Date(a, m + n, 1); return { a: x.getFullYear(), m: x.getMonth() }; });
+  const moisAvantMin = !!min && iso(vue.a, vue.m, 1) <= min;
+  const moisApresMax = !!max && iso(vue.a, vue.m, new Date(vue.a, vue.m + 1, 0).getDate()) >= max;
+  const rond = { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const };
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={s.libelle}>{libelle}</Text>
+      <Pressable onPress={() => setOuvert(true)} accessibilityRole="button" accessibilityLabel={`${libelle} : ${lisible}`} accessibilityHint="Ouvre le calendrier"
+        style={({ pressed }) => [s.champ, { flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { borderColor: C.bleu }]}>
+        <Icone nom="calendar" taille={18} couleur={C.texte2} />
+        <Text style={{ fontFamily: P.texte, fontSize: 16, color: d ? C.texte : '#8A96A8', flex: 1 }} numberOfLines={1}>{lisible}</Text>
+        <Icone nom="chevron-down" taille={20} couleur={C.texte2} />
+      </Pressable>
+      <Modal visible={ouvert} transparent animationType="slide" onRequestClose={() => setOuvert(false)} statusBarTranslucent>
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => setOuvert(false)} accessibilityRole="button" accessibilityLabel="Fermer le calendrier" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,31,58,.45)' }]} />
+          <View accessibilityViewIsModal style={{ backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 + marges.bottom }}>
+            <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
+            <View style={[s.ligne, { marginBottom: 8 }]}>
+              <Pressable onPress={() => changerMois(-1)} disabled={moisAvantMin} accessibilityRole="button" accessibilityLabel="Mois précédent" style={[rond, { backgroundColor: C.fond, opacity: moisAvantMin ? 0.35 : 1 }]}><Icone nom="chevron-left" taille={20} /></Pressable>
+              <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontFamily: P.titre, fontSize: 17, color: C.texte }}>{MOIS[vue.m].replace(/^./, (c) => c.toUpperCase())} {vue.a}</Text>
+              <Pressable onPress={() => changerMois(1)} disabled={moisApresMax} accessibilityRole="button" accessibilityLabel="Mois suivant" style={[rond, { backgroundColor: C.fond, opacity: moisApresMax ? 0.35 : 1 }]}><Icone nom="chevron-right" taille={20} /></Pressable>
+            </View>
+            <View style={{ flexDirection: 'row' }}>
+              {JOURS_SEMAINE.map((j) => <Text key={j} importantForAccessibility="no" style={{ flex: 1, textAlign: 'center', fontFamily: P.texteMoyen, fontSize: 12, color: C.doux, paddingVertical: 6 }}>{j.slice(0, 3)}</Text>)}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {grilleMois(vue.a, vue.m).map((j, i) => {
+                if (j === null) return <View key={'v' + i} style={{ width: `${100 / 7}%`, height: 46 }} />;
+                const v = iso(vue.a, vue.m, j);
+                const hors = (!!min && v < min) || (!!max && v > max);
+                const actif = v === valeur;
+                const auj = v === iso(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+                const jd = new Date(vue.a, vue.m, j);
+                return (
+                  <View key={v} style={{ width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+                    <Pressable disabled={hors} onPress={() => { vibrer(); onChange(v); setOuvert(false); }}
+                      accessibilityRole="button" accessibilityState={{ selected: actif, disabled: hors }}
+                      accessibilityLabel={`${JOURS_SEMAINE[(jd.getDay() + 6) % 7]} ${j} ${MOIS[vue.m]}${auj ? ", aujourd'hui" : ''}`}
+                      style={({ pressed }) => [rond, actif ? { backgroundColor: C.bleu } : auj ? { borderWidth: 1.5, borderColor: C.or } : null, pressed && !actif && { backgroundColor: C.fond }]}>
+                      <Text style={{ fontFamily: actif ? P.texteGras : P.texte, fontSize: 15, color: actif ? '#fff' : hors ? C.gris : C.texte }}>{j}</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
 /** Panneau qui monte du bas de l'écran, avec recherche quand la liste est longue. */
 export function FeuilleChoix<T extends string | number | null>({ visible, titre, options, valeur, onChoisir, onFermer }: {
   visible: boolean; titre: string; options: Option<T>[]; valeur: T; onChoisir: (v: T) => void; onFermer: () => void;
