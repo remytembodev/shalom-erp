@@ -12,6 +12,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /** Génération des PDF (devis, facture, reçu, rapport de projet) et envoi au client par e-mail. */
@@ -56,7 +57,7 @@ class PdfController extends Controller
      */
     public function devis(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $devis->tiers);
 
         return self::telecharger(self::devisPdf($devis), "Devis-{$devis->numero}.pdf");
     }
@@ -90,7 +91,7 @@ class PdfController extends Controller
     public function rapport(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'chef', 'taches.phase', 'jalons', 'budgets', 'factures']);
-        abort_unless($projet->visiblePar($r->user()), 403);
+        Gate::authorize('view', $projet);
         $pdf = Pdf::loadView('pdf.rapport', ['p' => $projet, 'fin' => ProjetController::finances($projet), 'interne' => $r->user()->peut('finances_projets')])->setPaper('a4')->output();
 
         return self::telecharger($pdf, 'Rapport-'.Str::slug($projet->nom).'.pdf');
@@ -116,7 +117,7 @@ class PdfController extends Controller
      */
     public function envoyerDevis(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $devis->tiers);
         $retour = $this->envoyer($r, "Devis {$devis->numero}", "Bonjour, veuillez trouver ci-joint notre devis {$devis->numero} d'un montant de ".Erp::fmt($devis->total, $devis->devise).'. Nous restons à votre disposition pour toute question.',
             self::devisPdf($devis), "Devis-{$devis->numero}.pdf", 'devis', $devis->id);
         // Un devis envoyé fait avancer l'opportunité

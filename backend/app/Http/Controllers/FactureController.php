@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaiementFactureRequest;
 use App\Models\Avoir;
 use App\Models\Compte;
 use App\Models\ContratMaintenance;
@@ -170,12 +171,11 @@ class FactureController extends Controller
      * Enregistre un encaissement sur la facture (crée l'opération de trésorerie et le reçu).
      * POST /factures/{facture}/paiements
      */
-    public function paiement(Request $r, Facture $facture)
+    public function paiement(PaiementFactureRequest $r, Facture $facture)
     {
         abort_if($facture->annulee, 422, 'Facture annulée.');
-        $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'montant' => 'required', 'date' => 'required|date|before_or_equal:today',
-            'mode' => 'nullable|in:'.implode(',', Operation::MODES)]);
-        $op = Caisse::payerFacture($facture, Compte::find($d['compte_id']), Erp::nombre($d['montant']), $d['date'], $d['mode'] ?? null);
+        $d = $r->validated();
+        $op = Caisse::payerFacture($facture, Compte::find($d['compte_id']), Erp::nombre($d['montant']), $d['date'] ?? today()->toDateString(), $d['mode'] ?? null);
 
         return redirect("/factures/{$facture->id}")->with('ok', 'Paiement enregistré.')->with('recu', $op->id);
     }

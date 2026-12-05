@@ -13,6 +13,7 @@ use App\Support\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -181,7 +182,7 @@ class CourrierController extends Controller
      */
     public function show(Request $r, Courrier $courrier)
     {
-        abort_unless($courrier->visiblePar($r->user()), 403);
+        Gate::authorize('view', $courrier);
         $courrier->load(['tiers', 'responsable', 'auteur', 'projet', 'origine', 'reponses', 'departement.responsable', 'annotations.auteur', 'annotations.departement', 'annotations.destinataire']);
 
         return view('courriers.show', $this->listes() + ['c' => $courrier]);
@@ -194,7 +195,7 @@ class CourrierController extends Controller
     public function update(Request $r, Courrier $courrier)
     {
         $u = $r->user();
-        abort_unless($courrier->traitablePar($u), 403);
+        Gate::forUser($u)->authorize('traiter', $courrier);
         $ecrire = $u->peut('courrier', 'w');
         $d = $r->validate([
             'statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])],
@@ -279,7 +280,7 @@ class CourrierController extends Controller
     public function annoter(Request $r, Courrier $courrier)
     {
         $u = $r->user();
-        abort_unless($courrier->reaffectablePar($u), 403);
+        Gate::forUser($u)->authorize('reaffecter', $courrier);
         $d = $r->validate(self::REGLES_ANNOTATION + ['mentions.*' => [Rule::in(CourrierAnnotation::MENTIONS)]]);
 
         return back()->with('ok', self::annoterCourrier($courrier, $d, $r->hasAny(['departement_id', 'affecte_a']), $u));
@@ -291,7 +292,7 @@ class CourrierController extends Controller
      */
     public static function annoterCourrier(Courrier $courrier, array $d, bool $avecAffectation, User $u): string
     {
-        abort_unless($courrier->reaffectablePar($u), 403);
+        Gate::forUser($u)->authorize('reaffecter', $courrier);
         $annoter = $courrier->annotablePar($u);
         $d['mentions'] = array_values(array_intersect($d['mentions'] ?? [], CourrierAnnotation::MENTIONS));
         $mentions = $annoter ? implode(' · ', $d['mentions'] ?? []) : '';
@@ -378,7 +379,7 @@ class CourrierController extends Controller
      */
     public function joindre(Request $r, Courrier $courrier)
     {
-        abort_unless($courrier->traitablePar($r->user()), 403);
+        Gate::authorize('traiter', $courrier);
         $r->validate(['fichier' => 'required|file|max:10240|mimes:pdf,png,jpg,jpeg,webp,doc,docx']);
         $f = $r->file('fichier');
         $courrier->update(['fichier' => $f->store('courriers'), 'fichier_nom' => $f->getClientOriginalName()]);

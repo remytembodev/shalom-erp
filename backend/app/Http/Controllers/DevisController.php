@@ -9,6 +9,7 @@ use App\Support\Erp;
 use App\Support\Vente;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /** Devis commerciaux rattachés à une opportunité. */
 class DevisController extends Controller
@@ -20,7 +21,7 @@ class DevisController extends Controller
     public function create(Request $r)
     {
         $o = Opportunite::with('tiers')->findOrFail($r->query('opportunite'));
-        abort_unless($o->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $o->tiers);
 
         return view('prospects.devis-form', ['o' => $o, 'services' => Service::orderBy('nom')->get()]);
     }
@@ -32,7 +33,7 @@ class DevisController extends Controller
     public function store(Request $r)
     {
         $o = Opportunite::with('tiers')->findOrFail($r->input('opportunite_id'));
-        abort_unless($o->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $o->tiers);
         $d = $r->validate(['devise' => 'required|in:USD,CDF', 'remise_pct' => 'nullable|numeric|min:0|max:100', 'taxe_pct' => 'nullable|numeric|min:0|max:100', 'lignes' => 'array',
             'valide_jusqu' => 'nullable|date|after_or_equal:today']);
         $services = Service::all()->keyBy('id');
@@ -69,7 +70,7 @@ class DevisController extends Controller
      */
     public function show(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $devis->tiers);
         $devis->load(['lignes', 'tiers', 'opportunite']);
 
         return view('prospects.devis', ['d' => $devis, 'modifiable' => $devis->tiers->modifiablePar($r->user())]);
@@ -81,7 +82,7 @@ class DevisController extends Controller
      */
     public function validite(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $devis->tiers);
         $d = $r->validate(['valide_jusqu' => 'required|date|after_or_equal:today']);
         $avant = $devis->valide_jusqu?->format('d/m/Y') ?? '—';
         $devis->update($d);
@@ -96,7 +97,7 @@ class DevisController extends Controller
      */
     public function statut(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $devis->tiers);
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Devis::STATUTS)]);
         // Un devis périmé n'engage plus l'entreprise à ce prix : on prolonge d'abord sa validité (ou on refait un devis)
         if ($d['statut'] === 'Accepté' && $devis->expire()) {

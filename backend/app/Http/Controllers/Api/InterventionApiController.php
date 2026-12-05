@@ -8,6 +8,7 @@ use App\Models\Equipement;
 use App\Models\Intervention;
 use App\Support\Maintenance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -36,7 +37,7 @@ class InterventionApiController extends Controller
     public function show(Request $r, Intervention $intervention)
     {
         $u = $r->user();
-        abort_unless($intervention->visiblePar($u), 403);
+        Gate::forUser($u)->authorize('view', $intervention);
         $i = $intervention->load(['tiers', 'equipement', 'contrat', 'technicien', 'photos']);
 
         return self::resume($i) + [
@@ -55,7 +56,7 @@ class InterventionApiController extends Controller
     /** POST /api/interventions/{intervention}/demarrer */
     public function demarrer(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $intervention);
         Maintenance::demarrer($intervention);
 
         return ['ok' => true, 'statut' => $intervention->statut];
@@ -64,7 +65,7 @@ class InterventionApiController extends Controller
     /** POST /api/interventions/{intervention}/terminer */
     public function terminer(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $intervention);
         $d = $r->validate(['rapport' => 'required|string|max:5000', 'etat_equipement' => ['nullable', Rule::in(Equipement::STATUTS)]],
             ['rapport.required' => 'Décrivez le travail réalisé avant de terminer.']);
         Maintenance::terminer($intervention, $d['rapport'], $d['etat_equipement'] ?? null);

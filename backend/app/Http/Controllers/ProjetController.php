@@ -16,6 +16,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** Projets : liste, fiche, tâches, phases, jalons, budget, documents et modèles. */
@@ -93,7 +94,7 @@ class ProjetController extends Controller
     /** Enregistre la structure du projet comme modèle : les dates deviennent des décalages en jours depuis le début. */
     public function enregistrerModele(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $d = $r->validate(['nom' => 'required|string|max:120']);
         $projet->load(['phases', 'taches', 'budgets', 'jalons']);
         $origine = $projet->debut ?? $projet->taches->map(fn ($t) => $t->debut ?? $t->echeance)->filter()->min() ?? today();
@@ -157,7 +158,7 @@ class ProjetController extends Controller
     private function charger(Request $r, Projet $projet): Projet
     {
         $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.phase', 'jalons.facture', 'budgets', 'documents.user', 'factures']);
-        abort_unless($projet->visiblePar($r->user()), 403);
+        Gate::authorize('view', $projet);
 
         return $projet;
     }
@@ -232,7 +233,7 @@ class ProjetController extends Controller
      */
     public function update(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $projet->update($this->donnees($r));
         Erp::journal('Modification de projet', 'projet', $projet->id, $projet->nom.' — '.$projet->statut);
 
@@ -245,7 +246,7 @@ class ProjetController extends Controller
      */
     public function phase(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $projet->phases()->create($r->validate(['nom' => 'required|string|max:120']));
 
         return back()->with('ok', 'Phase ajoutée.');
@@ -257,7 +258,7 @@ class ProjetController extends Controller
      */
     public function modifierPhase(Request $r, Phase $phase)
     {
-        abort_unless($phase->projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $phase->projet);
         $phase->update($r->validate(['nom' => 'required|string|max:120']));
 
         return back()->with('ok', 'Phase renommée.');
@@ -269,7 +270,7 @@ class ProjetController extends Controller
      */
     public function supprimerPhase(Request $r, Phase $phase)
     {
-        abort_unless($phase->projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $phase->projet);
         \DB::transaction(function () use ($phase) {
             // Les tâches sont gardées (sans phase) ; leur liste est conservée pour un rétablissement
             $phase->update(['taches_detachees' => Tache::where('phase_id', $phase->id)->pluck('id')->all()]);
@@ -299,7 +300,7 @@ class ProjetController extends Controller
      */
     public static function creerTache(Request $r, Projet $projet): Tache
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $d = $r->validate(['titre' => 'required|string|max:190',
             'phase_id' => ['nullable', Rule::exists('phases', 'id')->where('projet_id', $projet->id)],
             'responsable_id' => ['nullable', Rule::exists('users', 'id')->where('actif', true)],
@@ -318,7 +319,7 @@ class ProjetController extends Controller
     /** Le chef de projet et le responsable de la tâche peuvent en changer l'état. */
     public function majTache(Request $r, Tache $tache)
     {
-        abort_unless($tache->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $tache);
         $d = $r->validate(['statut' => 'required|in:'.implode(',', Tache::STATUTS)]);
         $tache->load('precedente');
         if ($d['statut'] !== 'À faire' && $tache->precedente && $tache->precedente->statut !== 'Terminé') {
@@ -335,7 +336,7 @@ class ProjetController extends Controller
      */
     public function jalon(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $d = $r->validate(['nom' => 'required|string|max:190', 'echeance' => 'nullable|date', 'montant' => 'nullable']);
         $projet->jalons()->create(['nom' => $d['nom'], 'echeance' => $d['echeance'] ?? null, 'montant' => Erp::nombre($d['montant'] ?? 0)]);
 
@@ -348,7 +349,7 @@ class ProjetController extends Controller
      */
     public function jalonAtteint(Request $r, Jalon $jalon)
     {
-        abort_unless($jalon->projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $jalon->projet);
         $jalon->update(['atteint' => true]);
         Erp::journal('Jalon atteint', 'jalon', $jalon->id, $jalon->nom);
         Notifier::jalonAtteint($jalon);
@@ -362,7 +363,7 @@ class ProjetController extends Controller
      */
     public function budget(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $d = $r->validate(['poste' => 'required|in:'.implode(',', Projet::POSTES), 'montant' => 'required']);
         Budget::updateOrCreate(['projet_id' => $projet->id, 'poste' => $d['poste']], ['montant' => Erp::nombre($d['montant'])]);
 
@@ -375,7 +376,7 @@ class ProjetController extends Controller
      */
     public function document(Request $r, Projet $projet)
     {
-        abort_unless($projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $projet);
         $r->validate(['fichier' => 'required|file|max:10240|mimes:pdf,png,jpg,jpeg,webp,doc,docx,xls,xlsx,csv,txt']);
         $f = $r->file('fichier');
         Document::create(['projet_id' => $projet->id, 'nom' => $f->getClientOriginalName(), 'fichier' => $f->store('documents'), 'user_id' => $r->user()->id]);

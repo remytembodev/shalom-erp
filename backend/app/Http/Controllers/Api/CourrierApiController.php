@@ -8,6 +8,7 @@ use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
 use App\Models\Departement;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -65,7 +66,7 @@ class CourrierApiController extends Controller
     public function show(Request $r, Courrier $courrier)
     {
         $u = $r->user();
-        abort_unless($courrier->visiblePar($u), 403);
+        Gate::forUser($u)->authorize('view', $courrier);
         $courrier->load(['tiers', 'responsable', 'departement.responsable', 'auteur', 'annotations.auteur', 'annotations.departement', 'annotations.destinataire', 'origine', 'reponses']);
         $suivant = ['À traiter' => 'En cours', 'En cours' => 'Traité', 'Traité' => 'Classé', 'À envoyer' => 'Envoyé', 'Envoyé' => 'Classé'][$courrier->statut] ?? null;
         $image = $courrier->fichier && preg_match('/\.(jpe?g|png|webp)$/i', $courrier->fichier);
@@ -129,7 +130,7 @@ class CourrierApiController extends Controller
     public function suivre(Request $r, Courrier $courrier)
     {
         $u = $r->user();
-        abort_unless($courrier->traitablePar($u), 403);
+        Gate::forUser($u)->authorize('traiter', $courrier);
         $d = $r->validate(['statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])], 'notes' => 'nullable|string|max:3000']);
         if (! array_key_exists('notes', $d)) {
             unset($d['notes']);

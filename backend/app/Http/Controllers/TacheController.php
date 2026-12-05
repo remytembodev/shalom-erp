@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /** Fiche d'une tâche : planification, dépendance, commentaires et temps passé. */
@@ -18,7 +19,7 @@ class TacheController extends Controller
     private function charger(Request $r, Tache $tache): Tache
     {
         $tache->load(['projet.tiers', 'projet.phases', 'projet.taches', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'phase', 'photos.user']);
-        abort_unless($tache->visiblePar($r->user()), 403);
+        Gate::authorize('view', $tache);
 
         return $tache;
     }
@@ -43,7 +44,7 @@ class TacheController extends Controller
      */
     public function update(Request $r, Tache $tache)
     {
-        abort_unless($tache->projet->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $tache->projet);
         $d = $r->validate([
             'titre' => 'required|string|max:190', 'phase_id' => 'nullable|exists:phases,id', 'responsable_id' => 'nullable|exists:users,id',
             'debut' => 'nullable|date', 'echeance' => 'nullable|date|after_or_equal:debut', 'priorite' => 'required|in:'.implode(',', Tache::PRIORITES),
@@ -128,7 +129,7 @@ class TacheController extends Controller
     /** Enregistre une photo d'intervention sur la tâche et dans les documents du projet (partagé avec l'API). */
     public static function ajouterPhoto(Request $r, Tache $tache): Document
     {
-        abort_unless($tache->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $tache);
         $r->validate(['justificatif' => 'required|file|max:10240|mimes:png,jpg,jpeg,webp,heic', 'legende' => 'nullable|string|max:190'],
             ['justificatif.required' => 'Choisissez une photo.', 'justificatif.mimes' => 'Le fichier doit être une photo.']);
         $f = $r->file('justificatif');
@@ -152,7 +153,7 @@ class TacheController extends Controller
     /** Enregistre du temps passé (entre 0 et 24 h) pour le responsable ou qui modifie le projet (partagé avec l'API). */
     public static function ajouterTemps(Request $r, Tache $tache): void
     {
-        abort_unless($tache->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $tache);
         $d = $r->validate(['date' => 'nullable|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
         $h = Erp::nombre($d['heures'], 'heures', false);
         if ($h <= 0 || $h > 24) {

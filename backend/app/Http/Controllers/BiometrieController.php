@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Api\MobileController;
+use App\Http\Controllers\Api\SessionApiController;
 use App\Models\CleBiometrique;
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
@@ -54,6 +54,6 @@ class BiometrieController extends Controller
         $cle->update(['derniere_utilisation' => now()]);
         Erp::journal('Connexion mobile (empreinte)', 'utilisateur', $u->id);
 
-        return MobileController::sessionMobile($u, $d['appareil'] ?? 'mobile');
+        return SessionApiController::sessionMobile($u, $d['appareil'] ?? 'mobile');
     }
 }

@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\DemandeController;
-use App\Http\Controllers\ProspectController;
+use App\Http\Requests\PaiementFactureRequest;
+use App\Http\Requests\TiersRequest;
 use App\Models\Compte;
 use App\Models\Demande;
 use App\Models\Facture;
@@ -16,6 +17,7 @@ use App\Support\Erp;
 use App\Support\Notifications;
 use App\Support\Vente;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Fonctions du web reprises dans l'application mobile : notifications, pipeline, décaissement des demandes,
@@ -76,7 +78,7 @@ class BureauApiController extends Controller
      */
     public function opportunite_(Request $r, Opportunite $opportunite)
     {
-        abort_unless($opportunite->tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $opportunite->tiers);
         $opportunite->load(['tiers', 'commercial']);
 
         return self::opportunite($opportunite) + ['modifiable' => $opportunite->tiers->modifiablePar($r->user()), 'etapes' => Opportunite::ETAPES, 'motifs' => Opportunite::MOTIFS];
@@ -85,7 +87,7 @@ class BureauApiController extends Controller
     /** Changement d'étape, comme le glisser-déposer du web ; « Gagné » crée le client et le projet. */
     public function etape(Request $r, Opportunite $opportunite)
     {
-        abort_unless($opportunite->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $opportunite->tiers);
         $d = $r->validate([
             'etape' => 'required|in:'.implode(',', Opportunite::ETAPES),
             'motif_perte' => 'required_if:etape,Perdu|nullable|in:'.implode(',', Opportunite::MOTIFS),
@@ -109,10 +111,10 @@ class BureauApiController extends Controller
      * Modifie une fiche client ou prospect depuis le mobile.
      * POST /api/prospects/{tiers}
      */
-    public function modifierProspect(Request $r, Tiers $tiers)
+    public function modifierProspect(TiersRequest $r, Tiers $tiers)
     {
-        abort_unless($tiers->modifiablePar($r->user()), 403);
-        $tiers->update(ProspectController::donnees($r));
+        Gate::authorize('update', $tiers);
+        $tiers->update($r->donnees());
         Erp::journal('Modification de tiers', 'tiers', $tiers->id, $tiers->nom.' (mobile)');
 
         return ['message' => 'Fiche mise à jour.', 'id' => $tiers->id];
@@ -191,11 +193,10 @@ class BureauApiController extends Controller
      * Enregistre un encaissement depuis le mobile.
      * POST /api/factures/{facture}/paiements
      */
-    public function paiement(Request $r, Facture $facture)
+    public function paiement(PaiementFactureRequest $r, Facture $facture)
     {
         abort_if($facture->annulee, 422, 'Facture annulée.');
-        $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'montant' => 'required', 'date' => 'nullable|date|before_or_equal:today',
-            'mode' => 'nullable|in:'.implode(',', Operation::MODES)]);
+        $d = $r->validated();
         Caisse::payerFacture($facture, Compte::find($d['compte_id']), Erp::nombre($d['montant']), $d['date'] ?? today()->toDateString(), $d['mode'] ?? null);
 
         return ['message' => 'Paiement enregistré.'] + self::facture($facture->fresh('tiers'));

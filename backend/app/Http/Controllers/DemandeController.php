@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DemandeRequest;
 use App\Models\Categorie;
 use App\Models\Compte;
 use App\Models\Demande;
@@ -20,9 +21,6 @@ use Illuminate\Support\Facades\Storage;
  */
 class DemandeController extends Controller
 {
-    /** Pièce jointe à une demande : photo du devis, du reçu… (10 Mo au plus). */
-    public const REGLE_JUSTIFICATIF = ['justificatif' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,webp,heic,pdf'];
-
     /** Crée une demande de dépense (partagé avec l'API) : approuvée d'office sous le seuil, sinon en attente de validation. */
     public static function creer(array $d, $user, ?UploadedFile $fichier = null): Demande
     {
@@ -44,11 +42,6 @@ class DemandeController extends Controller
         return $dem;
     }
 
-    public const REGLES = [
-        'montant' => 'required', 'devise' => 'required|in:USD,CDF', 'motif' => 'required|string|max:250', 'categorie_id' => 'nullable|exists:categories,id',
-        'projet_id' => 'nullable|exists:projets,id', 'poste' => 'nullable|in:Main-d\'œuvre,Matériel,Transport,Sous-traitance,Divers',
-    ];
-
     /**
      * Demandes de dépense : les siennes, ou toutes pour qui valide ou tient la caisse.
      * GET /demandes
@@ -69,9 +62,9 @@ class DemandeController extends Controller
      * Enregistre une nouvelle demande avec son justificatif éventuel.
      * POST /demandes
      */
-    public function store(Request $r)
+    public function store(DemandeRequest $r)
     {
-        $dem = self::creer($r->validate(self::REGLES + self::REGLE_JUSTIFICATIF), $r->user(), $r->file('justificatif'));
+        $dem = self::creer($r->validated(), $r->user(), $r->file('justificatif'));
 
         return back()->with('ok', $dem->statut === 'Approuvée' ? 'Demande approuvée automatiquement (sous le seuil de validation).' : 'Demande transmise à la direction pour validation.');
     }

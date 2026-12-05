@@ -12,6 +12,7 @@ use App\Models\Tiers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 
 /** Vues de planification : diagramme de Gantt, calendrier et charge par personne. */
 class PlanningController extends Controller
@@ -23,7 +24,7 @@ class PlanningController extends Controller
     public function gantt(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'phases', 'taches.responsable', 'taches.precedente', 'jalons']);
-        abort_unless($projet->visiblePar($r->user()), 403);
+        Gate::authorize('view', $projet);
 
         // Une tâche sans date de début est dessinée sur 3 jours avant son échéance
         $lignes = $projet->taches->filter(fn ($t) => $t->echeance || $t->debut)->map(function ($t) {
