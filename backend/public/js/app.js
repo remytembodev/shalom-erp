@@ -311,6 +311,26 @@
     maj(false);
   });
 
+  // ---------- Signature du client (bon d'intervention) ----------
+  // Les traits sont relevés en coordonnées 0 à 1 et envoyés au serveur, qui redessine lui-même l'image.
+  $$('form[data-signature]').forEach(function (f) {
+    var c = $('.pave-signature', f), ctx = c.getContext('2d'), traits = [], trait = null;
+    ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B1F3A';
+    var point = function (e) {
+      var r = c.getBoundingClientRect();
+      return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+    };
+    var dessiner = function (a, b) { ctx.beginPath(); ctx.moveTo(a[0] * c.width, a[1] * c.height); ctx.lineTo(b[0] * c.width, b[1] * c.height); ctx.stroke(); };
+    c.addEventListener('pointerdown', function (e) { e.preventDefault(); c.setPointerCapture(e.pointerId); trait = [point(e)]; traits.push(trait); });
+    c.addEventListener('pointermove', function (e) { if (!trait) return; var p = point(e); dessiner(trait[trait.length - 1], p); trait.push(p); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { c.addEventListener(ev, function () { trait = null; }); });
+    $('[data-effacer]', f).addEventListener('click', function () { traits = []; ctx.clearRect(0, 0, c.width, c.height); });
+    f.addEventListener('submit', function (e) {
+      if (!traits.some(function (t) { return t.length > 1; })) { e.preventDefault(); c.focus(); c.classList.add('vide'); return; }
+      f.elements.namedItem('traits').value = JSON.stringify(traits.map(function (t) { return t.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }));
+    });
+  });
+
   // ---------- Comptes administrateur : confirmation par mot de passe ----------
   // Activer, désactiver, promouvoir, rétrograder un administrateur ou changer son mot de passe : le mot de passe
   // de l'administrateur connecté est demandé avant l'envoi (le serveur le vérifie de toute façon).

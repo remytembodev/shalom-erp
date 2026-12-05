@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\Intervention;
 use App\Models\Operation;
 use App\Models\Projet;
 use App\Models\Tache;
@@ -20,6 +21,12 @@ class FichierController extends Controller
     public function document(Request $r, Document $document)
     {
         $u = $r->user();
+        // Photo d'intervention : visible de qui voit l'intervention (dont le technicien qui l'a prise)
+        if ($document->intervention_id) {
+            abort_unless(Intervention::find($document->intervention_id)?->visiblePar($u), 403);
+
+            return $r->boolean('voir') ? Storage::response($document->fichier) : Storage::download($document->fichier, $document->nom);
+        }
         $ok = $document->tache_id && Tache::find($document->tache_id)?->visiblePar($u)
             ?: ($document->projet_id ? Projet::with('tiers')->find($document->projet_id)?->visiblePar($u) : Tiers::find($document->tiers_id)?->visiblePar($u));
         abort_unless($ok, 403);

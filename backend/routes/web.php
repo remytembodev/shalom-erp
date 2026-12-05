@@ -10,8 +10,10 @@ use App\Http\Controllers\DemandeController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FichierController;
+use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\ListeController;
 use App\Http\Controllers\OpportuniteController;
+use App\Http\Controllers\ParcController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProjetController;
@@ -160,6 +162,33 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
         Route::post('/projets/{projet}/modele', [ProjetController::class, 'enregistrerModele']);
         Route::post('/modeles/{modele}/supprimer', [ProjetController::class, 'supprimerModele'])->middleware('droit:admin');
         Route::post('/jalons/{jalon}/atteint', [ProjetController::class, 'jalonAtteint']);
+    });
+    // --- Maintenance et SAV ---
+    // Interventions : accessibles au technicien à qui elles sont confiées, même sans le module (contrôle dans le contrôleur)
+    Route::get('/maintenance', [InterventionController::class, 'index']);
+    Route::post('/interventions', [InterventionController::class, 'store']);
+    Route::get('/interventions/{intervention}', [InterventionController::class, 'show']);
+    Route::post('/interventions/{intervention}', [InterventionController::class, 'update']);
+    Route::post('/interventions/{intervention}/demarrer', [InterventionController::class, 'demarrer']);
+    Route::post('/interventions/{intervention}/terminer', [InterventionController::class, 'terminer']);
+    Route::post('/interventions/{intervention}/signer', [InterventionController::class, 'signer'])->middleware('throttle:20,1');
+    Route::post('/interventions/{intervention}/photos', [InterventionController::class, 'photo'])->middleware('throttle:30,1');
+    Route::get('/interventions/{intervention}/bon', [InterventionController::class, 'bon']);
+    Route::get('/interventions/{intervention}/signature', [InterventionController::class, 'signature']);
+    Route::post('/interventions/{intervention}/envoyer', [InterventionController::class, 'envoyer'])->middleware('throttle:10,1');
+    Route::middleware('droit:maintenance')->group(function () {
+        Route::get('/maintenance/contrats', [ParcController::class, 'contrats']);
+        Route::get('/maintenance/contrats/{contrat}', [ParcController::class, 'contrat']);
+        Route::get('/maintenance/equipements', [ParcController::class, 'equipements']);
+        Route::get('/maintenance/equipements/{equipement}', [ParcController::class, 'equipement']);
+        Route::middleware('droit:maintenance,w')->group(function () {
+            Route::post('/maintenance/contrats', [ParcController::class, 'creerContrat']);
+            Route::post('/maintenance/contrats/{contrat}', [ParcController::class, 'modifierContrat']);
+            Route::post('/maintenance/contrats/{contrat}/equipements', [ParcController::class, 'couvrir']);
+            Route::post('/maintenance/contrats/{contrat}/visite', [ParcController::class, 'planifierVisite']);
+            Route::post('/maintenance/equipements', [ParcController::class, 'creerEquipement']);
+            Route::post('/maintenance/equipements/{equipement}', [ParcController::class, 'modifierEquipement']);
+        });
     });
     // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
     Route::get('/mes-taches', [TacheController::class, 'mesTaches']);

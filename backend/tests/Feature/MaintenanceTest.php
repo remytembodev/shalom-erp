@@ -1,0 +1,136 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\MessageErp;
+use App\Models\ContratMaintenance;
+use App\Models\Equipement;
+use App\Models\Intervention;
+use App\Models\Tiers;
+use App\Models\User;
+use App\Support\Maintenance;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Module Maintenance et SAV : contrats et visites préventives, parc, dépannages, bon signé, facturation, droits. */
+class MaintenanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** Une signature dessinée (un trait en zigzag). */
+    private const SIGNATURE = [[[0.1, 0.5], [0.2, 0.3], [0.3, 0.7], [0.4, 0.3], [0.5, 0.6]]];
+
+    private function compte(string $role, string $n = ''): User
+    {
+        $u = User::create(['name' => ucfirst($role)." $n", 'email' => "$role$n@test.cd", 'password' => 'motdepasse1', 'role' => $role]);
+        $u->forceFill(['deux_facteurs_secret' => encrypt('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'deux_facteurs_actif_le' => now()])->save();
+
+        return $u;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake();
+        Mail::fake();
+    }
+
+    public function test_contrat_visites_preventives_automatiques_et_prochaine_visite(): void
+    {
+        $chef = $this->compte('chef_projet');
+        $tech = $this->compte('technicien');
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Hôtel Bel Horizon', 'email' => 'contact@hotel.cd']);
+
+        $this->actingAs($chef)->post('/maintenance/contrats', ['tiers_id' => $client->id, 'objet' => 'Vidéosurveillance, 16 caméras', 'periodicite_mois' => 3,
+            'montant' => '450', 'devise' => 'USD', 'date_debut' => today()->toDateString(), 'prochaine_visite' => today()->addDays(5)->toDateString(),
+            'technicien_id' => $tech->id, 'delai_intervention_heures' => 24])->assertRedirect();
+        $c = ContratMaintenance::firstOrFail();
+        $this->assertMatchesRegularExpression('/^CM-\d{4}-0001$/', $c->reference);
+        $this->get("/maintenance/contrats/{$c->id}")->assertOk()->assertSee('Vidéosurveillance');
+
+        // Tâche du matin : la visite de la semaine est créée une seule fois, et le technicien prévenu
+        $this->artisan('erp:visites')->assertSuccessful();
+        $this->artisan('erp:visites')->assertSuccessful();
+        $visite = Intervention::where('type', 'preventive')->sole();
+        $this->assertSame([$tech->id, 'Planifiée', true], [$visite->technicien_id, $visite->statut, $visite->couverte]);
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo($tech->email) && str_contains($m->sujet, 'Nouvelle intervention'));
+
+        // Le technicien la voit, la démarre, la termine : la prochaine visite avance d'un trimestre
+        $this->actingAs($tech)->get('/maintenance')->assertOk()->assertSee($visite->numero);
+        $this->post("/interventions/{$visite->id}/demarrer")->assertRedirect();
+        $this->post("/interventions/{$visite->id}/terminer", ['rapport' => ''])->assertSessionHasErrors('rapport');
+        $this->post("/interventions/{$visite->id}/terminer", ['rapport' => 'Nettoyage des optiques, réglage de 2 caméras.'])->assertSessionHasNoErrors();
+        $this->assertSame(today()->addDays(5)->addMonthsNoOverflow(3)->toDateString(), $c->fresh()->prochaine_visite->toDateString());
+    }
+
+    public function test_depannage_couverture_signature_bon_et_facturation(): void
+    {
+        $secretaire = $this->compte('secretariat');
+        $tech = $this->compte('technicien');
+        $financier = $this->compte('financier');
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Clinique Ngaliema', 'email' => 'admin@clinique.cd']);
+        $couverte = Equipement::create(['tiers_id' => $client->id, 'designation' => 'Caméra dôme', 'numero_serie' => 'SN-A1', 'fin_garantie' => today()->addMonths(6)]);
+        $horsGarantie = Equipement::create(['tiers_id' => $client->id, 'designation' => 'Enregistreur 16 voies', 'numero_serie' => 'SN-B2', 'fin_garantie' => today()->subDay()]);
+
+        // Le secrétariat enregistre deux pannes : l'une sous garantie, l'autre facturable
+        $this->actingAs($secretaire)->post('/interventions', ['tiers_id' => $client->id, 'equipement_id' => $couverte->id, 'titre' => 'Plus d\'image',
+            'priorite' => 'Urgente', 'technicien_id' => $tech->id, 'date_prevue' => now()->addHour()->format('Y-m-d H:i')])->assertRedirect();
+        $this->post('/interventions', ['tiers_id' => $client->id, 'equipement_id' => $horsGarantie->id, 'titre' => 'Disque plein', 'priorite' => 'Normale',
+            'technicien_id' => $tech->id])->assertRedirect();
+        [$garantie, $facturable] = Intervention::orderBy('id')->get();
+        $this->assertTrue($garantie->couverte);
+        $this->assertFalse($facturable->couverte);
+        $this->assertSame('En panne', $couverte->fresh()->statut);
+        // Un équipement d'un autre client est refusé
+        $autre = Tiers::create(['type' => 'client', 'nom' => 'Autre']);
+        $this->post('/interventions', ['tiers_id' => $autre->id, 'equipement_id' => $couverte->id, 'titre' => 'X', 'priorite' => 'Normale'])->assertSessionHasErrors('equipement_id');
+
+        // Sur place : rapport et signature du client en une fois ; le bon part par e-mail
+        $this->actingAs($tech)->post("/interventions/{$facturable->id}/demarrer");
+        $this->post("/interventions/{$facturable->id}/signer", ['signataire' => 'Dr Mbuyi', 'traits' => json_encode([[[0.5, 0.5]]]), 'rapport' => 'x'])->assertSessionHasErrors('signature');
+        $this->post("/interventions/{$facturable->id}/signer", ['signataire' => 'Dr Mbuyi', 'traits' => json_encode(self::SIGNATURE),
+            'rapport' => 'Disque remplacé (2 To), enregistrements restaurés.', 'etat_equipement' => 'En service', 'envoyer' => 1])->assertSessionHasNoErrors();
+        $facturable->refresh();
+        $this->assertSame(['Terminée', 'Dr Mbuyi'], [$facturable->statut, $facturable->signataire]);
+        Storage::assertExists($facturable->signature);
+        $this->assertSame("\x89PNG", substr(Storage::get($facturable->signature), 0, 4)); // image redessinée par le serveur
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('admin@clinique.cd') && $m->pdf && str_starts_with($m->pdf, '%PDF'));
+        $this->get("/interventions/{$facturable->id}/bon")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get("/interventions/{$facturable->id}/signature")->assertOk();
+        $this->post("/interventions/{$facturable->id}/signer", ['signataire' => 'Autre', 'traits' => json_encode(self::SIGNATURE)])->assertStatus(422);
+
+        // Facturation : seulement l'intervention facturable, une seule fois
+        $this->actingAs($financier)->get("/factures/nouvelle?intervention={$garantie->id}")->assertStatus(422);
+        $this->get("/factures/nouvelle?intervention={$facturable->id}")->assertOk()->assertSee($facturable->numero);
+        $this->post('/factures', ['tiers_id' => $client->id, 'devise' => 'USD', 'date' => today()->toDateString(), 'echeance' => today()->addMonth()->toDateString(),
+            'intervention_id' => $facturable->id, 'lignes' => [['designation' => 'Remplacement disque', 'quantite' => 1, 'prix' => '180']]])->assertRedirect();
+        $this->assertFalse($facturable->fresh()->facturable());
+        $this->get("/factures/nouvelle?intervention={$facturable->id}")->assertStatus(422);
+    }
+
+    public function test_droits_technicien_commercial_et_profils_sans_acces(): void
+    {
+        $tech = $this->compte('technicien');
+        $autreTech = $this->compte('technicien', '2');
+        $commercial = $this->compte('commercial');
+        $sien = Tiers::create(['type' => 'client', 'nom' => 'Client du commercial', 'commercial_id' => $commercial->id]);
+        $autre = Tiers::create(['type' => 'client', 'nom' => 'Autre client']);
+        $confiee = Maintenance::creer(['tiers_id' => $autre->id, 'titre' => 'Alarme', 'technicien_id' => $tech->id], null);
+        $deSonClient = Maintenance::creer(['tiers_id' => $sien->id, 'titre' => 'Badge', 'technicien_id' => $autreTech->id], null);
+
+        // Le technicien : uniquement ses interventions, ni contrats ni parc, ni création
+        $this->actingAs($tech)->get("/interventions/{$confiee->id}")->assertOk();
+        $this->get("/interventions/{$deSonClient->id}")->assertForbidden();
+        $this->get('/maintenance/contrats')->assertForbidden();
+        $this->post('/interventions', ['tiers_id' => $autre->id, 'titre' => 'X', 'priorite' => 'Normale'])->assertForbidden();
+        $this->post("/interventions/{$deSonClient->id}/demarrer")->assertForbidden();
+
+        // Le commercial : lecture des interventions de ses clients seulement
+        $this->actingAs($commercial)->get("/interventions/{$deSonClient->id}")->assertOk();
+        $this->get("/interventions/{$confiee->id}")->assertForbidden();
+        $this->post("/interventions/{$deSonClient->id}/demarrer")->assertForbidden();
+        $this->post('/maintenance/contrats', ['tiers_id' => $sien->id, 'objet' => 'X', 'periodicite_mois' => 1, 'devise' => 'USD', 'date_debut' => today()->toDateString()])->assertForbidden();
+    }
+}

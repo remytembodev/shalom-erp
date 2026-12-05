@@ -676,3 +676,7 @@ dialog.palette form { margin: 0; }
 .politique p { margin: 0 0 8px; color: var(--texte-2); }
 .case-politique { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; margin: 0 0 14px; }
 .case-politique input { margin-top: 3px; }
+
+/* Signature du client sur le bon d'intervention */
+.pave-signature { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; border: 1.5px dashed var(--champ); border-radius: 12px; background: #fff; touch-action: none; cursor: crosshair; }
+.pave-signature.vide { border-color: var(--danger); }
