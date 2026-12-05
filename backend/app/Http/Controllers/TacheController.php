@@ -154,7 +154,7 @@ class TacheController extends Controller
     {
         abort_unless($tache->saisissablePar($r->user()), 403);
         $d = $r->validate(['date' => 'nullable|date|before_or_equal:today', 'heures' => 'required', 'note' => 'nullable|string|max:190']);
-        $h = Erp::nombre($d['heures']);
+        $h = Erp::nombre($d['heures'], 'heures', false);
         if ($h <= 0 || $h > 24) {
             throw ValidationException::withMessages(['heures' => 'Le nombre d\'heures doit être compris entre 0 et 24.']);
         }

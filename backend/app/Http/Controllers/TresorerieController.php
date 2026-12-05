@@ -174,7 +174,7 @@ class TresorerieController extends Controller
         $d = $r->validate(['de_id' => 'required|exists:comptes,id', 'vers_id' => 'required|exists:comptes,id', 'montant' => 'required',
             'montant_recu' => 'nullable', 'date' => 'required|date|before_or_equal:today', 'libelle' => 'nullable|string|max:250']);
         Caisse::transferer(Compte::find($d['de_id']), Compte::find($d['vers_id']), Erp::nombre($d['montant']),
-            ($d['montant_recu'] ?? '') !== '' ? Erp::nombre($d['montant_recu']) : null, $d['date'], $d['libelle'] ?? null);
+            ($d['montant_recu'] ?? '') !== '' ? Erp::nombre($d['montant_recu'], 'montant_recu') : null, $d['date'], $d['libelle'] ?? null);
 
         return back()->with('ok', 'Transfert enregistré.');
     }
@@ -186,7 +186,7 @@ class TresorerieController extends Controller
     public function taux(Request $r)
     {
         $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required']);
-        $v = Erp::nombre($d['usd_cdf']);
+        $v = Erp::nombre($d['usd_cdf'], 'usd_cdf');
         abort_if($v <= 0, 422, 'Taux invalide.');
         Taux::updateOrCreate(['date' => $d['date']], ['usd_cdf' => $v]);
         Erp::journal('Saisie du taux de change', 'taux', null, "{$d['date']} : 1 USD = {$v} CDF");
@@ -202,8 +202,8 @@ class TresorerieController extends Controller
     {
         $d = $r->validate(['nom' => 'required|string|max:120', 'type' => 'required|in:caisse,banque,mobile_money', 'devise' => 'required|in:USD,CDF',
             'solde_initial' => 'nullable', 'seuil' => 'nullable']);
-        $c = Compte::create(['nom' => $d['nom'], 'type' => $d['type'], 'devise' => $d['devise'], 'solde_initial' => Erp::nombre($d['solde_initial'] ?? 0),
-            'seuil' => ($d['seuil'] ?? '') !== '' ? Erp::nombre($d['seuil']) : null]);
+        $c = Compte::create(['nom' => $d['nom'], 'type' => $d['type'], 'devise' => $d['devise'], 'solde_initial' => Erp::nombre($d['solde_initial'] ?? 0, 'solde_initial'),
+            'seuil' => ($d['seuil'] ?? '') !== '' ? Erp::nombre($d['seuil'], 'seuil') : null]);
         Erp::journal('Création de compte de trésorerie', 'compte', $c->id, $c->nom);
 
         return back()->with('ok', 'Compte créé.');
@@ -228,8 +228,12 @@ class TresorerieController extends Controller
     public function cloturer(Request $r)
     {
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'date' => 'required|date|before_or_equal:today', 'compte_reel' => 'required', 'justification' => 'nullable|string|max:250']);
-        $theorique = Compte::find($d['compte_id'])->solde($d['date']);
-        $reel = Erp::nombre($d['compte_reel']);
+        $compte = Compte::find($d['compte_id']);
+        if (($close = $compte->clotureLe()) && $d['date'] <= $close) {
+            return back()->withInput()->withErrors(['date' => "Le compte {$compte->nom} est déjà clôturé jusqu'au ".Carbon::parse($close)->format('d/m/Y').' : choisissez une date postérieure.']);
+        }
+        $theorique = $compte->solde($d['date']);
+        $reel = Erp::nombre($d['compte_reel'], 'compte_reel');
         $ecart = round($reel - $theorique, 2);
         if (abs($ecart) > 0.005 && empty($d['justification'])) {
             return back()->withInput()->withErrors(['justification' => 'Un écart de '.Erp::fmt($ecart).' est constaté : la justification est obligatoire.']);
@@ -383,7 +387,7 @@ class TresorerieController extends Controller
             if (! Categorie::whereKey($categorie)->exists()) {
                 continue;
             }
-            $m = max(Erp::nombre($montant), 0);
+            $m = max(Erp::nombre($montant, 'prevu'), 0);
             if ($m > 0) {
                 Prevision::updateOrCreate(['mois' => $d['mois'], 'categorie_id' => $categorie], ['montant_usd' => $m]);
             } else {

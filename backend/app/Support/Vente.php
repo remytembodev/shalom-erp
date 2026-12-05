@@ -49,8 +49,8 @@ class Vente
     {
         return DB::transaction(function () use ($entete, $lignes) {
             $ht = collect($lignes)->sum(fn ($l) => $l['quantite'] * $l['prix']);
-            $entete['numero'] = Erp::numero('F');
             $entete['date'] ??= today()->toDateString();
+            $entete['numero'] = Erp::numero('F', $entete['date']);
             $entete['echeance'] ??= today()->addDays((int) Erp::param('delai_paiement_jours'))->toDateString();
             $entete['total'] = round($ht * (1 + ($entete['taxe_pct'] ?? 0) / 100), 2);
             $f = Facture::create($entete);

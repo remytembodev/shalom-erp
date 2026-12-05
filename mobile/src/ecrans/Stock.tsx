@@ -1,7 +1,7 @@
 // Stock : quantités disponibles, et sorties vers un chantier même sans réseau
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { api, envoyerOuDifferer, fmt, jour } from '../api';
+import { api, envoyerOuDifferer, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
@@ -60,7 +60,10 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
   const [occupe, setOccupe] = useState(false);
 
   async function enregistrer() {
-    const n = parseFloat(quantite.replace(/\s/g, '').replace(',', '.'));
+    const lu = lireNombre(quantite, false);
+    if (lu.erreur !== undefined) { setErreurAction(lu.erreur); return; }
+    if (type === 'entree' && prix.trim() && lireNombre(prix).erreur) { setErreurAction(lireNombre(prix).erreur ?? null); return; }
+    const n = lu.n;
     if (!(n >= 0) || quantite.trim() === '' || (type !== 'inventaire' && n <= 0)) { setErreurAction('Indiquez une quantité valable.'); return; }
     if (type === 'retour' && !projet) { setErreurAction('Indiquez le projet dont revient le matériel.'); return; }
     if (type === 'inventaire' && !motif.trim()) { setErreurAction("Indiquez la raison de l'écart d'inventaire."); return; }

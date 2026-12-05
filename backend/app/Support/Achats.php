@@ -37,7 +37,7 @@ class Achats
                 continue;
             }
             $lignes[] = ['article_id' => $article?->id, 'designation' => mb_substr($designation, 0, 250),
-                'quantite' => max(round(Erp::nombre($l['quantite'] ?? 1), 3), 0) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0), 0)];
+                'quantite' => max(round(Erp::nombre($l['quantite'] ?? 1, 'lignes', false), 3), 0) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0, 'lignes'), 0)];
         }
 
         return $lignes;
@@ -84,7 +84,7 @@ class Achats
             $bc->load('lignes.article');
             $reception = null;
             foreach ($bc->lignes as $l) {
-                $q = round(Erp::nombre($quantites[$l->id] ?? 0), 3);
+                $q = round(Erp::nombre($quantites[$l->id] ?? 0, 'quantites', false), 3);
                 if ($q <= 0) {
                     continue;
                 }

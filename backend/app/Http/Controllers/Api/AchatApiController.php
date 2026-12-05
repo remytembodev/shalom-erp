@@ -125,7 +125,7 @@ class AchatApiController extends Controller
             throw ValidationException::withMessages(['lignes' => 'Ajoutez au moins une ligne à la commande.']);
         }
         $bc = DB::transaction(function () use ($d, $lignes, $r) {
-            $bc = BonCommande::create($d + ['numero' => Erp::numero('BC'), 'user_id' => $r->user()->id, 'statut' => $r->boolean('commander') ? 'Commandé' : 'Brouillon']);
+            $bc = BonCommande::create($d + ['numero' => Erp::numero('BC', $d['date']), 'user_id' => $r->user()->id, 'statut' => $r->boolean('commander') ? 'Commandé' : 'Brouillon']);
             Achats::enregistrerLignes($bc, $lignes);
 
             return $bc;

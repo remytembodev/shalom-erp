@@ -91,7 +91,7 @@ class FactureController extends Controller
             return back()->withErrors(['lignes' => 'Cette intervention est déjà facturée ou ne doit pas l\'être.']);
         }
         $lignes = collect($r->input('lignes', []))->filter(fn ($l) => trim($l['designation'] ?? '') !== '')
-            ->map(fn ($l) => ['designation' => mb_substr(trim($l['designation']), 0, 250), 'quantite' => Erp::nombre($l['quantite'] ?? 1) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0), 0)])->values()->all();
+            ->map(fn ($l) => ['designation' => mb_substr(trim($l['designation']), 0, 250), 'quantite' => Erp::nombre($l['quantite'] ?? 1, 'lignes', false) ?: 1, 'prix' => max(Erp::nombre($l['prix'] ?? 0, 'lignes'), 0)])->values()->all();
         if (! $lignes) {
             return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la facture.']);
         }

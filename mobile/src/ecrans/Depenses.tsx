@@ -2,7 +2,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
-import { api, envoyerOuDifferer, Fichier, fmt, jour, peut } from '../api';
+import { api, envoyerOuDifferer, Fichier, fmt, jour, lireNombre, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, P, T, s } from '../ui';
@@ -116,7 +116,9 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
   }
 
   async function envoyer() {
-    const m = parseFloat(montant.replace(/\s/g, '').replace(',', '.'));
+    const lu = lireNombre(montant);
+    if (lu.erreur !== undefined) { setErreur(lu.erreur); return; }
+    const m = lu.n;
     if (!(m > 0) || !motif.trim()) { setErreur('Indiquez un montant supérieur à zéro et un motif.'); return; }
     setCharge(true); setErreur(null);
     try {

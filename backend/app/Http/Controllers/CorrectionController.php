@@ -72,6 +72,14 @@ class CorrectionController extends Controller
     public function basculerCloture(Request $r, Cloture $cloture)
     {
         $d = $r->validate(['motif' => $cloture->annulee ? 'nullable|string|max:250' : 'required|string|max:250']);
+        if ($cloture->annulee) {
+            // Des écritures ont pu être passées sur la période rouverte : on ne refige pas un solde devenu faux
+            $solde = $cloture->compte->solde($cloture->date->toDateString());
+            if (abs($solde - $cloture->theorique) > 0.005) {
+                return back()->withErrors(['motif' => 'Le solde du '.$cloture->date->format('d/m/Y').' a changé depuis cette clôture ('
+                    .Erp::fmt($cloture->theorique).' → '.Erp::fmt($solde).') : faites une nouvelle clôture avec le comptage réel.']);
+            }
+        }
         $cloture->update(['annulee' => ! $cloture->annulee, 'motif_annulation' => $cloture->annulee ? null : $d['motif']]);
         Erp::journal($cloture->annulee ? 'Annulation de clôture' : 'Rétablissement de clôture', 'cloture', $cloture->id, $d['motif'] ?? null);
 

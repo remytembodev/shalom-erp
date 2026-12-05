@@ -42,8 +42,8 @@ class DevisController extends Controller
             if (! $designation) {
                 continue;
             }
-            $prix = ($l['prix'] ?? '') !== '' ? Erp::nombre($l['prix']) : ($s ? Erp::convertir($s->prix, $s->devise, $d['devise']) : 0);
-            $lignes[] = ['designation' => mb_substr($designation, 0, 250), 'quantite' => max(Erp::nombre($l['quantite'] ?? 1) ?: 1, 0), 'prix' => max($prix, 0)];
+            $prix = ($l['prix'] ?? '') !== '' ? Erp::nombre($l['prix'], 'lignes') : ($s ? Erp::convertir($s->prix, $s->devise, $d['devise']) : 0);
+            $lignes[] = ['designation' => mb_substr($designation, 0, 250), 'quantite' => max(Erp::nombre($l['quantite'] ?? 1, 'lignes', false) ?: 1, 0), 'prix' => max($prix, 0)];
         }
         if (! $lignes) {
             return back()->withErrors(['lignes' => 'Ajoutez au moins une ligne au devis.'])->withInput();

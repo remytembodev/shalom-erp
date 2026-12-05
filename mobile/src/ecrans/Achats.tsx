@@ -2,15 +2,17 @@
 // nouvelle commande avec autant de lignes que nécessaire, facture fournisseur rapprochée de la commande.
 import React, { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } from '../api';
+import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, Note, Onglets, P, Segment, T, Titre, s, vibrer } from '../ui';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
 const qte = (n: number) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
-/** Nombre saisi au clavier (virgule ou point, espaces tolérés) ; NaN si illisible. */
-const nombre = (v: string) => parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+/** Nombre saisi (même règle que le serveur) ; NaN si illisible ou ambigu. Quantités : mode souple (« 1,500 » = 1,5). */
+const nombre = (v: string, strict = true) => { const l = lireNombre(v, strict); return l.erreur !== undefined ? NaN : l.n; };
+/** Message d'erreur de lecture d'un nombre, ou null. */
+const erreurNombre = (v: string, strict = true) => lireNombre(v, strict).erreur ?? null;
 /** Montants par devise : « 1 200,00 USD · 50 000,00 CDF ». */
 const parDevise = (l: { devise: string; montant: number }[]) => l.map((x) => fmt(x.montant, x.devise)).join(' · ');
 
@@ -178,11 +180,13 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
 
   async function receptionner() {
     const saisies = Object.entries(quantites).filter(([, v]) => v.trim() !== '');
-    if (saisies.some(([, v]) => !(nombre(v) >= 0))) { setErreurAction('Une quantité est illisible.'); return; }
-    if (!saisies.some(([, v]) => nombre(v) > 0)) { setErreurAction('Indiquez au moins une quantité reçue.'); return; }
+    const illisible = saisies.map(([, v]) => erreurNombre(v, false)).find(Boolean);
+    if (illisible) { setErreurAction(illisible); return; }
+    if (saisies.some(([, v]) => !(nombre(v, false) >= 0))) { setErreurAction('Une quantité est négative.'); return; }
+    if (!saisies.some(([, v]) => nombre(v, false) > 0)) { setErreurAction('Indiquez au moins une quantité reçue.'); return; }
     setOccupe('reception'); setErreurAction(null);
     try {
-      const corps = { quantites: Object.fromEntries(saisies.map(([k, v]) => [k, String(nombre(v))])), reference: bl.trim() || undefined, notes: notes.trim() || undefined, date: aujourdhui() };
+      const corps = { quantites: Object.fromEntries(saisies.map(([k, v]) => [k, String(nombre(v, false))])), reference: bl.trim() || undefined, notes: notes.trim() || undefined, date: aujourdhui() };
       const r = await envoyerOuDifferer(`/achats/commandes/${id}/receptions`, corps, `Réception ${c.numero} · ${c.fournisseur}`);
       onMessage(r.differe ? 'Pas de réseau : la réception sera envoyée à la prochaine connexion.' : r.donnees.message);
       setRecevoir(false); setBl(''); setNotes('');
@@ -334,18 +338,20 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
   const remplies = lignes.filter((l) => l.designation.trim() || l.article);
   // Ligne commencée (quantité ou prix saisis) mais sans désignation : on la signale au lieu de l'ignorer
   const incompletes = lignes.map((l, i) => ({ l, n: i + 1 })).filter(({ l }) => !l.designation.trim() && !l.article && (l.prix.trim() !== '' || l.quantite.trim() !== '1'));
-  const total = useMemo(() => remplies.reduce((t, l) => t + (nombre(l.quantite) || 0) * (nombre(l.prix) || 0), 0), [remplies]);
+  const total = useMemo(() => remplies.reduce((t, l) => t + (nombre(l.quantite, false) || 0) * (nombre(l.prix) || 0), 0), [remplies]);
 
   async function enregistrer(commander: boolean) {
     if (!tiers) { setErreur('Choisissez le fournisseur.'); return; }
     if (incompletes.length) { setErreur(`Ligne ${incompletes.map((x) => x.n).join(', ')} : indiquez la désignation ou choisissez l'article (ou retirez la ligne).`); return; }
     if (!remplies.length) { setErreur('Ajoutez au moins une ligne.'); return; }
-    if (remplies.some((l) => !(nombre(l.quantite) > 0))) { setErreur('Chaque ligne doit avoir une quantité.'); return; }
+    const lue = remplies.map((l, i) => { const e = erreurNombre(l.quantite, false) ?? (l.prix.trim() ? erreurNombre(l.prix) : null); return e && `Ligne ${lignes.indexOf(l) + 1 || i + 1} : ${e}`; }).find(Boolean);
+    if (lue) { setErreur(lue); return; }
+    if (remplies.some((l) => !(nombre(l.quantite, false) > 0))) { setErreur('Chaque ligne doit avoir une quantité.'); return; }
     setOccupe(commander ? 'commander' : 'brouillon'); setErreur(null);
     try {
       const r = await api.post('/achats/commandes', {
         tiers_id: tiers, date: aujourdhui(), devise, livraison_prevue: livraison || undefined, projet_id: projet ?? undefined, notes: notes.trim() || undefined, commander: commander ? 1 : 0,
-        lignes: remplies.map((l) => ({ article_id: l.article ?? undefined, designation: l.designation.trim(), quantite: String(nombre(l.quantite)), prix: l.prix.trim() ? String(nombre(l.prix)) : '0' })),
+        lignes: remplies.map((l) => ({ article_id: l.article ?? undefined, designation: l.designation.trim(), quantite: String(nombre(l.quantite, false)), prix: l.prix.trim() ? String(nombre(l.prix)) : '0' })),
       });
       vibrer('succes');
       onTermine(r.message);
@@ -366,7 +372,7 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
 
       <Titre>Lignes</Titre>
       {lignes.map((l, i) => {
-        const montant = (nombre(l.quantite) || 0) * (nombre(l.prix) || 0);
+        const montant = (nombre(l.quantite, false) || 0) * (nombre(l.prix) || 0);
         return (
           <Carte key={l.cle}>
             <View style={[s.ligne, { marginBottom: 4 }]}>
@@ -426,6 +432,7 @@ export function FactureFournisseur({ commande, onTermine }: { commande: number; 
 
   async function enregistrer() {
     if (!numero.trim()) { setErreur('Indiquez le numéro de la facture du fournisseur.'); return; }
+    if (erreurNombre(valeur)) { setErreur(erreurNombre(valeur)); return; }
     if (!(nombre(valeur) > 0)) { setErreur('Indiquez le montant de la facture.'); return; }
     if (avecEcart && !motif.trim()) { setErreur("Précisez le motif de l'écart."); return; }
     setOccupe(true); setErreur(null);

@@ -692,3 +692,8 @@ table.lignes .btn-retirer:hover, table.lignes .btn-retirer:focus-visible { color
 .totaux-lignes dt { color: var(--texte-2); }
 .totaux-lignes dd { margin: 0; text-align: right; }
 .totaux-lignes .fort { font-weight: 700; font-size: 1.05rem; color: var(--texte); }
+
+/* Aperçu de la lecture d'un nombre saisi (montant compris / saisie ambiguë) */
+small.lu { display: block; margin-top: 4px; font-size: .8rem; color: var(--doux); font-variant-numeric: tabular-nums; }
+small.lu.erreur { color: var(--danger); font-weight: 600; }
+input.invalide { border-color: var(--danger) !important; }

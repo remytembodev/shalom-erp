@@ -6,6 +6,9 @@ use App\Models\Journal;
 use App\Models\Parametre;
 use App\Models\Taux;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Fonctions communes de l'ERP : paramètres, devises, numérotation, journal d'audit. */
 class Erp
@@ -80,14 +83,28 @@ class Erp
         return round($vers === 'USD' ? $usd : $usd * self::taux($date), 2);
     }
 
-    /** Numérotation automatique : D-2026-0001, F-2026-0001. */
-    public static function numero(string $prefixe): string
+    /**
+     * Numérotation automatique : D-2026-0001, F-2026-0001, une suite par préfixe et par année du document.
+     *
+     * Le compteur est verrouillé pendant la lecture et l'écriture : deux documents créés au même instant
+     * (web et mobile) ne peuvent pas recevoir le même numéro. Appelée dans la transaction qui crée le document,
+     * elle ne laisse aucun trou : si la création échoue, le compteur revient en arrière avec elle
+     * (numérotation chronologique et continue exigée pour les factures).
+     */
+    public static function numero(string $prefixe, $date = null): string
     {
-        $cle = "seq_{$prefixe}_".today()->year;
-        $n = ((int) Parametre::where('cle', $cle)->value('valeur')) + 1;
-        self::definir($cle, (string) $n);
+        $annee = $date ? Carbon::parse($date)->year : today()->year;
+        $cle = "seq_{$prefixe}_{$annee}";
 
-        return sprintf('%s-%d-%04d', $prefixe, today()->year, $n);
+        return DB::transaction(function () use ($cle, $prefixe, $annee) {
+            // Une seule instruction atomique (INSERT … ON DUPLICATE KEY UPDATE valeur = valeur + 1) : elle crée
+            // le compteur de l'année ou l'incrémente, et garde la ligne verrouillée jusqu'à la fin de la transaction.
+            Parametre::query()->upsert([['cle' => $cle, 'valeur' => '1']], ['cle'], ['valeur' => DB::raw('valeur + 1')]);
+            $n = (int) Parametre::whereKey($cle)->value('valeur');
+            self::$cache = null;
+
+            return sprintf('%s-%d-%04d', $prefixe, $annee, $n);
+        });
     }
 
     /** Formate un montant : 1 234,50 USD. */
@@ -96,10 +113,71 @@ class Erp
         return number_format((float) $montant, 2, ',', ' ').($devise ? ' '.$devise : '');
     }
 
-    /** Lit un nombre saisi à la française (virgule, espaces). */
-    public static function nombre($v): float
+    /**
+     * Lit un nombre saisi par un utilisateur, sans jamais se tromper d'un facteur 1 000.
+     *
+     * Acceptés : « 1234,56 », « 1 234,56 », « 1.234,56 », « 1,234.56 », « 1.234.567 », « 12.5 ».
+     * Quand les deux séparateurs sont présents, le dernier est la virgule décimale et l'autre sépare les milliers.
+     * Refusés (ValidationException sur $champ) : le texte qui n'est pas un nombre, les groupes de milliers mal formés,
+     * et en mode strict (montants, taux) la forme ambiguë « 1.500 » ou « 1,500 » : mille cinq cents ou un et demi ?
+     * Les quantités (jusqu'à 3 décimales) se lisent en mode non strict : « 1,500 » = 1,5.
+     */
+    public static function nombre($v, string $champ = 'montant', bool $strict = true): float
     {
-        return (float) str_replace([' ', "\u{a0}", ','], ['', '', '.'], (string) $v);
+        if ($v === null || is_bool($v) || $v === '') {
+            return 0.0;
+        }
+        if (is_int($v) || is_float($v)) {
+            return (float) $v;
+        }
+        $brut = trim((string) $v);
+        $s = str_replace([' ', "\u{a0}", "\u{202f}", "'"], '', $brut);
+        if ($s === '') {
+            return 0.0;
+        }
+        $refus = fn (string $message) => throw ValidationException::withMessages([$champ => $message]);
+        $negatif = str_starts_with($s, '-') || str_starts_with($s, '−');
+        $s = ltrim($s, '-−');
+        if (! preg_match('/^[0-9.,]*[0-9][0-9.,]*$/', $s)) {
+            $refus("« {$brut} » n'est pas un nombre valide.");
+        }
+        $groupes = fn (string $entier, string $sep) => (bool) preg_match('/^\d{1,3}('.preg_quote($sep, '/').'\d{3})*$/', $entier);
+        $point = strrpos($s, '.');
+        $virgule = strrpos($s, ',');
+
+        if ($point !== false && $virgule !== false) {
+            // Les deux séparateurs : le dernier est décimal, l'autre groupe les milliers
+            $dec = max($point, $virgule);
+            $mil = $dec === $point ? ',' : '.';
+            $entier = substr($s, 0, $dec);
+            $frac = substr($s, $dec + 1);
+            if ($frac === '' || ! ctype_digit($frac) || ! $groupes($entier, $mil)) {
+                $refus("« {$brut} » est mal écrit : utilisez par exemple 1 234,56.");
+            }
+            $n = str_replace($mil, '', $entier).'.'.$frac;
+        } elseif ($point !== false || $virgule !== false) {
+            $sep = $point !== false ? '.' : ',';
+            if (substr_count($s, $sep) > 1) {
+                // Plusieurs fois le même séparateur : ce sont des milliers (1.234.567)
+                if (! $groupes($s, $sep)) {
+                    $refus("« {$brut} » est mal écrit : utilisez par exemple 1 234 567.");
+                }
+                $n = str_replace($sep, '', $s);
+            } else {
+                if ($strict && preg_match('/^\d{1,3}'.preg_quote($sep, '/').'\d{3}$/', $s)) {
+                    [$a, $b] = explode($sep, $s);
+                    $refus("« {$brut} » est ambigu : écrivez {$a}{$b} pour ".number_format((int) ($a.$b), 0, ',', ' ').', ou '.$a.','.rtrim($b, '0').' pour la valeur décimale.');
+                }
+                $n = str_replace(',', '.', $s);
+                if (str_starts_with($n, '.') || str_ends_with($n, '.')) {
+                    $refus("« {$brut} » n'est pas un nombre valide.");
+                }
+            }
+        } else {
+            $n = $s;
+        }
+
+        return $negatif ? -(float) $n : (float) $n;
     }
 
     /** Trace une action sensible dans le journal (utilisateur, objet, détail). */

@@ -1,7 +1,7 @@
 // Fonctions du web reprises sur mobile : notifications, pipeline, opportunité, modification d'une fiche, factures
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { api, aujourdhui, fmt, jour } from '../api';
+import { api, aujourdhui, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
@@ -213,6 +213,8 @@ export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: str
 
   async function encaisser() {
     if (!compte) { setErreurAction('Choisissez le compte qui reçoit le paiement.'); return; }
+    const lu = lireNombre(montant);
+    if (lu.erreur !== undefined) { setErreurAction(lu.erreur); return; }
     setOccupe(true); setErreurAction(null);
     try {
       const r = await api.post(`/factures/${id}/paiements`, { compte_id: compte, montant: montant.trim() || String(f.reste), date: aujourdhui(), ...(mode ? { mode } : {}) });

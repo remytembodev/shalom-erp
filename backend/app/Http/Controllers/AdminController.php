@@ -174,7 +174,7 @@ class AdminController extends Controller
     public function service(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:190', 'prix' => 'required', 'devise' => 'required|in:USD,CDF']);
-        Service::create(['nom' => $d['nom'], 'prix' => Erp::nombre($d['prix']), 'devise' => $d['devise']]);
+        Service::create(['nom' => $d['nom'], 'prix' => Erp::nombre($d['prix'], 'prix'), 'devise' => $d['devise']]);
 
         return back()->with('ok', 'Service ajouté au catalogue.');
     }

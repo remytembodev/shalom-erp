@@ -319,6 +319,43 @@ export async function retirerEnAttente(id: string) {
   await ecrireFile((await fileAttente()).filter((e) => e.id !== id));
 }
 
+/**
+ * Lit un nombre saisi — même règle que le serveur (Erp::nombre) et le web :
+ * « 1 234,56 », « 1.234,56 » et « 1,234.56 » valent 1234,56 ; « 1.500 » ou « 1,500 » sont ambigus pour un montant
+ * (mille cinq cents ou un et demi ?) et sont refusés. strict = false pour les quantités (« 1,500 » = 1,5).
+ */
+export function lireNombre(v: string | number | null | undefined, strict = true): { n: number; erreur?: undefined; vide?: boolean } | { n?: undefined; erreur: string } {
+  if (typeof v === 'number') return { n: v };
+  const brut = String(v ?? '').trim();
+  let s = brut.replace(/[\s  ']/g, '');
+  if (s === '') return { n: 0, vide: true };
+  const neg = /^[-−]/.test(s);
+  s = s.replace(/^[-−]+/, '');
+  if (!/^[0-9.,]*[0-9][0-9.,]*$/.test(s)) return { erreur: `« ${brut} » n'est pas un nombre valide.` };
+  const groupes = (e: string, sep: string) => new RegExp(`^\\d{1,3}(\\${sep}\\d{3})*$`).test(e);
+  const p = s.lastIndexOf('.'), c = s.lastIndexOf(',');
+  let n: string;
+  if (p >= 0 && c >= 0) {
+    const dec = Math.max(p, c), mil = dec === p ? ',' : '.', ent = s.slice(0, dec), fr = s.slice(dec + 1);
+    if (!/^\d+$/.test(fr) || !groupes(ent, mil)) return { erreur: `« ${brut} » est mal écrit : utilisez par exemple 1 234,56.` };
+    n = ent.split(mil).join('') + '.' + fr;
+  } else if (p >= 0 || c >= 0) {
+    const sep = p >= 0 ? '.' : ',';
+    if (s.split(sep).length > 2) {
+      if (!groupes(s, sep)) return { erreur: `« ${brut} » est mal écrit : utilisez par exemple 1 234 567.` };
+      n = s.split(sep).join('');
+    } else {
+      if (strict && new RegExp(`^\\d{1,3}\\${sep}\\d{3}$`).test(s)) {
+        const [a, b] = s.split(sep);
+        return { erreur: `« ${brut} » est ambigu : écrivez ${a}${b} ou ${a},${b.replace(/0+$/, '') || '0'}.` };
+      }
+      n = s.replace(',', '.');
+      if (/^\.|\.$/.test(n)) return { erreur: `« ${brut} » n'est pas un nombre valide.` };
+    }
+  } else n = s;
+  return { n: (neg ? -1 : 1) * parseFloat(n) };
+}
+
 /** Formate un montant : 1 234,50 (avec la devise si donnée). */
 export const fmt = (n: number | null | undefined, devise?: string) =>
   (Number(n) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (devise ? ' ' + devise : '');

@@ -9,6 +9,7 @@ use App\Models\Tiers;
 use App\Support\Erp;
 use App\Support\Maintenance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -45,8 +46,7 @@ class ParcController extends Controller
         $d = $r->validate(self::reglesContrat());
         $d['montant'] = Erp::nombre($d['montant'] ?? 0);
         $d['prochaine_visite'] ??= $d['date_debut'];
-        $d['reference'] = Erp::numero('CM');
-        $c = ContratMaintenance::create($d);
+        $c = DB::transaction(fn () => ContratMaintenance::create($d + ['reference' => Erp::numero('CM', $d['date_debut'] ?? null)]));
         Tiers::whereKey($c->tiers_id)->where('type', 'prospect')->update(['type' => 'client']);
         Erp::journal('Nouveau contrat de maintenance', 'contrat', $c->id, "{$c->reference} · {$c->objet}");
 
