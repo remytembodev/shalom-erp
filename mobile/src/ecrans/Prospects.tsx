@@ -6,7 +6,7 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 import { Liste } from '../cadre';
-import { TiersResume } from '../types';
+import { TiersResume , ProspectDetail } from '../types';
 
 /** Liste des prospects et clients avec recherche. */
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
@@ -68,7 +68,7 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
 
 /** Fiche client : appel, WhatsApp, relances, échanges, opportunités. */
 export function FicheProspect({ id, types, onMessage, aller }: { id: number; types: string[]; onMessage: (m: string) => void; aller: Aller }) {
-  const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
+  const { donnees: t, erreur, charge, recharger } = useDonnees<ProspectDetail>(() => api.get(`/prospects/${id}`), [id]);
   const [type, setType] = useState(types[0] ?? 'Appel');
   const [compteRendu, setCompteRendu] = useState('');
   const [relance, setRelance] = useState('');
@@ -108,7 +108,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
       <Carte>
         <Titre>Relances</Titre>
         {t.relances.length === 0 && <Message ton="alerte" texte="Aucune prochaine action planifiée pour cette fiche." />}
-        {t.relances.map((r: any) => (
+        {t.relances.map((r) => (
           <View key={r.id} style={[s.ligne, { marginBottom: 8 }]}>
             <View style={{ flex: 1 }}><T>{r.libelle}</T><Badge ton={r.retard ? 'danger' : 'alerte'} texte={jour(r.echeance)} /></View>
             {t.modifiable && <Bouton titre="Fait" variante="clair" charge={occupe === `r${r.id}`} onPress={() => agir(`r${r.id}`, () => api.post(`/relances/${r.id}/fait`), 'Relance marquée comme faite.')} />}
@@ -138,7 +138,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
           </View>
         )}
         {t.interactions.length === 0 && <Note>Aucun échange enregistré.</Note>}
-        {t.interactions.map((i: any) => (
+        {t.interactions.map((i) => (
           <View key={i.id} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Badge texte={i.type} /><T style={s.gras}>{jour(i.date)}</T><Note>{i.auteur}</Note></View>
             <T>{i.compte_rendu}</T>
@@ -149,7 +149,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
       {t.opportunites.length > 0 && (
         <Carte>
           <Titre>Opportunités</Titre>
-          {t.opportunites.map((o: any) => (
+          {t.opportunites.map((o) => (
             <View key={o.id} style={[s.ligne, { marginBottom: 6 }]}>
               <View style={{ flex: 1 }}><T>{o.titre}</T><Note>{fmt(o.montant, o.devise)}</Note></View>
               <Badge ton={o.etape === 'Gagné' ? 'ok' : o.etape === 'Perdu' ? 'danger' : 'marque'} texte={o.etape} />

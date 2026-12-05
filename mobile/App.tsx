@@ -36,7 +36,7 @@ import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
 import { activerNotifications, retirerNotifications, surNotificationTouchee } from './src/notifications';
 import { VerrouDefilement } from './src/PaveSignature';
-import { Reference } from './src/types';
+import { Reference, TableauDeBord } from './src/types';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast } from './src/ui';
 
 const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', taches: 'check-square', interventions: 'tool', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
@@ -121,7 +121,7 @@ type Appli = {
   session: Session; onDeconnexion: () => void;
   onglet: Onglet; setOnglet: (o: Onglet) => void; onglets: Onglet[];
   version: number; enAttente: number; nbNotifs: number; message: string | null; effacerMessage: () => void;
-  bord: unknown; reference: Reference | null; erreur: string | null; periode: string; setPeriode: (p: string) => void;
+  bord: TableauDeBord | null; reference: Reference | null; erreur: string | null; periode: string; setPeriode: (p: string) => void;
   rafraichir: () => Promise<void>; notifier: (m: string) => void; terminer: (m: string) => void; relanceFaite: (id: number) => void;
   choisirCourrier: () => void;
 };
@@ -141,7 +141,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [onglet, setOnglet] = useState<Onglet>('accueil');
   const [version, setVersion] = useState(0); // incrémentée pour recharger les listes
   const [message, setMessage] = useState<string | null>(null);
-  const [bord, setBord] = useState<unknown>(null);
+  const [bord, setBord] = useState<TableauDeBord | null>(null);
   const [reference, setReference] = useState<Reference | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [periode, setPeriode] = useState('mois');

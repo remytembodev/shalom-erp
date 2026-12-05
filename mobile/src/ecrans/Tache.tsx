@@ -7,7 +7,7 @@ import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
 import { Liste } from '../cadre';
-import { MesTaches as MesTachesApi, TacheResume } from '../types';
+import { MesTaches as MesTachesApi, TacheResume , Photo, Tache } from '../types';
 
 /** « Mes tâches » groupées par urgence (onglet du technicien). */
 export function MesTaches({ aller, version }: { aller: Aller; version: number }) {
@@ -51,7 +51,7 @@ export function MesTaches({ aller, version }: { aller: Aller; version: number })
 
 /** Fiche d'une tâche : état, photos d'intervention, commentaires, temps passé. */
 export default function FicheTache({ id, statuts, aller, onMessage }: { id: number; statuts: string[]; aller: Aller; onMessage: (m: string) => void }) {
-  const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/taches/${id}`), [id]);
+  const { donnees: t, erreur, charge, recharger } = useDonnees<Tache>(() => api.get(`/taches/${id}`), [id]);
   const [commentaire, setCommentaire] = useState('');
   const [heures, setHeures] = useState('');
   const [note, setNote] = useState('');
@@ -59,7 +59,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Fichier | null>(null);
   const [legende, setLegende] = useState('');
-  const [agrandie, setAgrandie] = useState<any>(null);
+  const [agrandie, setAgrandie] = useState<(Photo & { source: ReturnType<typeof imageProtegee> }) | null>(null);
 
   async function prendre(source: 'camera' | 'galerie') {
     setErreurAction(null);
@@ -98,7 +98,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.projet_visible && <View style={{ marginTop: 10 }}><Bouton titre="Voir le projet" variante="clair" onPress={() => aller({ nom: 'projet', id: t.projet_id })} /></View>}
       </Carte>
       {t.bloquee && t.precedente && (
-        <Carte onPress={t.precedente.ouvrable ? () => aller({ nom: 'tache', id: t.precedente.id }) : undefined} style={{ backgroundColor: C.alerteFond, borderColor: C.alerteBord }}>
+        <Carte onPress={t.precedente.ouvrable ? () => aller({ nom: 'tache', id: t.precedente!.id }) : undefined} style={{ backgroundColor: C.alerteFond, borderColor: C.alerteBord }}>
           <T style={{ color: C.alerte }}>En attente de « {t.precedente.titre} », pas encore terminée.</T>
         </Carte>
       )}
@@ -116,7 +116,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
         {t.photos.length === 0 && !photo && <Note>Aucune photo.</Note>}
         {t.photos.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-            {t.photos.map((p: any) => {
+            {t.photos.map((p) => {
               const source = imageProtegee(p.image);
               return (
                 <Pressable key={p.id} onPress={() => setAgrandie({ ...p, source })} accessibilityRole="imagebutton" accessibilityLabel={`Photo : ${p.nom}`}
@@ -157,7 +157,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
       <Carte>
         <Titre>Commentaires</Titre>
         {t.commentaires.length === 0 && <Note>Aucun commentaire.</Note>}
-        {t.commentaires.map((c: any) => (
+        {t.commentaires.map((c) => (
           <View key={c.id} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}><T style={s.gras}>{c.auteur}</T><Note>{c.date}</Note></View>
             <T>{c.texte}</T>
@@ -182,7 +182,7 @@ export default function FicheTache({ id, statuts, aller, onMessage }: { id: numb
           </View>
         )}
         {t.temps.length === 0 && <Note>Aucun temps saisi.</Note>}
-        {t.temps.map((x: any) => (
+        {t.temps.map((x) => (
           <View key={x.id} style={[s.ligne, { paddingVertical: 3 }]}>
             <Note>{jour(x.date)} · {x.auteur}{x.note ? ' · ' + x.note : ''}</Note><T style={{ fontVariant: ['tabular-nums'] }}>{fmt(x.heures)} h</T>
           </View>

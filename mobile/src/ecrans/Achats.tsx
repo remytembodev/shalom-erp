@@ -7,7 +7,7 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, Note, Onglets, P, Segment, T, Titre, s, vibrer } from '../ui';
 import { Liste } from '../cadre';
-import { CommandeResume, FactureFournisseurResume, Fournisseur, ListeAchats } from '../types';
+import { CommandeResume, FactureFournisseurResume, Fournisseur, ListeAchats , CommandeDetail, ReferenceAchats } from '../types';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
 const qte = (n: number | string) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
@@ -157,7 +157,7 @@ const Vide = ({ texte }: { texte: string }) => (
 
 /** Fiche d'une commande : avancement, lignes, réception au dépôt, factures. */
 export function FicheCommande({ id, aller, onMessage }: { id: number; aller: Aller; onMessage: (m: string) => void }) {
-  const { donnees: c, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/achats/commandes/${id}`), [id]);
+  const { donnees: c, erreur, charge, recharger } = useDonnees<CommandeDetail>(() => api.get(`/achats/commandes/${id}`), [id]);
   const [quantites, setQuantites] = useState<Record<number, string>>({});
   const [bl, setBl] = useState('');
   const [notes, setNotes] = useState('');
@@ -167,7 +167,8 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   const ouvrirReception = () => {
-    setQuantites(Object.fromEntries(c.lignes.filter((l: any) => l.reste > 0).map((l: any) => [l.id, qte(l.reste)])));
+    if (!c) return;
+    setQuantites(Object.fromEntries(c.lignes.filter((l) => l.reste > 0).map((l) => [l.id, qte(l.reste)])));
     setRecevoir(true); setErreurAction(null);
   };
 
@@ -179,6 +180,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
   }
 
   async function receptionner() {
+    if (!c) return;
     const saisies = Object.entries(quantites).filter(([, v]) => v.trim() !== '');
     const illisible = saisies.map(([, v]) => erreurNombre(v, false)).find(Boolean);
     if (illisible) { setErreurAction(illisible); return; }
@@ -197,7 +199,8 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
 
   if (!c) return charge ? <Chargement /> : <Message texte={erreur} />;
   // Avancement en valeur (des pièces et un forfait de transport ne s'additionnent pas)
-  const pct = c.total > 0 ? Math.min(100, Math.round((100 * c.recu) / c.total)) : 0;
+  const total = Number(c.total);
+  const pct = total > 0 ? Math.min(100, Math.round((100 * c.recu) / total)) : 0;
   return (
     <View>
       <Carte style={{ backgroundColor: C.bleu, borderColor: C.bleu }}>
@@ -233,7 +236,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
           <Titre>Réception</Titre>
           <Note>Quantités réellement livrées, pré-remplies avec ce qui reste attendu. Les articles du stock y entrent automatiquement.</Note>
           <View style={{ marginTop: 10 }}>
-            {c.lignes.filter((l: any) => l.reste > 0).map((l: any) => (
+            {c.lignes.filter((l) => l.reste > 0).map((l) => (
               <Champ key={l.id} libelle={`${l.designation} — reste ${qte(l.reste)}${l.unite ? ' ' + l.unite : ''}`} value={quantites[l.id] ?? ''} keyboardType="decimal-pad"
                 onChangeText={(v) => setQuantites((x) => ({ ...x, [l.id]: v }))} placeholder="0" />
             ))}
@@ -247,7 +250,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
 
       <Carte>
         <Titre>Lignes · {c.lignes.length}</Titre>
-        {c.lignes.map((l: any, i: number) => (
+        {c.lignes.map((l, i) => (
           <View key={l.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }}>
             <View style={s.ligne}>
               <T style={{ flex: 1, fontFamily: P.texteMoyen }}>{l.designation}</T>
@@ -256,7 +259,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
             <Note>{qte(l.quantite)} × {fmt(l.prix)}{l.article ? ' · article du stock' : ''}</Note>
             {c.statut !== 'Brouillon' && c.statut !== 'Annulé' && (
               <View style={{ flexDirection: 'row', marginTop: 4 }}>
-                {l.reste <= 0 ? <Badge ton="ok" texte="Reçu en totalité" /> : l.recue > 0 ? <Badge ton="alerte" texte={`Reçu ${qte(l.recue)} · reste ${qte(l.reste)}`} /> : <Badge texte="En attente" />}
+                {l.reste <= 0 ? <Badge ton="ok" texte="Reçu en totalité" /> : Number(l.recue) > 0 ? <Badge ton="alerte" texte={`Reçu ${qte(l.recue)} · reste ${qte(l.reste)}`} /> : <Badge texte="En attente" />}
               </View>
             )}
           </View>
@@ -269,7 +272,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
           <View style={[s.ligne, { marginTop: 4 }]}><Note>Reçu</Note><T style={{ fontVariant: ['tabular-nums'] }}>{fmt(c.recu, c.devise)}</T></View>
           <View style={s.ligne}><Note>Déjà facturé</Note><T style={{ fontVariant: ['tabular-nums'] }}>{fmt(c.facture, c.devise)}</T></View>
           <View style={[s.ligne, { marginBottom: 8 }]}><Note>Reste à facturer</Note><T style={{ fontVariant: ['tabular-nums'], fontFamily: P.texteGras }}>{fmt(c.attendu, c.devise)}</T></View>
-          {c.factures.map((f: any) => (
+          {c.factures.map((f) => (
             <View key={f.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.traitFin }}>
               <View style={s.ligne}><T style={s.gras}>Facture {f.numero}</T><Badge ton={TON_FACTURE[f.etat] ?? 'neutre'} texte={f.etat} /></View>
               <Note>{fmt(f.montant, f.devise)} · échéance {jour(f.echeance)}{f.motif_ecart ? ` · écart : ${f.motif_ecart}` : ''}</Note>
@@ -282,7 +285,7 @@ export function FicheCommande({ id, aller, onMessage }: { id: number; aller: All
       {c.receptions.length > 0 && (
         <Carte>
           <Titre>Réceptions</Titre>
-          {c.receptions.map((x: any, i: number) => (
+          {c.receptions.map((x, i) => (
             <View key={i} style={{ paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }}>
               <T style={{ fontFamily: P.texteMoyen }}>{jour(x.date)}{x.reference ? ` · BL ${x.reference}` : ''}{x.par ? ` · ${x.par}` : ''}</T>
               <Note>{x.detail}</Note>
@@ -320,7 +323,7 @@ const ligneVide = (cle: number): Ligne => ({ cle, article: null, designation: ''
 
 /** Nouveau bon de commande : autant de lignes que nécessaire, total en direct. */
 export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: number; onTermine: (m: string) => void }) {
-  const { donnees: ref, erreur: erreurRef } = useDonnees<any>(() => api.get('/achats/reference'), []);
+  const { donnees: ref, erreur: erreurRef } = useDonnees<ReferenceAchats>(() => api.get('/achats/reference'), []);
   const [tiers, setTiers] = useState<number | null>(fournisseur ?? null);
   const [devise, setDevise] = useState('USD');
   const [livraison, setLivraison] = useState('');
@@ -332,7 +335,7 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
 
   const modifier = (cle: number, champs: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, ...champs } : l)));
   const choisirArticle = (cle: number, id: number | null) => {
-    const a = ref?.articles.find((x: any) => x.id === id);
+    const a = ref?.articles.find((x) => x.id === id);
     setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, article: id, designation: a ? a.nom : l.designation, prix: a && !l.prix && a.prix ? String(a.prix).replace('.', ',') : l.prix } : l)));
   };
   const remplies = lignes.filter((l) => l.designation.trim() || l.article);
@@ -363,11 +366,11 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
   return (
     <View>
       <Carte>
-        <Choix libelle="Fournisseur" mode="feuille" valeur={tiers} onChange={setTiers} options={ref.fournisseurs.map((f: any) => ({ valeur: f.id, texte: f.nom, detail: f.detail ?? undefined }))} />
+        <Choix libelle="Fournisseur" mode="feuille" valeur={tiers} onChange={setTiers} options={ref.fournisseurs.map((f) => ({ valeur: f.id, texte: f.nom, detail: f.detail ?? undefined }))} />
         {ref.fournisseurs.length === 0 && <Message ton="alerte" texte="Aucun fournisseur enregistré : créez d'abord sa fiche sur le web." />}
         <Choix libelle="Devise" valeur={devise} onChange={setDevise} options={[{ valeur: 'USD', texte: 'USD' }, { valeur: 'CDF', texte: 'CDF' }]} />
         <ChampDate libelle="Livraison souhaitée (facultatif)" valeur={livraison} onChange={setLivraison} min={aujourdhui()} />
-        {ref.projets.length > 0 && <Choix libelle="Projet (facultatif)" mode="feuille" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...ref.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />}
+        {ref.projets.length > 0 && <Choix libelle="Projet (facultatif)" mode="feuille" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...ref.projets.map((p) => ({ valeur: p.id, texte: p.nom }))]} />}
       </Carte>
 
       <Titre>Lignes</Titre>
@@ -386,7 +389,7 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
             </View>
             {ref.articles.length > 0 && (
               <Choix libelle="Article du stock" mode="feuille" valeur={l.article} onChange={(v) => choisirArticle(l.cle, v)}
-                options={[{ valeur: null, texte: 'Hors stock (service, transport…)' }, ...ref.articles.map((a: any) => ({ valeur: a.id, texte: a.nom, detail: a.detail || undefined }))]} />
+                options={[{ valeur: null, texte: 'Hors stock (service, transport…)' }, ...ref.articles.map((a) => ({ valeur: a.id, texte: a.nom, detail: a.detail || undefined }))]} />
             )}
             <Champ libelle="Désignation" value={l.designation} onChangeText={(v) => modifier(l.cle, { designation: v })} placeholder="Ex. : câble coaxial 100 m" />
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -417,7 +420,7 @@ export function NouvelleCommande({ fournisseur, onTermine }: { fournisseur?: num
 
 /** Facture reçue d'un fournisseur pour une commande : montant attendu proposé, motif demandé en cas d'écart. */
 export function FactureFournisseur({ commande, onTermine }: { commande: number; onTermine: (m: string) => void }) {
-  const { donnees: c, erreur: erreurChargement } = useDonnees<any>(() => api.get(`/achats/commandes/${commande}`), [commande]);
+  const { donnees: c, erreur: erreurChargement } = useDonnees<CommandeDetail>(() => api.get(`/achats/commandes/${commande}`), [commande]);
   const [numero, setNumero] = useState('');
   const [montant, setMontant] = useState<string | null>(null);
   const [echeance, setEcheance] = useState(() => dansJours(30));
@@ -431,6 +434,7 @@ export function FactureFournisseur({ commande, onTermine }: { commande: number; 
   const avecEcart = valeur.trim() !== '' && !isNaN(ecart) && Math.abs(ecart) > Math.max(0.01, c.attendu * 0.005);
 
   async function enregistrer() {
+    if (!c) return;
     if (!numero.trim()) { setErreur('Indiquez le numéro de la facture du fournisseur.'); return; }
     if (erreurNombre(valeur)) { setErreur(erreurNombre(valeur)); return; }
     if (!(nombre(valeur) > 0)) { setErreur('Indiquez le montant de la facture.'); return; }

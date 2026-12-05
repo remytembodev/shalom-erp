@@ -7,8 +7,7 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, Bouton, C, Carte, Champ, Choix, Icone, Message, Note, P, T, s } from '../ui';
 import { Liste } from '../cadre';
-import { CompteTresorerie, Demande } from '../types';
-import { Reference } from '../types';
+import { CompteTresorerie, Demande , Reference } from '../types';
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
@@ -121,7 +120,7 @@ export function NouvelleDemande({ reference, onTermine }: { reference: Reference
     if (!(m > 0) || !motif.trim()) { setErreur('Indiquez un montant supérieur à zéro et un motif.'); return; }
     setCharge(true); setErreur(null);
     try {
-      const corps: any = { montant: m, devise, motif: motif.trim() };
+      const corps: Record<string, string | number> = { montant: m, devise, motif: motif.trim() };
       if (projet) corps.projet_id = projet;
       if (projet && poste) corps.poste = poste;
       if (categorie) corps.categorie_id = categorie;

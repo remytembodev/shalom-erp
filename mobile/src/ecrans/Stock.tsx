@@ -6,7 +6,7 @@ import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Message, Note, P, T, Titre, s } from '../ui';
 import { Liste } from '../cadre';
-import { ListeStock as ListeStockApi } from '../types';
+import { ListeStock as ListeStockApi , ArticleDetail } from '../types';
 
 /** Quantité lisible : « 12 », « 3,5 ». */
 const qte = (n: number | string) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
@@ -50,7 +50,7 @@ const TYPES: { cle: string; libelle: string }[] = [
 
 /** Fiche article et mouvement depuis le chantier (même hors ligne). */
 export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: string) => void }) {
-  const { donnees: a, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/stock/${id}`), [id]);
+  const { donnees: a, erreur, charge, recharger } = useDonnees<ArticleDetail>(() => api.get(`/stock/${id}`), [id]);
   const [type, setType] = useState('sortie');
   const [quantite, setQuantite] = useState('');
   const [prix, setPrix] = useState('');
@@ -71,12 +71,12 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
     if (type === 'entree' && prix.trim() === '') { setErreurAction("Indiquez le prix d'achat unitaire."); return; }
     setOccupe(true); setErreurAction(null);
     try {
-      const corps: any = { type, quantite: quantite.trim() };
+      const corps: Record<string, string | number> = { type, quantite: quantite.trim() };
       if (projet && (type === 'sortie' || type === 'retour')) corps.projet_id = projet;
       if (type === 'entree') corps.prix_unitaire = prix.trim();
       if (bon.trim()) corps.reference = bon.trim();
       if (motif.trim()) corps.motif = motif.trim();
-      const r = await envoyerOuDifferer(`/stock/${id}/mouvements`, corps, `${TYPES.find((t) => t.cle === type)?.libelle} de stock : ${quantite} ${a.unite} · ${a.nom}`);
+      const r = await envoyerOuDifferer(`/stock/${id}/mouvements`, corps, `${TYPES.find((t) => t.cle === type)?.libelle} de stock : ${quantite} ${a?.unite ?? ''} · ${a?.nom ?? ''}`);
       onMessage(r.differe ? 'Pas de réseau : le mouvement sera envoyé à la prochaine connexion.' : r.donnees.message);
       setQuantite(''); setPrix(''); setBon(''); setMotif('');
       await recharger();
@@ -92,7 +92,7 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
         <T style={{ color: C.menuTexte, fontSize: 13 }}>{a.reference} · {a.categorie}</T>
         <T style={{ color: '#fff', fontFamily: P.titre, fontSize: 18, marginVertical: 4 }}>{a.nom}</T>
         <T style={[s.chiffre, { color: '#fff', fontSize: 30 }]}>{qte(a.quantite)} <T style={{ color: C.orSurBleu, fontSize: 15, fontFamily: P.texteGras }}>{a.unite}</T></T>
-        <T style={{ color: C.menuTexte, fontSize: 13 }}>{a.seuil > 0 ? `Seuil d'alerte : ${qte(a.seuil)}` : "Pas de seuil d'alerte"}{a.emplacement ? ` · ${a.emplacement}` : ''}</T>
+        <T style={{ color: C.menuTexte, fontSize: 13 }}>{Number(a.seuil) > 0 ? `Seuil d'alerte : ${qte(a.seuil)}` : "Pas de seuil d'alerte"}{a.emplacement ? ` · ${a.emplacement}` : ''}</T>
         {a.couts && <T style={{ color: C.menuTexte, fontSize: 13, marginTop: 4 }}>Coût moyen {fmt(a.cmp)} USD · valeur {fmt(a.valeur)} USD</T>}
         {(a.rupture || a.alerte) && <View style={{ marginTop: 8 }}><Badge ton={a.rupture ? 'danger' : 'alerte'} texte={a.rupture ? 'Rupture de stock' : 'Sous le seuil'} /></View>}
       </Carte>
@@ -105,7 +105,7 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
           {type === 'entree' && <Champ libelle="Prix d'achat unitaire (USD)" placeholder="0,00" value={prix} onChangeText={setPrix} keyboardType="decimal-pad" />}
           {(type === 'sortie' || type === 'retour') && (
             <Choix libelle={type === 'retour' ? "Projet d'où revient le matériel" : 'Projet'} mode="feuille" valeur={projet} onChange={setProjet}
-              options={[...(type === 'sortie' ? [{ valeur: null, texte: 'Aucun (usage interne)' }] : []), ...a.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
+              options={[...(type === 'sortie' ? [{ valeur: null, texte: 'Aucun (usage interne)' }] : []), ...a.projets.map((p) => ({ valeur: p.id, texte: p.nom }))]} />
           )}
           {type !== 'inventaire' && <Champ libelle="N° de bon (facultatif)" placeholder="Ex. : BS-0125" value={bon} onChangeText={setBon} />}
           <Champ libelle={type === 'inventaire' ? "Raison de l'écart" : 'Motif (facultatif)'} placeholder={type === 'inventaire' ? 'Ex. : casse constatée, erreur de comptage' : 'Ex. : remplacement sous garantie'} value={motif} onChangeText={setMotif} />
@@ -117,11 +117,11 @@ export function FicheArticle({ id, onMessage }: { id: number; onMessage: (m: str
       <Carte>
         <Titre>Derniers mouvements</Titre>
         {a.mouvements.length === 0 && <Note>Aucun mouvement.</Note>}
-        {a.mouvements.map((m: any, i: number) => (
+        {a.mouvements.map((m, i) => (
           <View key={i} style={{ paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }}>
             <View style={s.ligne}>
               <T style={{ fontFamily: P.texteMoyen }}>{m.libelle}</T>
-              <T style={{ fontFamily: P.texteGras, color: m.quantite >= 0 ? C.ok : C.danger, fontVariant: ['tabular-nums'] }}>{m.quantite > 0 ? '+' : m.quantite < 0 ? '−' : ''}{qte(Math.abs(m.quantite))}</T>
+              <T style={{ fontFamily: P.texteGras, color: Number(m.quantite) >= 0 ? C.ok : C.danger, fontVariant: ['tabular-nums'] }}>{Number(m.quantite) > 0 ? '+' : Number(m.quantite) < 0 ? '−' : ''}{qte(Math.abs(Number(m.quantite)))}</T>
             </View>
             <Note>{[jour(m.date), m.projet && `Projet : ${m.projet}`, m.reference && `Bon ${m.reference}`, m.motif, m.par].filter(Boolean).join(' · ')} · stock {qte(m.stock_apres)}{a.couts && m.valeur !== undefined ? ` · ${fmt(m.valeur)} $` : ''}</Note>
           </View>

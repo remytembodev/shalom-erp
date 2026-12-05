@@ -2,6 +2,8 @@
 // Un champ ajouté côté serveur doit l'être ici : TypeScript signale alors les écrans qui l'utilisent mal.
 
 /** Montant renvoyé par le serveur : nombre, ou chaîne décimale quand il vient tel quel de la base. */
+import type { Cible } from './nav';
+
 export type Montant = number | string;
 /** Date au format AAAA-MM-JJ (ou AAAA-MM-JJ HH:MM pour un rendez-vous). */
 export type DateIso = string;
@@ -82,4 +84,135 @@ export type FactureFournisseurResume = {
 export type Fournisseur = {
   id: number; nom: string; contact: string | null; telephone: string | null; email: string | null; secteur: string | null; adresse: string | null;
   en_cours: number; a_payer: MontantDevise[];
+};
+
+// --- Cible d'une notification : écran de l'application (« demandes » n'a pas d'identifiant)
+export type CibleNotification = { nom: string; id?: number } | null;
+
+// --- Tableau de bord (TableauDeBord::pour)
+export type CompteSolde = { id: number; nom: string; type: string; devise: string; solde: number; solde_usd: number; alerte: boolean };
+export type EtapePipeline = { etape: string; nombre: number; valeur_usd: number };
+export type TableauDeBord = {
+  periode: string; periode_libelle: string; alertes: string[];
+  tresorerie: {
+    comptes: CompteSolde[]; total_usd: number; entrees_mois: number; sorties_mois: number; entrees_mois_prec: number; sorties_mois_prec: number;
+    a_recouvrer_usd: number; en_retard_usd: number; nb_en_retard: number;
+  } | null;
+  pipeline: { etapes: EtapePipeline[]; taux_conversion: number | null; gagne_periode_usd: number; previsionnel_usd: number } | null;
+  relances: { id: number; libelle: string; echeance: DateIso; retard: boolean; tiers_id: number; tiers: string }[];
+  projets: {
+    id: number; nom: string; client: string | null; avancement: number; retards: number; budget: number | null; depenses: number | null;
+    devise: string; alerte_budget: string | null; fin: DateIso | null;
+  }[] | null;
+  nb_projets?: number;
+  mes_taches: { id: number; titre: string; projet_id: number; projet: string; statut: string; echeance: DateIso | null; retard: boolean }[];
+  mes_interventions: { id: number; numero: string; titre: string; client: string; statut: string; urgente: boolean; date_prevue: string | null; retard: boolean }[];
+  maintenance: {
+    ouvertes: number; en_retard: number; delais_depasses: number;
+    contrats_fin: { id: number; reference: string; client: string; date_fin: DateIso; echu: boolean }[];
+    a_facturer: { id: number; reference: string; client: string; periodes: number }[];
+  } | null;
+};
+
+// --- Outils (OutilsApiController)
+export type EvenementCalendrier = { jour: DateIso; type: string; texte: string; ton: string; cible: Cible };
+export type Calendrier = { mois: string; libelle: string; evenements: EvenementCalendrier[] };
+export type GroupeRecherche = { titre: string; resultats: { titre: string; detail: string | null; cible: Cible }[] };
+export type TacheCharge = { id: number; titre: string; projet: string };
+export type Charge = {
+  semaines: string[];
+  personnes: {
+    id: number; nom: string; role: string; ouvertes: number; sans_date: number; heures_semaine: number; heures_mois: number;
+    retard: TacheCharge[]; semaines: TacheCharge[][];
+  }[];
+};
+
+// --- Projet et tâche (ProjetApiController)
+export type TacheProjet = {
+  id: number; titre: string; statut: string; priorite: string; debut: DateIso | null; depend_de: number | null; bloquee: boolean; phase: string | null;
+  echeance: DateIso | null; retard: boolean; responsable: string | null; modifiable: boolean;
+};
+export type Jalon = { id: number; nom: string; echeance: DateIso | null; atteint: boolean };
+export type Projet = {
+  id: number; nom: string; client: string | null; chef: string | null; statut: string; description: string | null; debut: DateIso | null; fin: DateIso | null;
+  avancement: number; taches: TacheProjet[]; jalons: Jalon[]; modifiable: boolean;
+  phases?: { id: number; nom: string }[]; equipe?: { id: number; nom: string }[];
+  finances?: {
+    devise: string; contrat: Montant; budget: number; depenses: number; facture: number; encaisse: number; marge: number; alerte: string | null;
+    couts: number; marge_prevue: number | null; marge_finale: number | null; resultat: number | null;
+  };
+};
+export type Photo = { id: number; nom: string; image: string; auteur?: string | null; le?: string };
+export type Tache = {
+  id: number; titre: string; statut: string; priorite: string; projet_id: number; projet: string; phase: string | null; responsable: string | null;
+  debut: DateIso | null; echeance: DateIso | null; retard: boolean; bloquee: boolean; modifiable: boolean; projet_visible: boolean;
+  lieu: { client?: string; adresse?: string } | null;
+  precedente: { id: number; titre: string; statut: string; ouvrable: boolean } | null;
+  photos: Photo[];
+  commentaires: { id: number; auteur: string; date: string; texte: string }[];
+  temps: { id: number; auteur: string; date: DateIso; heures: Montant; note: string | null }[];
+  heures_total: number;
+};
+
+// --- Bureau : notifications, pipeline, opportunité, facture (BureauApiController)
+export type Notification = { groupe: string; titre: string; sous: string | null; ton: string; cible: CibleNotification };
+export type Opportunite = {
+  id: number; titre: string; tiers: string | null; tiers_id: number; montant: Montant; devise: string; probabilite: number; etape: string;
+  date_prevue: DateIso | null; commercial: string | null; motif_perte: string | null; service: string | null;
+};
+export type Pipeline = { etapes: (EtapePipeline & { opportunites: Opportunite[] })[]; motifs: string[] };
+export type OpportuniteDetail = Opportunite & { modifiable: boolean; etapes: string[]; motifs: string[] };
+export type FactureDetail = FactureResume & {
+  projet: string | null; annulee: boolean;
+  lignes: { designation: string; quantite: Montant; prix: Montant }[];
+  paiements: { date: DateIso; montant: Montant; devise: string; compte: string; mode: string | null }[];
+  encaissable: boolean; modes: string[];
+};
+export type ProspectDetail = TiersResume & {
+  modifiable: boolean;
+  opportunites: { id: number; titre: string; montant: Montant; devise: string; etape: string }[];
+  interactions: { id: number; type: string; date: DateIso; compte_rendu: string; auteur: string | null }[];
+  relances: { id: number; libelle: string; echeance: DateIso; retard: boolean }[];
+};
+
+// --- Achats : commande et référence (AchatApiController)
+export type LigneCommande = {
+  id: number; designation: string; article: string | null; unite: string | null; quantite: Montant; recue: Montant; reste: number; prix: Montant; montant: number;
+};
+export type CommandeDetail = CommandeResume & {
+  fournisseur_id: number; telephone: string | null; notes: string | null; auteur: string | null;
+  lignes: LigneCommande[];
+  receptions: { date: DateIso; reference: string | null; par: string | null; notes: string | null; detail: string }[];
+  factures: FactureFournisseurResume[];
+  recu: number; facture: number; attendu: number;
+  actions: { commander: boolean; receptionner: boolean; facturer: boolean; annuler: boolean };
+};
+export type ReferenceAchats = {
+  fournisseurs: { id: number; nom: string; detail: string | null }[];
+  articles: { id: number; nom: string; detail: string; prix: number }[];
+  projets: { id: number; nom: string }[];
+};
+
+// --- Fiches courrier, article, intervention
+export type CourrierDetail = CourrierResume & {
+  tiers_id: number | null; repondable: boolean; modifiable: boolean; correspondant_libre: string | null; date_document: DateIso | null; projet_id: number | null;
+  reference_externe: string | null; mode: string | null; instruction: string | null; notes: string | null; departement_id: number | null; affecte_a: number | null;
+  chef_service: string | null; enregistre_par: string | null; enregistre_le: DateIso; copie_image: string | null; statuts: string[]; suivant: string | null;
+  traitable: boolean; annotable: boolean; reaffectable: boolean;
+  circuit: { type: string; mentions: string[]; texte: string | null; statut: string | null; service: string | null; destinataire: string | null; auteur: string | null; role: string | null; le: string }[];
+  origine: { id: number; numero: string; objet: string } | null;
+  reponses: { id: number; numero: string; objet: string; statut: string }[];
+};
+export type ArticleDetail = Article & {
+  description: string | null; modifiable: boolean; couts: boolean; projets: { id: number; nom: string }[];
+  mouvements: {
+    date: DateIso; type: string; libelle: string; quantite: Montant; stock_apres: Montant; projet: string | null; reference: string | null;
+    motif: string | null; par: string | null; valeur?: Montant;
+  }[];
+};
+export type InterventionDetail = InterventionResume & {
+  description: string | null; rapport: string | null; couverte: boolean; contrat: string | null; debut_le: string | null; terminee_le: string | null;
+  client_detail: { telephone: string | null; adresse: string | null; email: string | null; contact: string | null };
+  equipement_detail: { numero_serie: string | null; garantie: DateIso | null; statut: string } | null;
+  signataire: string | null; signee_le: string | null; photos: Photo[]; etats_equipement: string[]; saisissable: boolean; signable: boolean;
 };

@@ -9,7 +9,7 @@ import PaveSignature, { Traits } from '../PaveSignature';
 import { choisirPhoto } from '../photo';
 import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, Onglets, P, T, Titre, s } from '../ui';
 import { Liste } from '../cadre';
-import { InterventionResume } from '../types';
+import { InterventionResume , InterventionDetail } from '../types';
 
 type Vue = 'miennes' | 'a_faire' | 'terminees';
 const TON: Record<string, 'marque' | 'ok' | 'alerte' | 'neutre'> = { Nouvelle: 'alerte', 'Planifiée': 'marque', 'En cours': 'marque', 'Terminée': 'ok' };
@@ -58,7 +58,7 @@ export function ListeInterventions({ aller, version }: { aller: Aller; version: 
 
 /** Fiche d'une intervention sur site. */
 export function FicheIntervention({ id, onMessage }: { id: number; onMessage: (m: string) => void }) {
-  const { donnees: i, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/interventions/${id}`), [id]);
+  const { donnees: i, erreur, charge, recharger } = useDonnees<InterventionDetail>(() => api.get(`/interventions/${id}`), [id]);
   const [rapport, setRapport] = useState<string | null>(null);
   const [etat, setEtat] = useState('En service');
   const [traits, setTraits] = useState<Traits>([]);
@@ -131,7 +131,7 @@ export function FicheIntervention({ id, onMessage }: { id: number; onMessage: (m
           <Titre>Photos</Titre>
           {i.photos?.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
-              {i.photos.map((p: any) => { const src = imageProtegee(p.image); return src ? <Image key={p.id} source={src} style={{ width: 96, height: 96, borderRadius: 10, marginRight: 8, backgroundColor: C.traitFin }} accessibilityLabel={p.nom} /> : null; })}
+              {i.photos.map((p) => { const src = imageProtegee(p.image); return src ? <Image key={p.id} source={src} style={{ width: 96, height: 96, borderRadius: 10, marginRight: 8, backgroundColor: C.traitFin }} accessibilityLabel={p.nom} /> : null; })}
             </ScrollView>
           )}
           {i.saisissable && (photo ? (

@@ -4,11 +4,12 @@ import { Pressable, View } from 'react-native';
 import { fmt, jour, peut, pluriel } from '../api';
 import { Aller, Onglet } from '../nav';
 import { Badge, Balayable, Barre, C, Carte, Icone, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
+import { TableauDeBord } from '../types';
 
 const PERIODES = [{ cle: 'mois', texte: 'Ce mois' }, { cle: 'trimestre', texte: 'Trimestre' }, { cle: 'annee', texte: 'Année' }];
 
 /** Tableau de bord : chaque bloc n'apparaît que si les données sont fournies (donc autorisées) par le serveur. */
-export default function Accueil({ d, aller, onglets, charge, periode, choisirPeriode, onRelanceFaite }: { d: any; aller: Aller; onglets: Onglet[]; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
+export default function Accueil({ d, aller, onglets, charge, periode, choisirPeriode, onRelanceFaite }: { d: TableauDeBord; aller: Aller; onglets: Onglet[]; charge: boolean; periode: string; choisirPeriode: (p: string) => void; onRelanceFaite: (id: number) => void }) {
   const t = d.tresorerie;
   const libelle = (PERIODES.find((p) => p.cle === periode)?.texte ?? 'Ce mois').toLowerCase();
   return (
@@ -55,7 +56,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
           <Titre>Soldes par compte</Titre>
           {t.nb_en_retard > 0 && <View style={{ marginTop: 6 }}><Badge ton="danger" texte={`${pluriel(t.nb_en_retard, 'facture(s) en retard')} : ${fmt(t.en_retard_usd, 'USD')}`} /></View>}
           <View style={{ marginTop: 10 }}>
-            {t.comptes.map((c: any) => (
+            {t.comptes.map((c) => (
               <View key={c.id} style={[s.ligne, { paddingVertical: 4 }]}>
                 <View style={{ flex: 1, gap: 2 }}><T>{c.nom}</T>{c.alerte && <Badge ton="alerte" texte="Sous le seuil" />}</View><T style={{ fontVariant: ['tabular-nums'], fontFamily: P.texteMoyen }}>{fmt(c.solde, c.devise)}</T>
               </View>
@@ -69,7 +70,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {d.relances.length === 0 && <Note>Aucune relance en attente.</Note>}
         {d.relances.length > 0 && peut('prospects', 'w') && <Note>Balayez une relance vers la gauche pour la marquer comme faite.</Note>}
         <View style={{ marginTop: 8 }}>
-        {d.relances.map((r: any) => {
+        {d.relances.map((r) => {
           const ouvrir = () => aller({ nom: 'prospect', id: r.tiers_id });
           const libelle = `${r.tiers} : ${r.libelle}`;
           const carte = (
@@ -89,7 +90,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
       {(d.mes_interventions ?? []).length > 0 && (
         <Carte>
           <Titre>Mes interventions</Titre>
-          {d.mes_interventions.map((x: any) => (
+          {d.mes_interventions.map((x) => (
             <Carte key={x.id} onPress={() => aller({ nom: 'intervention', id: x.id })} style={{ marginBottom: 8, padding: 10 }}>
               <T style={s.gras}>{x.client}</T>
               <Note>{x.titre}</Note>
@@ -110,10 +111,10 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
             <View><Note>En retard</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: d.maintenance.en_retard ? C.danger : C.texte }}>{d.maintenance.en_retard}</T></View>
             <View><Note>Délai dépassé</Note><T style={{ fontFamily: P.titre, fontSize: 17, color: d.maintenance.delais_depasses ? C.danger : C.texte }}>{d.maintenance.delais_depasses}</T></View>
           </View>
-          {d.maintenance.contrats_fin.map((c: any) => (
+          {d.maintenance.contrats_fin.map((c) => (
             <View key={'f' + c.id} style={{ marginTop: 6 }}><Badge ton={c.echu ? 'danger' : 'alerte'} texte={`${c.reference} · ${c.client} : ${c.echu ? 'échu le' : 'échéance le'} ${jour(c.date_fin)}`} /></View>
           ))}
-          {d.maintenance.a_facturer.map((c: any) => (
+          {d.maintenance.a_facturer.map((c) => (
             <View key={'a' + c.id} style={{ marginTop: 6 }}><Badge ton="alerte" texte={`${c.reference} · ${c.client} : ${pluriel(c.periodes, 'période(s) à facturer')}`} /></View>
           ))}
         </Carte>
@@ -122,7 +123,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
       {d.mes_taches.length > 0 && (
         <Carte>
           <Titre>Mes tâches</Titre>
-          {d.mes_taches.map((x: any) => (
+          {d.mes_taches.map((x) => (
             <Carte key={x.id} onPress={() => aller({ nom: 'tache', id: x.id })} style={{ marginBottom: 8, padding: 10 }}>
               <T style={s.gras}>{x.titre}</T>
               <Note>{x.projet}</Note>
@@ -136,10 +137,10 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         <Carte>
           <Titre>Pipeline commercial</Titre>
           {(() => {
-            const ouvertes = d.pipeline.etapes.filter((e: any) => !['Gagné', 'Perdu'].includes(e.etape));
-            const max = Math.max(1, ...ouvertes.map((e: any) => e.valeur_usd));
+            const ouvertes = d.pipeline.etapes.filter((e) => !['Gagné', 'Perdu'].includes(e.etape));
+            const max = Math.max(1, ...ouvertes.map((e) => e.valeur_usd));
             const teintes = ['#B9C4D4', '#8D9DB4', '#5F7393', '#2E4669', C.bleu];
-            return ouvertes.map((e: any, i: number) => (
+            return ouvertes.map((e, i) => (
               <View key={e.etape} style={{ paddingVertical: 5 }}>
                 <View style={s.ligne}>
                   <T style={{ fontSize: 14 }}>{e.etape} <T style={{ fontSize: 13, color: C.texte2 }}>· {e.nombre}</T></T>
@@ -162,7 +163,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
       {d.projets && d.projets.length > 0 && (
         <Carte>
           <Titre>Projets en cours</Titre>
-          {d.projets.map((p: any) => (
+          {d.projets.map((p) => (
             <Carte key={p.id} onPress={() => aller({ nom: 'projet', id: p.id })} style={{ marginBottom: 8, padding: 10 }}>
               <T style={s.gras}>{p.nom}</T>
               <Note>{p.client}</Note>

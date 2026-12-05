@@ -162,7 +162,7 @@ describe('file des saisies hors ligne', () => {
     const brut = (await AsyncStorage.multiGet(cles)).map(([, v]) => v ?? '').join(' ');
     expect(brut).toContain('v1:');
     expect(brut).not.toContain('nacelle');
-    expect(brut).not.toContain('650');
+    expect(brut).not.toContain('"montant"'); // pas « 650 » seul : un horodatage ou le chiffré peut contenir ces chiffres
     expect(cles.some((k) => k.includes('cle_file'))).toBe(false); // la clé est dans le coffre sécurisé, pas ici
     expect((await api.fileAttente())[0].corps.motif).toBe('Location nacelle Hôtel Bel Horizon');
   });
