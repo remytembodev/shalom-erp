@@ -327,6 +327,10 @@
     $('[data-effacer]', f).addEventListener('click', function () { traits = []; ctx.clearRect(0, 0, c.width, c.height); });
     f.addEventListener('submit', function (e) {
       if (!traits.some(function (t) { return t.length > 1; })) { e.preventDefault(); c.focus(); c.classList.add('vide'); return; }
+      f.querySelectorAll('[data-recopier]').forEach(function (cache) {
+        var source = document.querySelector('form:not([data-signature]) [name="' + cache.name + '"]');
+        if (source) cache.value = source.value;
+      });
       f.elements.namedItem('traits').value = JSON.stringify(traits.map(function (t) { return t.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }));
     });
   });

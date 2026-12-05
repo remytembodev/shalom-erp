@@ -70,7 +70,8 @@
     @elseif ($peutSigner)
       <form method="post" action="/interventions/{{ $i->id }}/signer" data-signature>@csrf
         <input type="hidden" name="traits">
-        @if ($i->statut !== 'Terminée')<input type="hidden" name="rapport" value="{{ $i->rapport }}">@endif
+        {{-- Pas encore terminée : le rapport et l'état saisis au-dessus partent avec la signature (recopiés à l'envoi) --}}
+        @if ($i->statut !== 'Terminée')<input type="hidden" name="rapport" value="{{ $i->rapport }}" data-recopier><input type="hidden" name="etat_equipement" value="" data-recopier>@endif
         <p class="note" style="margin-top:0">Le client signe ci-dessous, au doigt ou à la souris.</p>
         <canvas class="pave-signature" width="600" height="200" aria-label="Zone de signature du client"></canvas>
         <p style="margin:6px 0"><button type="button" class="btn clair petit" data-effacer>Effacer</button></p>

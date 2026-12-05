@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
+use App\Http\Controllers\Api\InterventionApiController;
 use App\Http\Controllers\Api\MobileController as M;
 use App\Http\Controllers\Api\StockApiController as St;
 use App\Http\Controllers\BiometrieController;
@@ -76,6 +77,13 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
     Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
     Route::post('/taches/{tache}/photos', [M::class, 'photoTache'])->middleware('throttle:30,1');
+    // Interventions de maintenance (le technicien les voit même sans le module ; contrôle dans le contrôleur)
+    Route::get('/interventions', [InterventionApiController::class, 'index']);
+    Route::get('/interventions/{intervention}', [InterventionApiController::class, 'show']);
+    Route::post('/interventions/{intervention}/demarrer', [InterventionApiController::class, 'demarrer']);
+    Route::post('/interventions/{intervention}/terminer', [InterventionApiController::class, 'terminer']);
+    Route::post('/interventions/{intervention}/signature', [InterventionApiController::class, 'signature'])->middleware('throttle:20,1');
+    Route::post('/interventions/{intervention}/photos', [InterventionApiController::class, 'photo'])->middleware('throttle:30,1');
     Route::get('/documents/{document}', [FichierController::class, 'document']);
 
     Route::middleware('droit:courrier')->group(function () {

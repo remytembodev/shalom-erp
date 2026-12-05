@@ -15,6 +15,7 @@ use App\Models\CourrierAnnotation;
 use App\Models\Demande;
 use App\Models\Departement;
 use App\Models\Interaction;
+use App\Models\Intervention;
 use App\Models\Projet;
 use App\Models\Relance;
 use App\Models\Tache;
@@ -41,6 +42,7 @@ class MobileController extends Controller
             'confidentialite' => Confidentialite::acceptee($u),
             // Onglet « Mes tâches » pour qui reçoit des tâches sans avoir accès aux projets
             'taches' => $u->role === 'technicien' || Tache::where('responsable_id', $u->id)->exists(),
+            'interventions' => $u->peut('maintenance') || Intervention::where('technicien_id', $u->id)->exists(),
             // Déconnexion de l'application après ce nombre de minutes sans activité
             'inactivite' => DeconnexionInactivite::minutes()];
     }

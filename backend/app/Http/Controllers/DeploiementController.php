@@ -65,6 +65,8 @@ class DeploiementController extends Controller
         $fait = [];
         if (now()->hour >= 7 && Erp::param('rappels_envoyes_le') !== today()->toDateString()) {
             Erp::definir('rappels_envoyes_le', today()->toDateString());
+            // Visites préventives de la semaine d'abord : elles figurent ainsi dans le récapitulatif du technicien
+            Artisan::call('erp:visites');
             Artisan::call('erp:rappels');
             // Équivalent de « sanctum:prune-expired --hours=24 » : la commande n'existe pas lors d'un appel web
             // (Sanctum ne l'enregistre qu'en ligne de commande), ce qui faisait échouer l'appel en erreur 500

@@ -10,8 +10,10 @@ use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Maintenance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Module Maintenance et SAV : contrats et visites préventives, parc, dépannages, bon signé, facturation, droits. */
@@ -132,5 +134,35 @@ class MaintenanceTest extends TestCase
         $this->get("/interventions/{$confiee->id}")->assertForbidden();
         $this->post("/interventions/{$deSonClient->id}/demarrer")->assertForbidden();
         $this->post('/maintenance/contrats', ['tiers_id' => $sien->id, 'objet' => 'X', 'periodicite_mois' => 1, 'devise' => 'USD', 'date_debut' => today()->toDateString()])->assertForbidden();
+    }
+
+    public function test_parcours_du_technicien_sur_l_application_mobile(): void
+    {
+        $tech = User::create(['name' => 'Tech', 'email' => 'tech@test.cd', 'password' => 'motdepasse1', 'role' => 'technicien']);
+        $client = Tiers::create(['type' => 'client', 'nom' => 'Banque Matadi', 'email' => 'dg@banque.cd', 'telephone' => '+243810000000']);
+        $e = Equipement::create(['tiers_id' => $client->id, 'designation' => 'Centrale alarme', 'numero_serie' => 'AL-9']);
+        $i = Maintenance::creer(['tiers_id' => $client->id, 'equipement_id' => $e->id, 'titre' => 'Sirène muette', 'technicien_id' => $tech->id], null);
+
+        // Le profil ouvre l'onglet « Interventions »
+        $this->postJson('/api/connexion', ['email' => 'tech@test.cd', 'password' => 'motdepasse1'])->assertOk()->assertJsonPath('utilisateur.interventions', true);
+        Sanctum::actingAs($tech);
+        $this->getJson('/api/interventions')->assertOk()->assertJsonPath('0.numero', $i->numero)->assertJsonPath('0.client', 'Banque Matadi');
+        $this->getJson("/api/interventions/{$i->id}")->assertOk()->assertJsonPath('saisissable', true)->assertJsonPath('client_detail.telephone', '+243810000000')
+            ->assertJsonPath('equipement_detail.numero_serie', 'AL-9');
+
+        $this->postJson("/api/interventions/{$i->id}/demarrer")->assertOk();
+        $this->post("/api/interventions/{$i->id}/photos", ['justificatif' => UploadedFile::fake()->image('sirene.jpg')], ['Accept' => 'application/json'])->assertCreated();
+        $this->getJson("/api/interventions/{$i->id}")->assertJsonPath('signable', true)->assertJsonCount(1, 'photos');
+        // Signature : traits envoyés tels quels, rapport et fin dans le même envoi
+        $this->postJson("/api/interventions/{$i->id}/signature", ['signataire' => 'M. Kabasele', 'traits' => self::SIGNATURE,
+            'rapport' => 'Sirène remplacée, test complet de la centrale.', 'etat_equipement' => 'En service', 'envoyer' => true])
+            ->assertOk()->assertJsonPath('envoye', true);
+        $this->assertSame(['Terminée', 'M. Kabasele', 'En service'], [$i->fresh()->statut, $i->fresh()->signataire, $e->fresh()->statut]);
+        Mail::assertSent(MessageErp::class, fn ($m) => $m->hasTo('dg@banque.cd'));
+
+        // Une intervention d'un autre technicien reste invisible
+        $autre = Maintenance::creer(['tiers_id' => $client->id, 'titre' => 'Autre'], null);
+        $this->getJson("/api/interventions/{$autre->id}")->assertForbidden();
+        $this->postJson("/api/interventions/{$autre->id}/demarrer")->assertForbidden();
     }
 }

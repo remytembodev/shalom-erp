@@ -55,7 +55,7 @@ export async function retirerNotifications(): Promise<void> {
 /** Écran à ouvrir pour une notification touchée ; à défaut, la liste des notifications. */
 export function ecranDeNotification(r: Notifications.NotificationResponse): Ecran {
   const cible = (r.notification.request.content.data as any)?.cible;
-  return cible && ['tache', 'projet', 'prospect', 'courrier'].includes(cible.nom) && Number.isInteger(cible.id)
+  return cible && ['tache', 'projet', 'prospect', 'courrier', 'intervention'].includes(cible.nom) && Number.isInteger(cible.id)
     ? { nom: cible.nom, id: cible.id } : { nom: 'notifications' };
 }
 

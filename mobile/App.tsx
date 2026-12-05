@@ -21,6 +21,7 @@ import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
 import { Calendrier, Charge, Gantt, Recherche } from './src/ecrans/Outils';
+import { FicheIntervention, ListeInterventions } from './src/ecrans/Interventions';
 import { FicheProjet, ListeProjets } from './src/ecrans/Projets';
 import { FicheProspect, ListeProspects, NouveauProspect } from './src/ecrans/Prospects';
 import FicheTache, { MesTaches } from './src/ecrans/Tache';
@@ -32,15 +33,16 @@ import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast, s } from './src/ui';
 
-const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', taches: 'check-square', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
-const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', taches: 'Tâches', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
-const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', taches: 'Mes tâches', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Mon compte' };
+const ICONES: Record<Onglet, NomIcone> = { accueil: 'home', taches: 'check-square', interventions: 'tool', prospects: 'users', courrier: 'mail', depenses: 'credit-card', projets: 'briefcase', stock: 'package', compte: 'user' };
+const LIBELLES: Record<Onglet, string> = { accueil: 'Accueil', taches: 'Tâches', interventions: 'Interventions', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Compte' };
+const TITRES: Record<Onglet, string> = { accueil: 'Tableau de bord', taches: 'Mes tâches', interventions: 'Interventions', prospects: 'Prospects', courrier: 'Courrier', depenses: 'Dépenses', projets: 'Projets', stock: 'Stock', compte: 'Mon compte' };
 const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
   courriers: 'Courrier', courrier: 'Courrier', nouveauCourrier: 'Courrier reçu', stock: 'Stock', article: 'Article',
   notifications: 'Notifications', pipeline: 'Pipeline', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
   demandes: 'Dépenses',
+  interventions: 'Interventions', intervention: 'Intervention',
 };
 
 // L'écran natif reste affiché jusqu'à ce que l'animation d'ouverture prenne le relais, sans clignotement
@@ -153,7 +155,10 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   // le stock pour qui le fait bouger ; le reste est accessible par les raccourcis de l'accueil.
   const candidats: Onglet[] = [
     ...(!peut('projets') && sessionCourante()?.utilisateur.taches ? ['taches' as Onglet] : []),
+    // Interventions de maintenance : en tête pour le technicien, après le métier principal pour les autres
+    ...(!peut('maintenance') && sessionCourante()?.utilisateur.interventions ? ['interventions' as Onglet] : []),
     ...(peut('prospects') ? ['prospects' as Onglet] : []), ...(peut('courrier', 'w') ? ['courrier' as Onglet] : []),
+    ...(peut('maintenance', 'w') ? ['interventions' as Onglet] : []),
     ...(peut('demandes') ? ['depenses' as Onglet] : []), ...(peut('projets') ? ['projets' as Onglet] : []), ...(peut('stock', 'w') ? ['stock' as Onglet] : []),
   ];
   const onglets: Onglet[] = ['accueil', ...candidats.slice(0, 3), 'compte'];
@@ -172,6 +177,8 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'projet') contenu = <FicheProjet key={`pr${ecran.id}-${version}`} id={ecran.id} aller={aller} onMessage={notifier} />;
   else if (ecran?.nom === 'tache') contenu = <FicheTache key={ecran.id} id={ecran.id} statuts={reference?.statuts_tache ?? []} aller={aller} onMessage={notifier} />;
   else if (ecran?.nom === 'gantt') contenu = <Gantt id={ecran.id} aller={aller} />;
+  else if (ecran?.nom === 'interventions') contenu = <ListeInterventions aller={aller} version={version} />;
+  else if (ecran?.nom === 'intervention') contenu = <FicheIntervention key={`i${ecran.id}-${version}`} id={ecran.id} onMessage={notifier} />;
   else if (ecran?.nom === 'calendrier') contenu = <Calendrier aller={aller} />;
   else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;
@@ -188,6 +195,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (onglet === 'depenses') contenu = <ListeDemandes aller={aller} version={version} onMessage={notifier} />;
   else if (onglet === 'projets') contenu = <ListeProjets aller={aller} version={version} />;
   else if (onglet === 'taches') contenu = <MesTaches aller={aller} version={version} />;
+  else if (onglet === 'interventions') contenu = <ListeInterventions aller={aller} version={version} />;
   else contenu = <Compte session={session} onDeconnexion={onDeconnexion} onMessage={notifier} version={version + enAttente} />;
 
   return (

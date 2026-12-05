@@ -13,6 +13,8 @@ export type Utilisateur = {
   taches?: boolean;
   /** Faux tant que la version en vigueur de la politique de confidentialité n'est pas acceptée. */
   confidentialite?: boolean;
+  /** Module Maintenance, ou interventions confiées (technicien) : onglet « Interventions ». */
+  interventions?: boolean;
   /** Déconnexion automatique après ce nombre de minutes sans activité (réglé par l'administrateur). */
   inactivite?: number;
 };
