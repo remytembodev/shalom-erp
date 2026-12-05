@@ -468,6 +468,22 @@
 // Pipeline : glisser une carte d'une colonne à l'autre change l'étape de l'opportunité
 (function () {
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
+  // ---------- Facture fournisseur : écart avec le montant attendu, affiché pendant la saisie ----------
+  $$('form[data-attendu]').forEach(function (f) {
+    var attendu = parseFloat(f.dataset.attendu) || 0, devise = f.dataset.devise || '';
+    var montant = f.elements.namedItem('montant'), msg = f.querySelector('[data-ecart]'), motif = f.elements.namedItem('motif_ecart');
+    if (!montant || !msg || !motif) return;
+    var maj = function () {
+      var v = parseFloat(String(montant.value).replace(/\s/g, '').replace(',', '.'));
+      var ecart = isNaN(v) ? 0 : v - attendu;
+      var hors = !isNaN(v) && Math.abs(ecart) > Math.max(0.01, attendu * 0.005);
+      msg.hidden = !hors;
+      motif.required = hors;
+      if (hors) msg.textContent = (ecart > 0 ? 'Supérieur' : 'Inférieur') + ' de ' + Math.abs(ecart).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + devise + ' au montant attendu : précisez le motif ci-dessous.';
+    };
+    montant.addEventListener('input', maj); maj();
+  });
+
   // ---------- Lignes en nombre illimité (factures, devis, bons de commande) ----------
   // <table data-lignes> + <template data-modele> (« __i__ » remplacé par un numéro) : bouton « Ajouter une ligne »,
   // une ligne vide s'ajoute dès qu'on écrit dans la dernière, ✕ pour retirer, total recalculé en direct.

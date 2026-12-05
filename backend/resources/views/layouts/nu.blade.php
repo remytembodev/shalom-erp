@@ -33,6 +33,6 @@
     </div>
   </section>
 </div>
-<script src="/js/app.js?v=17"></script>
+<script src="/js/app.js?v=18"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ use App\Models\FactureFournisseur;
 use App\Models\Tiers;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Achats et fournisseurs (direction seulement) et lignes de facture en nombre illimité. */
@@ -91,7 +92,8 @@ class AchatsTest extends TestCase
         $this->assertSame(0, Dette::count());
 
         // Une commande reçue ne s'annule plus
-        $this->post("/achats/commandes/{$bc->id}/statut", ['action' => 'annuler'])->assertStatus(422);
+        $this->post("/achats/commandes/{$bc->id}/statut", ['action' => 'annuler'])->assertSessionHasErrors('action');
+        $this->assertSame('Reçu partiellement', $bc->fresh()->statut);
         $this->get("/achats/fournisseurs/{$f->id}")->assertOk()->assertSee($bc->numero);
     }
 
@@ -129,5 +131,41 @@ class AchatsTest extends TestCase
         $f = Facture::with('lignes')->firstOrFail();
         $this->assertCount(15, $f->lignes);
         $this->assertEquals(150, $f->total);
+    }
+
+    public function test_achats_sur_mobile_commande_reception_hors_ligne_et_facture(): void
+    {
+        Sanctum::actingAs($this->compte('chef_projet'));
+        $this->getJson('/api/achats')->assertForbidden();
+
+        Sanctum::actingAs($this->compte('direction'));
+        $f = Tiers::create(['type' => 'fournisseur', 'nom' => 'Énergie Bas-Congo', 'telephone' => '+243 89 000 0000']);
+        $batterie = Article::create(['nom' => 'Batterie 12 V', 'reference' => 'BAT-12', 'categorie' => 'Énergie', 'unite' => 'pièce', 'quantite' => 2, 'cmp' => 30, 'seuil' => 0, 'actif' => true]);
+        $this->getJson('/api/achats/reference')->assertOk()->assertJsonPath('fournisseurs.0.nom', 'Énergie Bas-Congo')->assertJsonPath('articles.0.prix', 30);
+
+        $this->postJson('/api/achats/commandes', ['tiers_id' => $f->id, 'date' => today()->toDateString(), 'devise' => 'USD', 'lignes' => []])->assertStatus(422)->assertJsonValidationErrors('lignes');
+        $id = $this->postJson('/api/achats/commandes', ['tiers_id' => $f->id, 'date' => today()->subDays(5)->toDateString(), 'devise' => 'USD', 'livraison_prevue' => today()->subDay()->toDateString(),
+            'lignes' => [['article_id' => $batterie->id, 'quantite' => '4', 'prix' => '35'], ['designation' => 'Livraison', 'quantite' => '1', 'prix' => '20']]])
+            ->assertCreated()->json('id');
+        $this->assertSame('Brouillon', BonCommande::find($id)->statut);
+        $this->postJson("/api/achats/commandes/$id/statut", ['action' => 'commander'])->assertOk();
+
+        $fiche = $this->getJson("/api/achats/commandes/$id")->assertOk()->assertJsonPath('total', 160)->assertJsonPath('actions.receptionner', true)->json();
+        $this->getJson('/api/achats')->assertJsonPath('chiffres.en_retard', 1)->assertJsonPath('commandes.0.retard', true);
+        $this->getJson('/api/achats?vue=en_retard')->assertJsonCount(1, 'commandes');
+        $this->get('/achats?vue='.urlencode('En retard'))->assertOk()->assertSee('Livraisons en retard');
+
+        // Réception envoyée deux fois (file hors ligne rejouée) : comptée une seule fois grâce à la clé d'idempotence
+        $corps = ['quantites' => [$fiche['lignes'][0]['id'] => '4', $fiche['lignes'][1]['id'] => '1'], 'reference' => 'BL-9'];
+        $this->postJson("/api/achats/commandes/$id/receptions", $corps, ['Idempotency-Key' => 'reception-0001'])->assertOk()->assertJsonPath('statut', 'Reçu');
+        $this->postJson("/api/achats/commandes/$id/receptions", $corps, ['Idempotency-Key' => 'reception-0001'])->assertOk();
+        $this->assertEquals(6, $batterie->fresh()->quantite);
+
+        $this->postJson('/api/achats/factures', ['tiers_id' => $f->id, 'bon_commande_id' => $id, 'numero_fournisseur' => 'EB-1', 'date' => today()->toDateString(),
+            'echeance' => today()->addDays(15)->toDateString(), 'devise' => 'USD', 'montant' => '170'])->assertStatus(422)->assertJsonValidationErrors('motif_ecart');
+        $this->postJson('/api/achats/factures', ['tiers_id' => $f->id, 'bon_commande_id' => $id, 'numero_fournisseur' => 'EB-1', 'date' => today()->toDateString(),
+            'echeance' => today()->addDays(15)->toDateString(), 'devise' => 'USD', 'montant' => '160'])->assertCreated();
+        $this->getJson('/api/achats/factures')->assertOk()->assertJsonPath('0.etat', 'À payer');
+        $this->getJson('/api/achats/fournisseurs')->assertOk()->assertJsonPath('0.a_payer.0.montant', 160);
     }
 }

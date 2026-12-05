@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AchatApiController as Ac;
 use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\InterventionApiController;
@@ -100,6 +101,21 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
         Route::get('/stock', [St::class, 'index']);
         Route::get('/stock/{article}', [St::class, 'show']);
         Route::post('/stock/{article}/mouvements', [St::class, 'mouvement'])->middleware('droit:stock,w');
+    });
+
+    // Achats et fournisseurs (la direction seulement par défaut)
+    Route::middleware('droit:achats')->group(function () {
+        Route::get('/achats', [Ac::class, 'index']);
+        Route::get('/achats/factures', [Ac::class, 'factures']);
+        Route::get('/achats/fournisseurs', [Ac::class, 'fournisseurs']);
+        Route::get('/achats/commandes/{commande}', [Ac::class, 'show']);
+        Route::middleware('droit:achats,w')->group(function () {
+            Route::get('/achats/reference', [Ac::class, 'reference']);
+            Route::post('/achats/commandes', [Ac::class, 'store']);
+            Route::post('/achats/commandes/{commande}/statut', [Ac::class, 'statut']);
+            Route::post('/achats/commandes/{commande}/receptions', [Ac::class, 'receptionner']);
+            Route::post('/achats/factures', [Ac::class, 'storeFacture']);
+        });
     });
 
     Route::middleware('droit:tresorerie')->group(function () {

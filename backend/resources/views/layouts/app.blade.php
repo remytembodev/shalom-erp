@@ -213,6 +213,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=17"></script>
+<script src="/js/app.js?v=18"></script>
 </body>
 </html>

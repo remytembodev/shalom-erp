@@ -19,7 +19,7 @@
     <label>Devise<select name="devise">@foreach (['USD', 'CDF'] as $d)<option @selected(old('devise', $bc?->devise ?? 'USD') === $d)>{{ $d }}</option>@endforeach</select></label>
     <label>Projet (facultatif)<select name="projet_id"><option value="">—</option>@foreach ($projets as $p)<option value="{{ $p->id }}" @selected(old('projet_id', $bc?->projet_id) == $p->id)>{{ $p->nom }}</option>@endforeach</select></label>
   </div>
-  <p class="note">Pas encore de fiche pour ce fournisseur ? <a href="/achats/fournisseurs#nouveau">Créez-la d'abord</a>.</p>
+  <p class="note">Pas encore de fiche pour ce fournisseur ? <a href="/achats/fournisseurs#nouveau" target="_blank" rel="noopener">Créez-la dans un nouvel onglet</a> (votre saisie est conservée ici), puis tapez son nom ci-dessus.</p>
 
   <h3>Lignes</h3>
   <div class="defile"><table class="lignes" id="lignes-commande" data-lignes>

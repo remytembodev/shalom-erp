@@ -16,6 +16,7 @@ import { BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl,
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, chargerSession, deconnecter, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import Accueil from './src/ecrans/Accueil';
+import { Achats, FactureFournisseur, FicheCommande, NouvelleCommande } from './src/ecrans/Achats';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
@@ -44,6 +45,7 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   notifications: 'Notifications', pipeline: 'Pipeline', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
   demandes: 'Dépenses',
   interventions: 'Interventions', intervention: 'Intervention',
+  achats: 'Achats', commande: 'Bon de commande', nouvelleCommande: 'Nouvelle commande', factureFournisseur: 'Facture fournisseur',
 };
 
 // L'écran natif reste affiché jusqu'à ce que l'animation d'ouverture prenne le relais, sans clignotement
@@ -183,6 +185,10 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   else if (ecran?.nom === 'gantt') contenu = <Gantt id={ecran.id} aller={aller} />;
   else if (ecran?.nom === 'interventions') contenu = <ListeInterventions aller={aller} version={version} />;
   else if (ecran?.nom === 'intervention') contenu = <FicheIntervention key={`i${ecran.id}-${version}`} id={ecran.id} onMessage={notifier} />;
+  else if (ecran?.nom === 'achats') contenu = <Achats aller={aller} version={version} />;
+  else if (ecran?.nom === 'commande') contenu = <FicheCommande key={`bc${ecran.id}-${version}`} id={ecran.id} aller={aller} onMessage={notifier} />;
+  else if (ecran?.nom === 'nouvelleCommande') contenu = <NouvelleCommande fournisseur={ecran.fournisseur} onTermine={terminer} />;
+  else if (ecran?.nom === 'factureFournisseur') contenu = <FactureFournisseur commande={ecran.commande} onTermine={terminer} />;
   else if (ecran?.nom === 'calendrier') contenu = <Calendrier aller={aller} />;
   else if (ecran?.nom === 'recherche') contenu = <Recherche aller={aller} />;
   else if (ecran?.nom === 'charge') contenu = <Charge aller={aller} />;

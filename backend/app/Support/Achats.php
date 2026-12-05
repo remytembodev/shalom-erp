@@ -8,6 +8,8 @@ use App\Models\Dette;
 use App\Models\FactureFournisseur;
 use App\Models\Reception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -39,6 +41,23 @@ class Achats
         }
 
         return $lignes;
+    }
+
+    /** Passe la commande chez le fournisseur (brouillon → commandé) ou l'annule (tant que rien n'est reçu). */
+    public static function changerStatut(BonCommande $bc, string $action): void
+    {
+        if ($action === 'commander') {
+            if ($bc->statut !== 'Brouillon') {
+                throw ValidationException::withMessages(['action' => 'Cette commande est déjà passée.']);
+            }
+            $bc->update(['statut' => 'Commandé']);
+        } else {
+            if ($bc->statut === 'Annulé' || $bc->lignes()->where('quantite_recue', '>', 0)->exists()) {
+                throw ValidationException::withMessages(['action' => 'Une commande déjà reçue, même en partie, ne peut plus être annulée.']);
+            }
+            $bc->update(['statut' => 'Annulé']);
+        }
+        Erp::journal($action === 'commander' ? 'Commande passée' : 'Commande annulée', 'bon_commande', $bc->id, $bc->numero);
     }
 
     /** Remplace les lignes d'une commande et recalcule son total. */
@@ -112,6 +131,58 @@ class Achats
         $ecart = round($montant - $attendu, 2);
 
         return abs($ecart) > max(0.01, $attendu * self::TOLERANCE) ? $ecart : null;
+    }
+
+    /** En-tête d'un bon de commande validé (mêmes règles sur le web et le mobile). */
+    public static function validerCommande(array $saisie): array
+    {
+        return Validator::make($saisie, [
+            'tiers_id' => ['required', Rule::exists('tiers', 'id')->where('type', 'fournisseur')], 'date' => 'required|date',
+            'livraison_prevue' => 'nullable|date|after_or_equal:date', 'devise' => 'required|in:USD,CDF',
+            'projet_id' => 'nullable|exists:projets,id', 'notes' => 'nullable|string|max:3000',
+        ], ['tiers_id.exists' => 'Choisissez un fournisseur.', 'tiers_id.required' => 'Choisissez un fournisseur.',
+            'livraison_prevue.after_or_equal' => 'La livraison prévue ne peut pas précéder la date de commande.'])->validate();
+    }
+
+    /**
+     * Vérifie puis enregistre une facture fournisseur (web et mobile) : doublon refusé, commande du même fournisseur
+     * et dans la même devise, écart avec l'attendu justifié par un motif.
+     */
+    public static function enregistrerFacture(array $saisie): FactureFournisseur
+    {
+        $saisie['montant'] = Erp::nombre($saisie['montant'] ?? null);
+        $d = Validator::make($saisie, [
+            'tiers_id' => ['required', Rule::exists('tiers', 'id')->where('type', 'fournisseur')], 'bon_commande_id' => 'nullable|exists:bons_commande,id',
+            'numero_fournisseur' => 'required|string|max:100', 'date' => 'required|date', 'echeance' => 'required|date|after_or_equal:date',
+            'devise' => 'required|in:USD,CDF', 'montant' => 'required|numeric|gt:0', 'libelle' => 'nullable|string|max:250', 'motif_ecart' => 'nullable|string|max:500',
+        ], ['tiers_id.exists' => 'Choisissez un fournisseur.', 'tiers_id.required' => 'Choisissez un fournisseur.', 'montant.gt' => 'Indiquez le montant de la facture.',
+            'echeance.after_or_equal' => "L'échéance ne peut pas précéder la date de la facture."])->validate();
+        $refus = fn (string $champ, string $message) => throw ValidationException::withMessages([$champ => $message]);
+
+        if (FactureFournisseur::where('tiers_id', $d['tiers_id'])->where('numero_fournisseur', $d['numero_fournisseur'])->where('annulee', false)->exists()) {
+            $refus('numero_fournisseur', 'Cette facture de ce fournisseur est déjà enregistrée.');
+        }
+        if (! empty($d['bon_commande_id'])) {
+            $bc = BonCommande::with('tiers')->findOrFail($d['bon_commande_id']);
+            if ($bc->tiers_id != $d['tiers_id']) {
+                $refus('bon_commande_id', "Cette commande a été passée chez {$bc->tiers->nom}, pas chez ce fournisseur.");
+            }
+            if ($bc->statut === 'Annulé') {
+                $refus('bon_commande_id', 'Cette commande est annulée.');
+            }
+            if ($bc->devise !== $d['devise']) {
+                $refus('devise', "La commande est en {$bc->devise} : saisissez la facture dans la même devise.");
+            }
+            // Rapprochement : facture ≠ ce qui a été reçu (ou commandé) → motif obligatoire
+            if (($ecart = self::ecart($bc, $d['montant'])) !== null && trim($d['motif_ecart'] ?? '') === '') {
+                $refus('motif_ecart', 'La facture '.($ecart > 0 ? 'dépasse de '.Erp::fmt($ecart, $bc->devise).' le montant attendu' : 'est inférieure de '.Erp::fmt(-$ecart, $bc->devise).' au montant attendu')
+                    .' ('.Erp::fmt(self::attendu($bc), $bc->devise).'). Précisez le motif de l\'écart ou corrigez le montant.');
+            }
+        } else {
+            $d['motif_ecart'] = null;
+        }
+
+        return self::facturer($d);
     }
 
     /** Enregistre la facture fournisseur et la dette correspondante (payée ensuite depuis l'échéancier). */

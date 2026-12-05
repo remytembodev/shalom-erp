@@ -12,7 +12,6 @@ use App\Support\Achats;
 use App\Support\Erp;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * Achats et fournisseurs (droit « achats », la direction seulement par défaut) :
@@ -25,9 +24,10 @@ class AchatController extends Controller
     /** Liste des commandes par statut. GET /achats */
     public function index(Request $r)
     {
-        $vues = ['À recevoir' => BonCommande::A_RECEVOIR, 'Brouillon' => ['Brouillon'], 'Reçu' => ['Reçu'], 'Annulé' => ['Annulé'], 'Toutes' => BonCommande::STATUTS];
+        $vues = ['À recevoir' => BonCommande::A_RECEVOIR, 'En retard' => BonCommande::A_RECEVOIR, 'Brouillons' => ['Brouillon'], 'Reçues' => ['Reçu'], 'Annulées' => ['Annulé'], 'Toutes' => BonCommande::STATUTS];
         $vue = array_key_exists((string) $r->query('vue'), $vues) ? $r->query('vue') : 'À recevoir';
         $commandes = BonCommande::with(['tiers', 'projet'])->whereIn('statut', $vues[$vue])
+            ->when($vue === 'En retard', fn ($w) => $w->whereDate('livraison_prevue', '<', today()))
             ->when($r->query('q'), fn ($w, $q) => $w->where(fn ($x) => $x->where('numero', 'like', "%$q%")->orWhereHas('tiers', fn ($t) => $t->where('nom', 'like', "%$q%"))))
             ->orderByDesc('date')->orderByDesc('id')->paginate(30)->withQueryString();
         $aPayer = FactureFournisseur::with('dette')->where('annulee', false)->whereHas('dette', fn ($d) => $d->where('payee', false))->get();
@@ -69,22 +69,10 @@ class AchatController extends Controller
         return $this->formulaire($commande->load('lignes'), $r);
     }
 
-    private function valider(Request $r): array
-    {
-        $d = $r->validate([
-            'tiers_id' => ['required', Rule::exists('tiers', 'id')->where('type', 'fournisseur')], 'date' => 'required|date',
-            'livraison_prevue' => 'nullable|date|after_or_equal:date', 'devise' => 'required|in:USD,CDF',
-            'projet_id' => 'nullable|exists:projets,id', 'notes' => 'nullable|string|max:3000', 'lignes' => 'array',
-        ], ['tiers_id.exists' => 'Choisissez un fournisseur.']);
-        unset($d['lignes']);
-
-        return $d;
-    }
-
     /** Enregistre une commande (brouillon, ou envoyée tout de suite). POST /achats/commandes */
     public function store(Request $r)
     {
-        $d = $this->valider($r);
+        $d = Achats::validerCommande($r->all());
         $lignes = Achats::lignes($r->input('lignes', []));
         if (! $lignes) {
             return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la commande.']);
@@ -104,7 +92,7 @@ class AchatController extends Controller
     public function update(Request $r, BonCommande $commande)
     {
         abort_unless($commande->modifiable(), 403, 'Seul un brouillon se modifie.');
-        $d = $this->valider($r);
+        $d = Achats::validerCommande($r->all());
         $lignes = Achats::lignes($r->input('lignes', []));
         if (! $lignes) {
             return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la commande.']);
@@ -130,14 +118,7 @@ class AchatController extends Controller
     public function statut(Request $r, BonCommande $commande)
     {
         $action = $r->validate(['action' => 'required|in:commander,annuler'])['action'];
-        if ($action === 'commander') {
-            abort_unless($commande->statut === 'Brouillon', 422, 'Cette commande est déjà passée.');
-            $commande->update(['statut' => 'Commandé']);
-        } else {
-            abort_if($commande->lignes()->where('quantite_recue', '>', 0)->exists() || $commande->statut === 'Annulé', 422, 'Une commande déjà (partiellement) reçue ne peut pas être annulée.');
-            $commande->update(['statut' => 'Annulé']);
-        }
-        Erp::journal($action === 'commander' ? 'Commande passée' : 'Commande annulée', 'bon_commande', $commande->id, $commande->numero);
+        Achats::changerStatut($commande, $action);
 
         return back()->with('ok', $action === 'commander' ? 'Commande passée : elle attend la livraison.' : 'Commande annulée.');
     }
@@ -193,33 +174,7 @@ class AchatController extends Controller
     /** Enregistre la facture fournisseur et crée la dette à payer. POST /achats/factures */
     public function storeFacture(Request $r)
     {
-        $r->merge(['montant' => Erp::nombre($r->input('montant'))]);
-        $d = $r->validate([
-            'tiers_id' => ['required', Rule::exists('tiers', 'id')->where('type', 'fournisseur')], 'bon_commande_id' => 'nullable|exists:bons_commande,id',
-            'numero_fournisseur' => 'required|string|max:100', 'date' => 'required|date', 'echeance' => 'required|date|after_or_equal:date',
-            'devise' => 'required|in:USD,CDF', 'montant' => 'required|numeric|gt:0', 'libelle' => 'nullable|string|max:250', 'motif_ecart' => 'nullable|string|max:500',
-        ], ['tiers_id.exists' => 'Choisissez un fournisseur.', 'montant.gt' => 'Indiquez le montant de la facture.']);
-
-        if (FactureFournisseur::where('tiers_id', $d['tiers_id'])->where('numero_fournisseur', $d['numero_fournisseur'])->where('annulee', false)->exists()) {
-            return back()->withInput()->withErrors(['numero_fournisseur' => 'Cette facture de ce fournisseur est déjà enregistrée.']);
-        }
-        if (! empty($d['bon_commande_id'])) {
-            $bc = BonCommande::findOrFail($d['bon_commande_id']);
-            if ($bc->tiers_id != $d['tiers_id']) {
-                return back()->withInput()->withErrors(['bon_commande_id' => "Cette commande a été passée chez {$bc->tiers->nom}, pas chez ce fournisseur."]);
-            }
-            if ($bc->statut === 'Annulé' || $bc->devise !== $d['devise']) {
-                return back()->withInput()->withErrors(['bon_commande_id' => $bc->statut === 'Annulé' ? 'Cette commande est annulée.' : "La commande est en {$bc->devise} : saisissez la facture dans la même devise."]);
-            }
-            // Rapprochement : facture ≠ ce qui a été reçu (ou commandé) → motif obligatoire
-            if (($ecart = Achats::ecart($bc, $d['montant'])) !== null && trim($d['motif_ecart'] ?? '') === '') {
-                return back()->withInput()->withErrors(['motif_ecart' => 'La facture '.($ecart > 0 ? 'dépasse de '.Erp::fmt($ecart, $bc->devise).' le montant attendu' : 'est inférieure de '.Erp::fmt(-$ecart, $bc->devise).' au montant attendu')
-                    .' (attendu : '.Erp::fmt(Achats::attendu($bc), $bc->devise).'). Précisez le motif de l\'écart ou corrigez le montant.']);
-            }
-        } else {
-            $d['motif_ecart'] = null;
-        }
-        $f = Achats::facturer($d);
+        $f = Achats::enregistrerFacture($r->all());
 
         return redirect($f->bon_commande_id ? "/achats/commandes/{$f->bon_commande_id}" : '/achats/factures')
             ->with('ok', "Facture {$f->numero_fournisseur} enregistrée : elle apparaît dans l'échéancier, à payer avant le {$f->echeance->format('d/m/Y')}.");

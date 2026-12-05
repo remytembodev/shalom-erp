@@ -20,6 +20,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
         {peut('prospects') && <Raccourci icone="trello" libelle="Pipeline" onPress={() => aller({ nom: 'pipeline' })} />}
         {peut('tresorerie') && <Raccourci icone="file-text" libelle="Factures" onPress={() => aller({ nom: 'factures' })} />}
+        {peut('achats') && <Raccourci icone="shopping-cart" libelle="Achats" onPress={() => aller({ nom: 'achats' })} />}
         {peut('courrier') && !onglets.includes('courrier') && <Raccourci icone="mail" libelle="Courrier" onPress={() => aller({ nom: 'courriers' })} />}
         {peut('stock') && !onglets.includes('stock') && <Raccourci icone="package" libelle="Stock" onPress={() => aller({ nom: 'stock' })} />}
         {(peut('maintenance') || (d.mes_interventions ?? []).length > 0) && !onglets.includes('interventions') && <Raccourci icone="tool" libelle="Interventions" onPress={() => aller({ nom: 'interventions' })} />}
