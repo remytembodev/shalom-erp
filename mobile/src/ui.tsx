@@ -3,6 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const C = {
@@ -287,7 +288,7 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
   const filtrees = q ? options.filter((o) => sansAccent(o.texte + ' ' + (o.detail ?? '')).includes(sansAccent(q))) : options;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer la liste" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,31,58,.45)' }]} />
         <View accessibilityViewIsModal style={{ maxHeight: '78%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 + marges.bottom }}>
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
@@ -321,7 +322,7 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
             })}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

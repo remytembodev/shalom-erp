@@ -1,7 +1,8 @@
 // Mise en page commune aux écrans : contexte de défilement, page défilante et liste optimisée (FlatList).
 // Chaque écran défile seul : une liste longue ne monte que les lignes visibles, au lieu de tout dessiner dans une page.
 import React, { createContext, useContext, useState } from 'react';
-import { FlatList, Platform, RefreshControl, ScrollView } from 'react-native';
+import { FlatList, Platform, RefreshControl, ScrollViewProps } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { C, Chargement, Note, s } from './ui';
 
 /** Ce que l'écran hôte prête à son contenu : rafraîchissement global, marge basse (bouton flottant), verrou de défilement. */
@@ -19,14 +20,22 @@ function useRafraichissement(local?: () => Promise<unknown>) {
   return { cadre, controle };
 }
 
+/**
+ * Marge entre le champ saisi et le haut du clavier. Sur Android, l'application occupe tout l'écran
+ * (sous les barres système) : le système ne rétrécit plus la fenêtre quand le clavier sort, c'est donc
+ * la zone défilante qui fait remonter le champ actif pour qu'il reste visible.
+ */
+const ESPACE_CLAVIER = 24;
+const defilementClavier = (props: ScrollViewProps) => <KeyboardAwareScrollView {...props} bottomOffset={ESPACE_CLAVIER} />;
+
 /** Page défilante (fiches, formulaires) ; tirer vers le bas recharge quand l'hôte le permet. */
 export function Page({ children }: { children: React.ReactNode }) {
   const { cadre, controle } = useRafraichissement();
   return (
-    <ScrollView scrollEnabled={cadre.defilable} keyboardShouldPersistTaps="handled" refreshControl={controle}
+    <KeyboardAwareScrollView scrollEnabled={cadre.defilable} keyboardShouldPersistTaps="handled" refreshControl={controle} bottomOffset={ESPACE_CLAVIER}
       contentContainerStyle={[s.page, !!cadre.bas && { paddingBottom: cadre.bas }]}>
       {children}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
@@ -51,6 +60,8 @@ export function Liste<T>({ donnees, rendu, cle, entete, vide, charge, recharger,
       ListFooterComponent={pied ? <>{pied}</> : undefined}
       contentContainerStyle={[s.page, !!cadre.bas && { paddingBottom: cadre.bas }]}
       keyboardShouldPersistTaps="handled" scrollEnabled={cadre.defilable} refreshControl={controle}
+      // Un champ dans la liste (recherche, saisie rapide) remonte lui aussi au-dessus du clavier
+      renderScrollComponent={defilementClavier}
       initialNumToRender={10} maxToRenderPerBatch={10} windowSize={9} removeClippedSubviews={Platform.OS === 'android'}
     />
   );

@@ -13,7 +13,8 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { AppState, BackHandler, Pressable, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, chargerSession, deconnecter, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import BarreOnglets from './src/BarreOnglets';
@@ -100,6 +101,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
       <StatusBar style="light" />
       {/* Chaque toucher compte comme une activité (repousse la déconnexion automatique) */}
       <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}
@@ -112,6 +114,7 @@ export default function App() {
           : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
       </View>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
@@ -263,7 +266,7 @@ function Corps({ liste, rafraichir, bas, children, flottant }: { liste: boolean;
   const [defilable, setDefilable] = useState(true);
   const cadre = useMemo(() => ({ rafraichir, bas, defilable }), [rafraichir, bas, defilable]);
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.fond }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: C.fond }}>
       <VerrouDefilement.Provider value={setDefilable}>
         <CadreDefilement.Provider value={cadre}>
           {liste ? children : <Page>{children}</Page>}
@@ -271,7 +274,7 @@ function Corps({ liste, rafraichir, bas, children, flottant }: { liste: boolean;
       </VerrouDefilement.Provider>
       {flottant}
       {visible && <Toast texte={a.message} onFin={a.effacerMessage} />}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

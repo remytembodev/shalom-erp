@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api, aujourdhui, peut, pluriel } from '../api';
 import { useDonnees } from '../hooks';
-import { Aller, Cible } from '../nav';
+import { Aller } from '../nav';
 import { Badge, BarreRecherche, C, Carte, Chargement, Icone, Message, NomIcone, Note, P, Segment, T, Titre, s } from '../ui';
 import { Calendrier as CalendrierApi, Charge as ChargeApi, EvenementCalendrier, GroupeRecherche, Jalon, Projet, TacheProjet } from '../types';
 
