@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Maintenance;
 use App\Support\Notifier;
+use App\Support\Prospection;
 use Illuminate\Console\Command;
 
 /** Récapitulatif quotidien envoyé à chaque utilisateur : seulement ce qui le concerne, et rien s'il n'y a rien à signaler. */
@@ -49,6 +50,14 @@ class EnvoyerRappels extends Command
                 ->filter(fn ($p) => $u->peut('finances_projets') && $p->alerteBudget());
             if ($projets->isNotEmpty()) {
                 $blocs['Budgets de projets'] = $projets->map(fn ($p) => "{$p->nom} : ".($p->alerteBudget() === 'depasse' ? 'budget dépassé' : '80 % du budget consommé').' ('.Erp::fmt($p->depenses()).' / '.Erp::fmt($p->budgetTotal(), $p->devise).')')->values()->all();
+            }
+
+            if ($u->peut('prospects', 'w') && ($programme = Prospection::rappel($u))) {
+                $blocs["Prospection aujourd'hui"] = $programme['aujourdhui'] ?: ['Rien de prévu'];
+                $blocs['Prospection demain'] = $programme['demain'] ?: ['Rien de prévu'];
+                if ($programme['retard']) {
+                    $blocs["Prospection aujourd'hui"][] = pluriel($programme['retard'], 'action(s) en retard').' à reporter';
+                }
             }
 
             $blocs += self::blocsMaintenance($u, $jour);

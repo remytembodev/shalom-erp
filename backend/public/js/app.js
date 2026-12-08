@@ -149,9 +149,24 @@ window.lireNombre = function (v, strict) {
     if (champ) setTimeout(function () { champ.focus(); }, 30);
     return true;
   }
+  // Un bouton data-ouvrir peut préremplir son panneau : data-valeurs='{"action": "/url", "champ": "valeur", ...}'.
+  // « action » devient l'adresse du formulaire (et le champ caché _action, pour rouvrir après une erreur) ;
+  // les autres clés remplissent les champs du même nom, ou le texte des éléments data-valeur="clé".
+  function preremplir(bouton) {
+    var brut = bouton.getAttribute('data-valeurs'), d = document.getElementById(bouton.getAttribute('data-ouvrir'));
+    if (!brut || !d) return;
+    var v; try { v = JSON.parse(brut); } catch (err) { return; }
+    var f = $('form', d);
+    Object.keys(v).forEach(function (k) {
+      var val = v[k] == null ? '' : String(v[k]);
+      if (k === 'action' && f) { f.setAttribute('action', val); var c = $('input[name=_action]', f); if (c) c.value = val; return; }
+      $$('[name="' + k + '"]', d).forEach(function (ch) { ch.value = val; });
+      $$('[data-valeur="' + k + '"]', d).forEach(function (el) { el.textContent = val; });
+    });
+  }
   document.addEventListener('click', function (e) {
     var o = e.target.closest('[data-ouvrir]');
-    if (o) { if (ouvrir(o.getAttribute('data-ouvrir'))) e.preventDefault(); return; }
+    if (o) { preremplir(o); if (ouvrir(o.getAttribute('data-ouvrir'))) e.preventDefault(); return; }
     var f = e.target.closest('[data-fermer]');
     if (f) { var d = f.closest('dialog'); if (d) d.close(); return; }
     // Clic sur le voile d'un panneau : on ferme

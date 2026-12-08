@@ -91,6 +91,15 @@ class TableauDeBord
             'tiers_id' => $x->tiers_id, 'tiers' => $x->tiers->nom,
         ])->all();
 
+        // Programme de prospection du jour (le sien) et actions restées en retard
+        $d['prospection'] = $u->peut('prospects', 'w') ? [
+            'aujourdhui' => Prospection::duJour($u->id, today())->map(fn ($a) => [
+                'id' => $a->id, 'heure' => $a->heure, 'type' => $a->type, 'cible' => $a->libelleCible(), 'tiers_id' => $a->tiers_id, 'objectif' => $a->objectif,
+            ])->values()->all(),
+            'demain' => Prospection::duJour($u->id, today()->addDay())->count(),
+            'en_retard' => Prospection::enRetard($u->id)->count(),
+        ] : null;
+
         if ($u->peut('projets')) {
             $projets = Projet::with(['tiers', 'taches', 'budgets', 'chef'])->where('statut', 'En cours')->get()->filter->visiblePar($u);
             $finances = $u->peut('finances_projets'); // coûts internes : seulement pour les profils qui y ont droit

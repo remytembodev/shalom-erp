@@ -922,3 +922,25 @@ ul.codes li { padding: 10px 12px; border-radius: 10px; background: #F8F9FB; bord
 .essai-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .essai-actions form { margin: 0; }
 @media (max-width: 600px) { .interrupteurs { padding: 4px 18px; } .essais { padding: 16px 18px; } }
+
+/* Programme de prospection : jours de la semaine et actions */
+.jours-prospection { display: flex; flex-direction: column; }
+.jour-prospection { padding: 12px 0; border-top: 1px solid var(--trait-fin); scroll-margin-top: 80px; }
+.jour-prospection:first-child { border-top: 0; padding-top: 0; }
+.jour-prospection.aujourdhui { background: var(--bleu-clair); margin: 0 -14px; padding: 12px 14px; border-radius: 10px; border-top: 0; }
+.jour-prospection.weekend .jour-tete h3 { color: var(--doux); }
+.jour-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.jour-tete h3 { margin: 0; font-size: .95rem; }
+.action-prospection { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.action-prospection + .action-prospection { border-top: 1px dashed var(--trait-fin); }
+.action-prospection.annulee .action-texte { text-decoration: line-through; opacity: .6; }
+.action-heure { flex: 0 0 46px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--texte-2); padding-top: 2px; }
+.action-texte { flex: 1; min-width: 0; }
+.action-texte > a, .action-texte > span:not(.badge):not(.note) { margin-left: 4px; }
+.action-boutons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.action-boutons form { margin: 0; }
+@media (max-width: 640px) {
+  .action-prospection { flex-wrap: wrap; }
+  .action-boutons { flex-basis: 100%; justify-content: flex-start; padding-left: 58px; }
+}
+@media print { .action-boutons, .jour-tete .btn { display: none !important; } }
