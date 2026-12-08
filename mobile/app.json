@@ -23,6 +23,12 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "owner": "telure",
+    "extra": {
+      "eas": {
+        "projectId": "c601d60e-1507-4b8e-84af-44a7efed8578"
+      }
+    },
     "backgroundColor": "#0B1F3A",
     "primaryColor": "#0B1F3A",
     "plugins": [
