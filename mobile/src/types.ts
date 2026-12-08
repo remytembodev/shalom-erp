@@ -100,6 +100,8 @@ export type TableauDeBord = {
   } | null;
   pipeline: { etapes: EtapePipeline[]; taux_conversion: number | null; gagne_periode_usd: number; previsionnel_usd: number } | null;
   relances: { id: number; libelle: string; echeance: DateIso; retard: boolean; tiers_id: number; tiers: string }[];
+  /** Programme de prospection du jour (profils qui prospectent), sinon null. */
+  prospection?: { aujourdhui: { id: number; heure: string | null; type: string; cible: string; tiers_id: number | null; objectif: string | null }[]; demain: number; en_retard: number } | null;
   projets: {
     id: number; nom: string; client: string | null; avancement: number; retards: number; budget: number | null; depenses: number | null;
     devise: string; alerte_budget: string | null; fin: DateIso | null;
@@ -215,4 +217,21 @@ export type InterventionDetail = InterventionResume & {
   client_detail: { telephone: string | null; adresse: string | null; email: string | null; contact: string | null };
   equipement_detail: { numero_serie: string | null; garantie: DateIso | null; statut: string } | null;
   signataire: string | null; signee_le: string | null; photos: Photo[]; etats_equipement: string[]; saisissable: boolean; signable: boolean;
+};
+
+// --- Programme de prospection (ProspectionApiController)
+export type ActionProspection = {
+  id: number; date: DateIso; heure: string | null; type: string; tiers_id: number | null; cible: string; objectif: string | null;
+  statut: 'Prévue' | 'Faite' | 'Annulée'; en_retard: boolean; reports: number; compte_rendu: string | null;
+};
+export type JourProspection = {
+  date: DateIso; libelle: string; aujourdhui: boolean; passe: boolean; actions: ActionProspection[];
+  relances: { id: number; libelle: string; tiers_id: number; tiers: string | null }[];
+};
+type Objectif = { objectif: number; fait: number };
+export type SemaineProspection = {
+  debut: DateIso; fin: DateIso; titre: string; commercial: { id: number; name: string }; commerciaux: { id: number; name: string }[];
+  modifiable: boolean; jours: JourProspection[]; retard: ActionProspection[]; mois: string; orientations: string | null;
+  bilan: { visites: Objectif; appels: Objectif; prospects: Objectif; actions: { prevues: number; faites: number; en_retard: number } };
+  types: string[]; repetitions: { valeur: string; libelle: string }[];
 };

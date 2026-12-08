@@ -22,6 +22,7 @@ import { CadreDefilement, Page } from './src/cadre';
 import Accueil from './src/ecrans/Accueil';
 import { Achats, FactureFournisseur, FicheCommande, NouvelleCommande } from './src/ecrans/Achats';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
+import { Programme } from './src/ecrans/Prospection';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
@@ -47,7 +48,7 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
   courriers: 'Courrier', courrier: 'Courrier', nouveauCourrier: 'Courrier reçu', stock: 'Stock', article: 'Article',
-  notifications: 'Notifications', pipeline: 'Pipeline', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
+  notifications: 'Notifications', pipeline: 'Pipeline', prospection: 'Programme de prospection', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
   demandes: 'Dépenses',
   interventions: 'Interventions', intervention: 'Intervention',
   achats: 'Achats', commande: 'Bon de commande', nouvelleCommande: 'Nouvelle commande', factureFournisseur: 'Facture fournisseur',
@@ -341,6 +342,7 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
       if (a.onglets.includes('depenses')) a.setOnglet('depenses'); else { a.setOnglet('accueil'); aller({ nom: 'demandes' }); }
     }} />; break;
     case 'pipeline': contenu = <Pipeline aller={aller} version={version} />; break;
+    case 'prospection': contenu = <Programme aller={aller} version={version} onMessage={notifier} />; break;
     case 'opportunite': contenu = <FicheOpportunite key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />; break;
     case 'modifierProspect': contenu = <ModifierProspect id={ecran.id} origines={reference?.origines ?? []} onTermine={terminer} />; break;
     case 'factures': contenu = <ListeFactures aller={aller} version={version} />; break;

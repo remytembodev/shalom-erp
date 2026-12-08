@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\InterventionApiController;
 use App\Http\Controllers\Api\OutilsApiController;
 use App\Http\Controllers\Api\ProjetApiController;
 use App\Http\Controllers\Api\ProspectApiController;
+use App\Http\Controllers\Api\ProspectionApiController;
 use App\Http\Controllers\Api\SessionApiController;
 use App\Http\Controllers\Api\StockApiController as St;
 use App\Http\Controllers\BiometrieController;
@@ -52,6 +53,7 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
         Route::get('/prospects/{tiers}', [ProspectApiController::class, 'prospect']);
         Route::get('/pipeline', [Bu::class, 'pipeline']);
         Route::get('/opportunites/{opportunite}', [Bu::class, 'opportunite_']);
+        Route::get('/prospection', [ProspectionApiController::class, 'semaine']);
         Route::middleware('droit:prospects,w')->group(function () {
             Route::post('/prospects', [ProspectApiController::class, 'creerProspect']);
             Route::post('/prospects/{tiers}/interactions', [ProspectApiController::class, 'interaction']);
@@ -59,6 +61,10 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
             Route::post('/relances/{relance}/fait', [ProspectApiController::class, 'relanceFaite']);
             Route::post('/prospects/{tiers}', [Bu::class, 'modifierProspect']);
             Route::post('/opportunites/{opportunite}/etape', [Bu::class, 'etape']);
+            Route::post('/prospection/actions', [ProspectionApiController::class, 'ajouter']);
+            Route::post('/prospection/actions/{action}/faite', [ProspectionApiController::class, 'faite']);
+            Route::post('/prospection/actions/{action}/reporter', [ProspectionApiController::class, 'reporter']);
+            Route::post('/prospection/actions/{action}/annuler', [ProspectionApiController::class, 'annuler']);
         });
     });
 

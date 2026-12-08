@@ -13,6 +13,7 @@ use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Programme de prospection : droits, répétitions, compte rendu, rappel du jour et du lendemain. */
@@ -129,5 +130,28 @@ class ProspectionTest extends TestCase
             return str_starts_with($m['body'], "Prospection : 1 action aujourd'hui, 2 actions demain, 1 en retard")
                 && ! str_contains($m['body'], 'Hôtel') && $m['data']['cible'] === ['nom' => 'prospection'];
         });
+    }
+
+    public function test_l_application_mobile_affiche_la_semaine_et_note_les_gestes_du_terrain(): void
+    {
+        $c = $this->compte('commercial', 'Paul');
+        $autre = $this->compte('commercial', 'Marie');
+        Sanctum::actingAs($c);
+        $this->postJson('/api/prospection/actions', ['date' => '2026-12-08', 'heure' => '10:00', 'type' => 'Visite', 'cible' => 'Hôtel Fleuve'])->assertCreated()->assertJsonPath('ajoutees', 1);
+        $this->postJson('/api/prospection/actions', ['date' => '2026-12-10', 'type' => 'Appel', 'cible' => 'Banque', 'repeter' => 'mois'])->assertJsonPath('ajoutees', 4);
+        $this->postJson('/api/prospection/actions', ['commercial' => $autre->id, 'date' => '2026-12-10', 'type' => 'Appel', 'cible' => 'X'])->assertForbidden();
+
+        $s = $this->getJson('/api/prospection')->assertOk()->assertJsonPath('debut', '2026-12-07')->assertJsonPath('titre', 'Du 7 au 13 décembre')
+            ->assertJsonPath('jours.1.aujourdhui', true)->assertJsonPath('jours.1.actions.0.cible', 'Hôtel Fleuve')->assertJsonPath('modifiable', true);
+        $id = $s->json('jours.1.actions.0.id');
+        $this->getJson('/api/prospection?semaine=2026-12-28')->assertJsonPath('titre', 'Du 28 décembre au 3 janvier')->assertJsonPath('jours.3.actions.0.type', 'Appel');
+        $this->getJson('/api/prospection?commercial='.$autre->id)->assertForbidden();
+
+        $this->postJson("/api/prospection/actions/$id/faite", ['compte_rendu' => ''])->assertStatus(422);
+        $this->postJson("/api/prospection/actions/$id/faite", ['compte_rendu' => 'Gérant absent, rappeler lundi'])->assertJsonPath('statut', 'Faite');
+        $appel = ActionProspection::where('cible', 'Banque')->orderBy('date')->first();
+        $this->postJson("/api/prospection/actions/{$appel->id}/reporter", ['date' => '2026-12-11', 'heure' => '15:00'])->assertJsonPath('date', '2026-12-11')->assertJsonPath('reports', 1);
+        $this->postJson("/api/prospection/actions/{$appel->id}/annuler")->assertJsonPath('statut', 'Annulée');
+        $this->getJson('/api/prospection')->assertJsonPath('bilan.actions.faites', 1);
     }
 }
