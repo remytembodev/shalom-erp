@@ -12,6 +12,9 @@ Schedule::command('erp:rappels')->dailyAt('07:00');
 // Programme de prospection du jour et du lendemain, en notification à chaque commercial
 Schedule::command('erp:prospection')->dailyAt('07:00');
 
+// Second rappel à 14 h : relances et actions du jour pas encore faites (notification seulement)
+Schedule::command('erp:rappel-apres-midi')->dailyAt('14:00');
+
 // Nettoyage des jetons mobiles expirés
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 // Clés d'unicité des saisies mobiles : 7 jours suffisent pour absorber les renvois

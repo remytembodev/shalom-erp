@@ -102,6 +102,8 @@ Les notifications (tâche confiée, dépense à valider, décision, commentaire,
   4. Recompilez l'APK (`eas build -p android --profile test`). Au premier lancement, l'application demande l'autorisation d'afficher des notifications.
 - **Confidentialité** : sur le web, le contenu est chiffré pour le seul navigateur destinataire. Sur le téléphone, la notification transite par Expo et Google : elle n'indique donc que la catégorie (« Nouvelle tâche ») ; le détail s'affiche en ouvrant l'application.
 - **Essai** : *Ma sécurité* › « M'envoyer une notification d'essai ».
+- **Sur le téléphone** : *Compte* › « Notifications du téléphone » indique si elles fonctionnent (Activées, Refusées, Non disponibles). « Non disponibles » = l'APK a été compilé sans Firebase (étapes 1 à 4 ci-dessus) ou sans le projet Expo relié (`extra.eas.projectId`, ajouté par `eas init`).
+- **Rappels** : à 7 h le récapitulatif (« Aujourd'hui : 2 relances à faire, 1 tâche ») et le programme de prospection ; à 14 h, un second rappel si des relances ou actions du jour ne sont pas encore faites.
 
 ## En cas de problème
 

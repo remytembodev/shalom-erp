@@ -42,6 +42,7 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     // Notifications push : jeton Expo du téléphone
     Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
     Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);
+    Route::post('/notifications/essai', [PushController::class, 'essai'])->middleware('throttle:5,1');
     Route::get('/tableau-de-bord', [SessionApiController::class, 'tableauDeBord']);
     Route::get('/reference', [SessionApiController::class, 'reference']);
     Route::get('/calendrier', [OutilsApiController::class, 'calendrier']);

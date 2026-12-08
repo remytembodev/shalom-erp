@@ -16,11 +16,28 @@ if (Platform.OS !== 'web') Notifications.setNotificationHandler({
 });
 
 /**
- * Demande l'autorisation, puis enregistre le jeton du téléphone auprès du serveur.
- * Silencieux en cas d'échec (Expo Go, émulateur, refus, pas de réseau) : on réessaiera au prochain démarrage.
+ * État des notifications sur ce téléphone, montré dans « Mon compte » :
+ * active (le serveur connaît le téléphone), refusee (autorisation refusée dans les réglages),
+ * non_configuree (cette version de l'application n'est pas reliée au service de Google), indisponible (web, émulateur),
+ * hors_ligne (pas de réseau pour prévenir le serveur : on réessaiera).
  */
-export async function activerNotifications(): Promise<void> {
-  if (Platform.OS === 'web' || !Device.isDevice) return;
+export type EtatNotifications = 'active' | 'refusee' | 'non_configuree' | 'indisponible' | 'hors_ligne';
+let dernierEtat: EtatNotifications | null = null;
+let detailErreur: string | null = null;
+export const etatNotifications = () => ({ etat: dernierEtat, detail: detailErreur });
+
+/**
+ * Demande l'autorisation, puis enregistre le jeton du téléphone auprès du serveur.
+ * Sans bruit au démarrage ; le résultat est gardé pour « Mon compte », où l'on peut réessayer.
+ */
+export async function activerNotifications(): Promise<EtatNotifications> {
+  dernierEtat = await enregistrerTelephone();
+  return dernierEtat;
+}
+
+async function enregistrerTelephone(): Promise<EtatNotifications> {
+  detailErreur = null;
+  if (Platform.OS === 'web' || !Device.isDevice) return 'indisponible';
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('defaut', {
@@ -30,14 +47,28 @@ export async function activerNotifications(): Promise<void> {
     }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return;
+    if (status !== 'granted') return 'refusee';
     const projectId = Constants.easConfig?.projectId ?? (Constants.expoConfig?.extra as any)?.eas?.projectId;
-    if (!projectId) return;
-    const { data: jeton } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await api.post('/notifications/appareil', { jeton, appareil: `${Device.manufacturer ?? ''} ${Device.modelName ?? Platform.OS}`.trim() });
+    if (!projectId) { detailErreur = 'Projet Expo non indiqué dans la configuration de l\'application.'; return 'non_configuree'; }
+    let jeton: string;
+    try {
+      jeton = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    } catch (e) {
+      // Le plus souvent : application compilée sans le fichier Firebase (google-services.json)
+      detailErreur = e instanceof Error ? e.message.slice(0, 200) : null;
+      return 'non_configuree';
+    }
+    try {
+      await api.post('/notifications/appareil', { jeton, appareil: `${Device.manufacturer ?? ''} ${Device.modelName ?? Platform.OS}`.trim() });
+    } catch (e) {
+      detailErreur = e instanceof Error ? e.message.slice(0, 200) : null;
+      return 'hors_ligne';
+    }
     await AsyncStorage.setItem(CLE_JETON, jeton);
-  } catch {
-    // pas de notification push sur cet appareil pour l'instant
+    return 'active';
+  } catch (e) {
+    detailErreur = e instanceof Error ? e.message.slice(0, 200) : null;
+    return 'non_configuree';
   }
 }
 

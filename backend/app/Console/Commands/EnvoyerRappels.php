@@ -32,7 +32,7 @@ class EnvoyerRappels extends Command
         $finance = $this->blocsFinance();
         $controle = self::sortiesDirectes();
         $envoyes = 0;
-        foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true))->get() as $u) {
+        foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true)->orWhere('notifications_push', true))->get() as $u) {
             $blocs = [];
 
             $relances = Relance::with('tiers')->where('user_id', $u->id)->where('fait', false)->where('echeance', '<=', $jour)->orderBy('echeance')->get();
@@ -84,7 +84,7 @@ class EnvoyerRappels extends Command
                         $this->line("   - {$l}");
                     }
                 }
-            } elseif (Notifier::utilisateur($u, $message)) {
+            } elseif (Notifier::utilisateur($u, $message, self::resumeMobile($blocs))) {
                 $envoyes++;
             }
         }
@@ -94,6 +94,27 @@ class EnvoyerRappels extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Ce qu'affiche la barre de notifications du téléphone : des nombres seulement (rien de confidentiel sur l'écran
+     * verrouillé), les relances en premier. Ex. : « Aujourd'hui : 2 relances à faire, 1 tâche, 3 autres points ».
+     */
+    public static function resumeMobile(array $blocs): string
+    {
+        $parties = [];
+        if ($n = count($blocs['Relances à faire'] ?? [])) {
+            $parties[] = pluriel($n, 'relance(s) à faire');
+        }
+        if ($n = count($blocs['Mes tâches'] ?? [])) {
+            $parties[] = pluriel($n, 'tâche(s)');
+        }
+        $autres = count(array_diff_key($blocs, array_flip(['Relances à faire', 'Mes tâches'])));
+        if ($autres) {
+            $parties[] = pluriel($autres, $parties ? 'autre(s) point(s)' : 'point(s) à voir');
+        }
+
+        return "Aujourd'hui : ".implode(', ', $parties);
     }
 
     /** Blocs maintenance : mes interventions du jour ou en retard ; pour qui a le module, délais dépassés, contrats à renouveler ou à facturer. */

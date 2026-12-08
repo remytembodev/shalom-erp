@@ -154,4 +154,34 @@ class ProspectionTest extends TestCase
         $this->postJson("/api/prospection/actions/{$appel->id}/annuler")->assertJsonPath('statut', 'Annulée');
         $this->getJson('/api/prospection')->assertJsonPath('bilan.actions.faites', 1);
     }
+
+    public function test_une_relance_du_jour_arrive_dans_la_barre_de_notifications_le_matin_et_l_apres_midi(): void
+    {
+        $c = $this->compte('commercial', 'Paul');
+        $c->forceFill(['notifications_email' => false])->save(); // notifications sur le téléphone seulement
+        $t = Tiers::create(['type' => 'prospect', 'nom' => 'Hôtel Fleuve', 'commercial_id' => $c->id]);
+        $r = $t->relances()->create(['libelle' => 'Rappeler pour le devis', 'echeance' => today(), 'user_id' => $c->id]);
+        AppareilPush::create(['user_id' => $c->id, 'type' => 'expo', 'jeton' => 'ExponentPushToken[abc]', 'empreinte' => hash('sha256', 'ExponentPushToken[abc]')]);
+        Http::fake([Push::EXPO_URL => Http::response(['data' => [['status' => 'ok', 'id' => 'x']]])]);
+
+        // 7 h : le récapitulatif annonce la relance, sans le nom du client
+        $this->artisan('erp:rappels')->assertSuccessful();
+        Http::assertSent(fn ($q) => str_starts_with($q->data()[0]['body'], "Aujourd'hui : 1 relance à faire") && ! str_contains($q->data()[0]['body'], 'Fleuve'));
+
+        // 14 h : toujours pas faite, nouveau rappel
+        Http::fake([Push::EXPO_URL => Http::response(['data' => [['status' => 'ok', 'id' => 'x']]])]);
+        $this->artisan('erp:rappel-apres-midi')->assertSuccessful();
+        Http::assertSent(fn ($q) => str_starts_with($q->data()[0]['body'], "Pas encore fait aujourd'hui : 1 relance"));
+
+        // Faite : plus de rappel l'après-midi
+        $r->update(['fait' => true]);
+        Http::fake([Push::EXPO_URL => Http::response(['data' => [['status' => 'ok', 'id' => 'x']]])]);
+        $this->artisan('erp:rappel-apres-midi')->assertSuccessful();
+        Http::assertNothingSent();
+
+        // Le bouton d'essai de l'application
+        Http::fake([Push::EXPO_URL => Http::response(['data' => [['status' => 'ok', 'id' => 'x']]])]);
+        Sanctum::actingAs($c);
+        $this->postJson('/api/notifications/essai')->assertOk()->assertJsonPath('appareils', 1);
+    }
 }
