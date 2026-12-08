@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\MessageErp;
+use App\Models\Avoir;
 use App\Models\Devis;
 use App\Models\Facture;
 use App\Models\Operation;
@@ -11,6 +12,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /** Génération des PDF (devis, facture, reçu, rapport de projet) et envoi au client par e-mail. */
@@ -28,6 +30,21 @@ class PdfController extends Controller
         return Pdf::loadView('pdf.facture', ['f' => $f->load(['lignes', 'tiers', 'projet'])])->setPaper('a4')->output();
     }
 
+    /** PDF d'un avoir (note de crédit), à remettre au client. */
+    public static function avoirPdf(Avoir $a): string
+    {
+        return Pdf::loadView('pdf.avoir', ['a' => $a->load(['facture.tiers'])])->setPaper('a4')->output();
+    }
+
+    /**
+     * PDF d'un avoir.
+     * GET /avoirs/{avoir}/pdf
+     */
+    public function avoir(Avoir $avoir)
+    {
+        return self::telecharger(self::avoirPdf($avoir), "Avoir-{$avoir->numero}.pdf");
+    }
+
     /** Réponse HTTP qui affiche un PDF dans le navigateur. */
     private static function telecharger(string $pdf, string $nom)
     {
@@ -40,7 +57,7 @@ class PdfController extends Controller
      */
     public function devis(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $devis->tiers);
 
         return self::telecharger(self::devisPdf($devis), "Devis-{$devis->numero}.pdf");
     }
@@ -74,7 +91,7 @@ class PdfController extends Controller
     public function rapport(Request $r, Projet $projet)
     {
         $projet->load(['tiers', 'chef', 'taches.phase', 'jalons', 'budgets', 'factures']);
-        abort_unless($projet->visiblePar($r->user()), 403);
+        Gate::authorize('view', $projet);
         $pdf = Pdf::loadView('pdf.rapport', ['p' => $projet, 'fin' => ProjetController::finances($projet), 'interne' => $r->user()->peut('finances_projets')])->setPaper('a4')->output();
 
         return self::telecharger($pdf, 'Rapport-'.Str::slug($projet->nom).'.pdf');
@@ -100,7 +117,7 @@ class PdfController extends Controller
      */
     public function envoyerDevis(Request $r, Devis $devis)
     {
-        abort_unless($devis->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $devis->tiers);
         $retour = $this->envoyer($r, "Devis {$devis->numero}", "Bonjour, veuillez trouver ci-joint notre devis {$devis->numero} d'un montant de ".Erp::fmt($devis->total, $devis->devise).'. Nous restons à votre disposition pour toute question.',
             self::devisPdf($devis), "Devis-{$devis->numero}.pdf", 'devis', $devis->id);
         // Un devis envoyé fait avancer l'opportunité

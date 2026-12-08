@@ -2,16 +2,18 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
-import { api, envoyerOuDifferer, Fichier, fmt, jour, peut } from '../api';
+import { api, envoyerOuDifferer, Fichier, fmt, jour, lireNombre, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, Note, P, T, s } from '../ui';
+import { Badge, Bouton, C, Carte, Champ, Choix, Icone, Message, Note, P, T, s } from '../ui';
+import { Liste } from '../cadre';
+import { CompteTresorerie, Demande , Reference } from '../types';
 
 const TON: Record<string, 'alerte' | 'marque' | 'danger' | 'ok'> = { 'En attente': 'alerte', 'Approuvée': 'marque', 'Rejetée': 'danger', 'Payée': 'ok' };
 
 /** Demandes de dépense avec validation et décaissement selon les droits. */
 export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; version: number; onMessage: (m: string) => void }) {
-  const { donnees, erreur, charge, recharger } = useDonnees<any[]>(() => api.get('/demandes'), [version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<Demande[]>(() => api.get('/demandes'), [version]);
   const [occupe, setOccupe] = useState<number | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
@@ -19,7 +21,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
   const [motifRejet, setMotifRejet] = useState('');
   const [aPayer, setAPayer] = useState<number | null>(null);
   const [compte, setCompte] = useState<number | null>(null);
-  const { donnees: comptes } = useDonnees<any[]>(() => (peut('tresorerie', 'w') ? api.get('/comptes') : Promise.resolve([])), [version]);
+  const { donnees: comptes } = useDonnees<CompteTresorerie[]>(() => (peut('tresorerie', 'w') ? api.get('/comptes') : Promise.resolve([])), [version]);
 
   async function decaisser(id: number) {
     if (!compte) { setErreurAction('Choisissez le compte à débiter.'); return; }
@@ -41,12 +43,9 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
 
 
   return (
-    <View>
-      <Message texte={erreur ?? erreurAction} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune demande.</Note>}
-      {donnees?.map((d) => (
-        <Carte key={d.id}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune demande." entete={<Message texte={erreur ?? erreurAction} />}
+      rendu={(d) => (
+        <Carte>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{fmt(d.montant, d.devise)}</T><Badge ton={TON[d.statut] ?? 'alerte'} texte={d.statut} /></View>
           <T>{d.motif}</T>
           {d.justificatif && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}><Icone nom="paperclip" taille={14} couleur={C.texte2} /><Note>Justificatif joint</Note></View>}
@@ -57,7 +56,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
           {d.statut === 'Approuvée' && d.decaissable && (aPayer === d.id ? (
             <View style={{ marginTop: 10 }}>
               <Choix libelle="Compte à débiter" mode="feuille" valeur={compte} onChange={setCompte}
-                options={(comptes ?? []).map((c: any) => ({ valeur: c.id, texte: `${c.nom} (${c.devise})`, detail: `Solde ${fmt(c.solde, c.devise)}` }))} />
+                options={(comptes ?? []).map((c) => ({ valeur: c.id, texte: `${c.nom} (${c.devise})`, detail: `Solde ${fmt(c.solde, c.devise)}` }))} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => { setAPayer(null); setCompte(null); }} /></View>
                 <View style={{ flex: 1 }}><Bouton titre="Décaisser" charge={occupe === d.id} onPress={() => decaisser(d.id)} /></View>
@@ -79,13 +78,12 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
             </View>
           ))}
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 
 /** Nouvelle demande de dépense avec justificatif photo (même hors ligne). */
-export function NouvelleDemande({ reference, onTermine }: { reference: any; onTermine: (message: string) => void }) {
+export function NouvelleDemande({ reference, onTermine }: { reference: Reference; onTermine: (message: string) => void }) {
   const [montant, setMontant] = useState('');
   const [devise, setDevise] = useState('USD');
   const [motif, setMotif] = useState('');
@@ -116,11 +114,13 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
   }
 
   async function envoyer() {
-    const m = parseFloat(montant.replace(/\s/g, '').replace(',', '.'));
+    const lu = lireNombre(montant);
+    if (lu.erreur !== undefined) { setErreur(lu.erreur); return; }
+    const m = lu.n;
     if (!(m > 0) || !motif.trim()) { setErreur('Indiquez un montant supérieur à zéro et un motif.'); return; }
     setCharge(true); setErreur(null);
     try {
-      const corps: any = { montant: m, devise, motif: motif.trim() };
+      const corps: Record<string, string | number> = { montant: m, devise, motif: motif.trim() };
       if (projet) corps.projet_id = projet;
       if (projet && poste) corps.poste = poste;
       if (categorie) corps.categorie_id = categorie;
@@ -137,8 +137,8 @@ export function NouvelleDemande({ reference, onTermine }: { reference: any; onTe
       <Champ libelle="Montant" placeholder="0,00" value={montant} onChangeText={setMontant} keyboardType="decimal-pad" />
       <Choix libelle="Devise" valeur={devise} onChange={setDevise} options={reference.devises.map((d: string) => ({ valeur: d, texte: d }))} />
       <Champ libelle="Motif" placeholder="Ex. : location d’une nacelle pour la pose" value={motif} onChangeText={setMotif} multiline />
-      <Choix libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={[{ valeur: null, texte: 'Aucune' }, ...reference.categories.map((c: any) => ({ valeur: c.id, texte: c.nom }))]} />
-      <Choix libelle="Projet" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...reference.projets.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
+      <Choix libelle="Catégorie" valeur={categorie} onChange={setCategorie} options={[{ valeur: null, texte: 'Aucune' }, ...reference.categories.map((c) => ({ valeur: c.id, texte: c.nom }))]} />
+      <Choix libelle="Projet" valeur={projet} onChange={setProjet} options={[{ valeur: null, texte: 'Aucun' }, ...reference.projets.map((p) => ({ valeur: p.id, texte: p.nom }))]} />
       {projet !== null && <Choix libelle="Poste budgétaire" valeur={poste} onChange={setPoste} options={[{ valeur: null, texte: 'Non précisé' }, ...reference.postes.map((p: string) => ({ valeur: p, texte: p }))]} />}
       <T style={s.libelle}>Justificatif (facultatif)</T>
       {photo ? (

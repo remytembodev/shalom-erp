@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\Api\AchatApiController as Ac;
 use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
+use App\Http\Controllers\Api\DemandeApiController;
 use App\Http\Controllers\Api\InterventionApiController;
-use App\Http\Controllers\Api\MobileController as M;
+use App\Http\Controllers\Api\OutilsApiController;
+use App\Http\Controllers\Api\ProjetApiController;
+use App\Http\Controllers\Api\ProspectApiController;
+use App\Http\Controllers\Api\SessionApiController;
 use App\Http\Controllers\Api\StockApiController as St;
 use App\Http\Controllers\BiometrieController;
 use App\Http\Controllers\ConfidentialiteController;
@@ -13,7 +18,7 @@ use App\Http\Controllers\PushController;
 use App\Http\Controllers\SanteController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/connexion', [M::class, 'connexion'])->middleware('throttle:10,1');
+Route::post('/connexion', [SessionApiController::class, 'connexion'])->middleware('throttle:10,1');
 Route::post('/connexion/empreinte', [BiometrieController::class, 'connexion'])->middleware('throttle:10,1');
 
 // Surveillance de disponibilité (sans session ni connexion). Pas de limiteur : ses compteurs sont en base
@@ -21,62 +26,62 @@ Route::post('/connexion/empreinte', [BiometrieController::class, 'connexion'])->
 Route::get('/sante', SanteController::class);
 
 // Hébergement mutualisé sans terminal : mise à jour de la base et tâches planifiées déclenchées par une adresse protégée
-Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer']);
+Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer'])->middleware('throttle:10,1');
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
 Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:300,1', 'idempotence'])->group(function () {
     Route::get('/confidentialite', [ConfidentialiteController::class, 'texte']);
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
-    Route::post('/deconnexion', [M::class, 'deconnexion']);
-    Route::get('/moi', [M::class, 'moi']);
+    Route::post('/deconnexion', [SessionApiController::class, 'deconnexion']);
+    Route::get('/moi', [SessionApiController::class, 'moi']);
     // Connexion par empreinte digitale : activer ou désactiver sur ce téléphone
     Route::post('/biometrie/activer', [BiometrieController::class, 'activer'])->middleware('throttle:10,1');
     Route::post('/biometrie/desactiver', [BiometrieController::class, 'desactiver']);
     // Notifications push : jeton Expo du téléphone
     Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
     Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);
-    Route::get('/tableau-de-bord', [M::class, 'tableauDeBord']);
-    Route::get('/reference', [M::class, 'reference']);
-    Route::get('/calendrier', [M::class, 'calendrier']);
-    Route::get('/recherche', [M::class, 'recherche']);
+    Route::get('/tableau-de-bord', [SessionApiController::class, 'tableauDeBord']);
+    Route::get('/reference', [SessionApiController::class, 'reference']);
+    Route::get('/calendrier', [OutilsApiController::class, 'calendrier']);
+    Route::get('/recherche', [OutilsApiController::class, 'recherche']);
     Route::get('/notifications', [Bu::class, 'notifications']);
 
     Route::middleware('droit:prospects')->group(function () {
-        Route::get('/prospects', [M::class, 'prospects']);
-        Route::get('/prospects/{tiers}', [M::class, 'prospect']);
+        Route::get('/prospects', [ProspectApiController::class, 'prospects']);
+        Route::get('/prospects/{tiers}', [ProspectApiController::class, 'prospect']);
         Route::get('/pipeline', [Bu::class, 'pipeline']);
         Route::get('/opportunites/{opportunite}', [Bu::class, 'opportunite_']);
         Route::middleware('droit:prospects,w')->group(function () {
-            Route::post('/prospects', [M::class, 'creerProspect']);
-            Route::post('/prospects/{tiers}/interactions', [M::class, 'interaction']);
-            Route::post('/prospects/{tiers}/relances', [M::class, 'relance']);
-            Route::post('/relances/{relance}/fait', [M::class, 'relanceFaite']);
+            Route::post('/prospects', [ProspectApiController::class, 'creerProspect']);
+            Route::post('/prospects/{tiers}/interactions', [ProspectApiController::class, 'interaction']);
+            Route::post('/prospects/{tiers}/relances', [ProspectApiController::class, 'relance']);
+            Route::post('/relances/{relance}/fait', [ProspectApiController::class, 'relanceFaite']);
             Route::post('/prospects/{tiers}', [Bu::class, 'modifierProspect']);
             Route::post('/opportunites/{opportunite}/etape', [Bu::class, 'etape']);
         });
     });
 
     Route::middleware('droit:demandes')->group(function () {
-        Route::get('/demandes', [M::class, 'demandes']);
-        Route::post('/demandes', [M::class, 'creerDemande']);
-        Route::post('/demandes/{demande}/decision', [M::class, 'deciderDemande'])->middleware('droit:valider');
+        Route::get('/demandes', [DemandeApiController::class, 'demandes']);
+        Route::post('/demandes', [DemandeApiController::class, 'creerDemande']);
+        Route::post('/demandes/{demande}/decision', [DemandeApiController::class, 'deciderDemande'])->middleware('droit:valider');
     });
 
     Route::middleware('droit:projets')->group(function () {
-        Route::get('/projets', [M::class, 'projets']);
-        Route::get('/projets/{projet}', [M::class, 'projet']);
-        Route::post('/projets/{projet}/taches', [M::class, 'creerTache']);
-        Route::get('/charge', [M::class, 'charge']);
+        Route::get('/projets', [ProjetApiController::class, 'projets']);
+        Route::get('/projets/{projet}', [ProjetApiController::class, 'projet']);
+        Route::post('/projets/{projet}/taches', [ProjetApiController::class, 'creerTache']);
+        Route::get('/charge', [OutilsApiController::class, 'charge']);
     });
 
     // Tâches : accessibles à leur responsable même sans le module Projets (contrôle dans le contrôleur)
-    Route::get('/mes-taches', [M::class, 'mesTaches']);
-    Route::post('/taches/{tache}', [M::class, 'majTache']);
-    Route::get('/taches/{tache}', [M::class, 'tache']);
-    Route::post('/taches/{tache}/commentaires', [M::class, 'commenterTache']);
-    Route::post('/taches/{tache}/temps', [M::class, 'tempsTache']);
-    Route::post('/taches/{tache}/photos', [M::class, 'photoTache'])->middleware('throttle:30,1');
+    Route::get('/mes-taches', [ProjetApiController::class, 'mesTaches']);
+    Route::post('/taches/{tache}', [ProjetApiController::class, 'majTache']);
+    Route::get('/taches/{tache}', [ProjetApiController::class, 'tache']);
+    Route::post('/taches/{tache}/commentaires', [ProjetApiController::class, 'commenterTache']);
+    Route::post('/taches/{tache}/temps', [ProjetApiController::class, 'tempsTache']);
+    Route::post('/taches/{tache}/photos', [ProjetApiController::class, 'photoTache'])->middleware('throttle:30,1');
     // Interventions de maintenance (le technicien les voit même sans le module ; contrôle dans le contrôleur)
     Route::get('/interventions', [InterventionApiController::class, 'index']);
     Route::get('/interventions/{intervention}', [InterventionApiController::class, 'show']);
@@ -100,6 +105,21 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
         Route::get('/stock', [St::class, 'index']);
         Route::get('/stock/{article}', [St::class, 'show']);
         Route::post('/stock/{article}/mouvements', [St::class, 'mouvement'])->middleware('droit:stock,w');
+    });
+
+    // Achats et fournisseurs (la direction seulement par défaut)
+    Route::middleware('droit:achats')->group(function () {
+        Route::get('/achats', [Ac::class, 'index']);
+        Route::get('/achats/factures', [Ac::class, 'factures']);
+        Route::get('/achats/fournisseurs', [Ac::class, 'fournisseurs']);
+        Route::get('/achats/commandes/{commande}', [Ac::class, 'show']);
+        Route::middleware('droit:achats,w')->group(function () {
+            Route::get('/achats/reference', [Ac::class, 'reference']);
+            Route::post('/achats/commandes', [Ac::class, 'store']);
+            Route::post('/achats/commandes/{commande}/statut', [Ac::class, 'statut']);
+            Route::post('/achats/commandes/{commande}/receptions', [Ac::class, 'receptionner']);
+            Route::post('/achats/factures', [Ac::class, 'storeFacture']);
+        });
     });
 
     Route::middleware('droit:tresorerie')->group(function () {

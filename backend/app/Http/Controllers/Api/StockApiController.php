@@ -71,7 +71,7 @@ class StockApiController extends Controller
     {
         foreach (['quantite', 'prix_unitaire'] as $c) {
             if ($r->filled($c)) {
-                $r->merge([$c => (string) Erp::nombre($r->input($c))]);
+                $r->merge([$c => (string) Erp::nombre($r->input($c), $c, $c !== 'quantite')]);
             }
         }
         $d = $r->validate([

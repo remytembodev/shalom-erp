@@ -17,20 +17,29 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class DeploiementController extends Controller
 {
-    /** Contrôle le jeton DEPLOY_TOKEN (en-tête ou paramètre) ; répond 404 s'il manque ou est faux. */
-    private function verifier(Request $r): void
+    /**
+     * Contrôle le jeton DEPLOY_TOKEN ; répond 404 s'il manque ou est faux.
+     * Le paramètre d'adresse « ?jeton= » n'est accepté que pour le planificateur (appelé par l'hébergeur) :
+     * dans une adresse, le jeton reste dans l'historique du navigateur et dans les journaux du serveur.
+     */
+    private function verifier(Request $r, bool $adresseAcceptee = false): void
     {
         $attendu = (string) config('app.deploy_token');
-        $recu = (string) ($r->header('X-Deploy-Token') ?: $r->query('jeton'));
+        $recu = (string) ($r->header('X-Deploy-Token') ?: $r->post('jeton') ?: ($adresseAcceptee ? $r->query('jeton') : ''));
         abort_unless(strlen($attendu) >= 20 && hash_equals($attendu, $recu), 404);
     }
 
     /**
      * Mise à jour sur hébergement mutualisé : dossiers, clé de chiffrement, migrations, données de référence.
-     * GET|POST /api/deploiement
+     * GET /api/deploiement : formulaire où l'on tape la phrase secrète (elle n'apparaît jamais dans l'adresse).
+     * POST /api/deploiement : avec l'en-tête X-Deploy-Token (GitHub Actions) ou le champ « jeton » du formulaire.
      */
     public function installer(Request $r)
     {
+        if ($r->isMethod('get')) {
+            return response()->view('deploiement', ['ancienneAdresse' => $r->has('jeton')])
+                ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
+        }
         $this->verifier($r);
         foreach (['app/private', 'framework/cache/data', 'framework/sessions', 'framework/views', 'logs'] as $dossier) {
             File::ensureDirectoryExists(storage_path($dossier));
@@ -50,7 +59,12 @@ class DeploiementController extends Controller
             Artisan::call($commande);
         }
 
-        return ['ok' => true, 'cle_creee' => $nouvelleCle, 'migrations' => preg_split('/\R/', $migrations), 'php' => PHP_VERSION, 'base' => config('database.default')];
+        $resultat = ['ok' => true, 'cle_creee' => $nouvelleCle, 'migrations' => preg_split('/\R/', $migrations), 'php' => PHP_VERSION, 'base' => config('database.default')];
+
+        // Depuis le formulaire : une page lisible ; depuis GitHub Actions : la réponse JSON habituelle
+        return $r->expectsJson() || $r->hasHeader('X-Deploy-Token')
+            ? $resultat
+            : response()->view('deploiement', ['resultat' => $resultat])->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -59,7 +73,7 @@ class DeploiementController extends Controller
      */
     public function planificateur(Request $r)
     {
-        $this->verifier($r);
+        $this->verifier($r, adresseAcceptee: true);
         // L'hébergeur appelle cette adresse à intervalle régulier (une fois par heure suffit) :
         // le récapitulatif part au premier appel après 7 h, une seule fois par jour.
         $fait = [];

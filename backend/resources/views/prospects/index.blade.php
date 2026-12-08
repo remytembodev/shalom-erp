@@ -24,7 +24,7 @@
   $sans = fn ($cle) => '/prospects?'.http_build_query(request()->except(['page', $cle]));
 @endphp
 <div class="entete">
-  <div><h1>Prospects et clients</h1><p>{{ $tiers->total() }} fiche(s) affichée(s)</p></div>
+  <div><h1>Prospects et clients</h1><p>{{ pluriel($tiers->total(), 'fiche(s) affichée(s)') }}</p></div>
   <div class="actions">
     @if ($ecrire)<button type="button" class="btn clair" data-ouvrir="importer"><x-icone nom="televerser" taille="18" />Importer</button>@endif
     <a class="btn clair" href="/prospects/export?{{ http_build_query(request()->query()) }}"><x-icone nom="telecharger" taille="18" />Exporter</a>

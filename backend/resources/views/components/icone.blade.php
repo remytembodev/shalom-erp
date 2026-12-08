@@ -10,6 +10,7 @@
         'graphique' => '<path d="M3 3v18h18"/><path d="M8 17V9M13 17V5M18 17v-6"/>',
         'portefeuille' => '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3h-4a2 2 0 0 0 0 4h4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/>',
         'liste' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+        'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
         'facture' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
         'horloge' => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
         'billet' => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',

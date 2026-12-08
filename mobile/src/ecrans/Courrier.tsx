@@ -6,6 +6,10 @@ import { useDonnees } from '../hooks';
 import { Aller, OrigineCourrier } from '../nav';
 import { choisirPhoto } from '../photo';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s, vibrer } from '../ui';
+import { Liste } from '../cadre';
+import { ListeCourriers as ListeCourriersApi , Reference , CourrierDetail } from '../types';
+
+type Service = NonNullable<Reference['courrier']>['services'][number];
 
 const TON_STATUT: Record<string, 'alerte' | 'marque' | 'ok' | 'neutre'> = { 'À traiter': 'alerte', 'En cours': 'marque', 'Traité': 'ok', 'Classé': 'neutre', 'À envoyer': 'alerte', 'Envoyé': 'ok' };
 const ICONE_ETAPE: Record<string, NomIcone> = { annotation: 'edit-3', imputation: 'user', transfert: 'repeat', statut: 'check' };
@@ -29,7 +33,7 @@ function Pastilles({ options, valeurs, onChange }: { options: string[]; valeurs:
 
 /** Choix du service puis de la personne (la liste se limite au service choisi). */
 function Orientation({ services, service, personne, onService, onPersonne }: {
-  services: any[]; service: number | null; personne: number | null; onService: (v: number | null) => void; onPersonne: (v: number | null) => void;
+  services: Service[]; service: number | null; personne: number | null; onService: (v: number | null) => void; onPersonne: (v: number | null) => void;
 }) {
   const choisi = services.find((x) => x.id === service);
   return (
@@ -38,7 +42,7 @@ function Orientation({ services, service, personne, onService, onPersonne }: {
         options={[{ valeur: null, texte: 'Aucun service en particulier' }, ...services.map((x) => ({ valeur: x.id, texte: x.nom, detail: x.chef ? `Chef : ${x.chef}` : undefined }))]} />
       {choisi && (
         <Choix libelle="Personne" mode="feuille" valeur={personne} onChange={onPersonne}
-          options={[{ valeur: null, texte: `Le chef du service${choisi.chef ? ` (${choisi.chef})` : ''}` }, ...choisi.personnes.map((p: any) => ({ valeur: p.id, texte: p.nom }))]} />
+          options={[{ valeur: null, texte: `Le chef du service${choisi.chef ? ` (${choisi.chef})` : ''}` }, ...choisi.personnes.map((p) => ({ valeur: p.id, texte: p.nom }))]} />
       )}
     </>
   );
@@ -49,16 +53,16 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
   const [vue, setVue] = useState('mes');
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<ListeCourriersApi>(() => api.get(`/courriers?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
-      <Onglets options={(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v: any) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.courriers.length === 0 && <Note>{vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}</Note>}
-      {donnees?.courriers.map((c: any) => (
-        <Carte key={c.id} onPress={() => aller({ nom: 'courrier', id: c.id })} accessibilityLabel={`${c.numero}, ${c.objet}`}>
+    <Liste donnees={donnees?.courriers} charge={charge} recharger={recharger} vide={vue === 'mes' ? 'Aucun courrier à traiter pour vous.' : 'Aucun courrier.'}
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro, objet, correspondant" libelle="Rechercher un courrier" />
+        <Onglets options={(donnees?.vues ?? [{ cle: 'mes', libelle: 'Confiés à moi' }]).map((v) => ({ valeur: v.cle, texte: v.libelle }))} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      rendu={(c) => (
+        <Carte onPress={() => aller({ nom: 'courrier', id: c.id })} accessibilityLabel={`${c.numero}, ${c.objet}`}>
           <View style={[s.ligne, { marginBottom: 4 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               <Icone nom={c.sens === 'entrant' ? 'download' : 'upload'} taille={16} couleur={c.sens === 'entrant' ? C.bleu : C.orTexte} />
@@ -75,14 +79,13 @@ export function ListeCourriers({ aller, version }: { aller: Aller; version: numb
             </View>
           )}
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 
 /** Fiche d'un courrier : copie, traitement, circuit d'annotations, réponse. */
-export function FicheCourrier({ id, reference, onMessage, aller }: { id: number; reference: any; onMessage: (m: string) => void; aller: Aller }) {
-  const { donnees: c, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/courriers/${id}`), [id]);
+export function FicheCourrier({ id, reference, onMessage, aller }: { id: number; reference: Reference | null; onMessage: (m: string) => void; aller: Aller }) {
+  const { donnees: c, erreur, charge, recharger } = useDonnees<CourrierDetail>(() => api.get(`/courriers/${id}`), [id]);
   const [ouvert, setOuvert] = useState(false);
   const [mentions, setMentions] = useState<string[]>([]);
   const [texte, setTexte] = useState('');
@@ -91,14 +94,16 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
   const [occupe, setOccupe] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const [edition, setEdition] = useState(false);
-  const services: any[] = reference?.courrier?.services ?? [];
+  const services: Service[] = reference?.courrier?.services ?? [];
 
   function ouvrirAnnotation() {
+    if (!c) return;
     setService(c.departement_id ?? null); setPersonne(c.departement_id ? c.affecte_a : null);
     setMentions([]); setTexte(''); setErreurAction(null); setOuvert(true);
   }
 
   async function avancer() {
+    if (!c) return;
     setOccupe('statut'); setErreurAction(null);
     try { await api.post(`/courriers/${id}/suivi`, { statut: c.suivant }); onMessage(`Courrier passé à « ${c.suivant} ».`); await recharger(); }
     catch (e) { setErreurAction(e instanceof Error ? e.message : 'Action impossible.'); }
@@ -106,6 +111,7 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
   }
 
   async function annoter() {
+    if (!c) return;
     setOccupe('annoter'); setErreurAction(null);
     try {
       const r = await api.post(`/courriers/${id}/annoter`, { mentions: c.annotable ? mentions : [], texte: c.annotable ? texte.trim() : '', departement_id: service, affecte_a: personne });
@@ -186,7 +192,7 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
       <Carte>
         <Titre>Circuit du courrier</Titre>
         <Etape icone={c.sens === 'entrant' ? 'download' : 'upload'} titre={c.sens === 'entrant' ? "Enregistré à l'arrivée" : 'Enregistré au départ'} bas={`${jour(c.enregistre_le)} · ${c.enregistre_par ?? '—'}`} />
-        {c.circuit.map((e: any, i: number) => (
+        {c.circuit.map((e, i) => (
           <Etape key={i} icone={ICONE_ETAPE[e.type] ?? 'edit-3'}
             titre={e.type === 'transfert' ? `Transmis au service ${e.service ?? '—'}${e.destinataire ? ` · à ${e.destinataire}` : ''}`
               : e.type === 'imputation' ? `Confié à ${e.destinataire ?? 'personne'}` : e.type === 'statut' ? `Passé à « ${e.statut} »` : 'Annotation'}
@@ -197,8 +203,8 @@ export function FicheCourrier({ id, reference, onMessage, aller }: { id: number;
       {(c.origine || c.reponses.length > 0) && (
         <Carte>
           <Titre>Courriers liés</Titre>
-          {c.origine && <Carte onPress={() => aller({ nom: 'courrier', id: c.origine.id })} style={{ padding: 10, marginBottom: 8 }}><Note>En réponse à</Note><T style={s.gras}>{c.origine.numero} · {c.origine.objet}</T></Carte>}
-          {c.reponses.map((x: any) => (
+          {c.origine && <Carte onPress={() => aller({ nom: 'courrier', id: c.origine!.id })} style={{ padding: 10, marginBottom: 8 }}><Note>En réponse à</Note><T style={s.gras}>{c.origine.numero} · {c.origine.objet}</T></Carte>}
+          {c.reponses.map((x) => (
             <Carte key={x.id} onPress={() => aller({ nom: 'courrier', id: x.id })} style={{ padding: 10, marginBottom: 8 }}><Note>{c.sens === 'entrant' ? 'Réponse envoyée' : 'Réponse reçue'} · {x.statut}</Note><T style={s.gras}>{x.numero} · {x.objet}</T></Carte>
           ))}
         </Carte>
@@ -228,7 +234,7 @@ function Etape({ icone, titre, mentions, texte, bas }: { icone: NomIcone; titre:
 }
 
 /** Enregistrement d'un courrier reçu ou envoyé (photo de la copie, même hors ligne). */
-export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origine }: { reference: any; onTermine: (m: string) => void; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }) {
+export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origine }: { reference: Reference | null; onTermine: (m: string) => void; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }) {
   const ref = reference?.courrier ?? { types: ['Lettre'], modes: [], services: [] };
   const sortant = sens === 'sortant';
   const [objet, setObjet] = useState(origine ? `Réponse : ${origine.objet}` : '');
@@ -256,7 +262,7 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
     if (!objet.trim() || !correspondant.trim()) { setErreur(sortant ? "Indiquez l'objet et le destinataire du courrier." : "Indiquez l'objet et l'expéditeur du courrier."); return; }
     setCharge(true); setErreur(null);
     try {
-      const corps: any = { sens, date: aujourdhui(), objet: objet.trim(), correspondant: correspondant.trim(), type, confidentiel: confidentiel ? 1 : 0 };
+      const corps: Record<string, string | number> = { sens, date: aujourdhui(), objet: objet.trim(), correspondant: correspondant.trim(), type, confidentiel: confidentiel ? 1 : 0 };
       if (mode) corps.mode = mode;
       if (sortant) {
         corps.statut = statut;
@@ -329,7 +335,7 @@ export function NouveauCourrier({ reference, onTermine, sens = 'entrant', origin
 export const voitCourrier = () => peut('courrier');
 
 /** Correction des informations d'un courrier déjà enregistré (objet, correspondant, référence, type, mode). */
-function ModifierCourrier({ c, reference, onFermer, onTermine }: { c: any; reference: any; onFermer: () => void; onTermine: (m: string) => void }) {
+function ModifierCourrier({ c, reference, onFermer, onTermine }: { c: CourrierDetail; reference: Reference | null; onFermer: () => void; onTermine: (m: string) => void }) {
   const ref = reference?.courrier ?? { types: [c.type], modes: [] };
   const [objet, setObjet] = useState<string>(c.objet);
   const [correspondant, setCorrespondant] = useState<string>(c.correspondant_libre ?? '');

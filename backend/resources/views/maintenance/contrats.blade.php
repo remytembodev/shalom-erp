@@ -21,7 +21,7 @@
     @forelse ($contrats as $c)
     <tr data-href="/maintenance/contrats/{{ $c->id }}">
       <td style="white-space:nowrap"><a href="/maintenance/contrats/{{ $c->id }}"><b>{{ $c->reference }}</b></a></td>
-      <td><b style="font-weight:600">{{ $c->tiers->nom }}</b><div class="note">{{ $c->objet }} · {{ $c->equipements_count }} équipement(s)</div></td>
+      <td><b style="font-weight:600">{{ $c->tiers->nom }}</b><div class="note">{{ $c->objet }} · {{ pluriel($c->equipements_count, 'équipement(s)') }}</div></td>
       <td>{{ $c->libellePeriodicite() }}</td>
       <td data-valeur="{{ $c->prochaine_visite?->format('Ymd') }}">{{ $c->prochaine_visite ? jour($c->prochaine_visite) : '—' }}
         @if ($c->echu())<div><span class="badge danger">Échu le {{ jour($c->date_fin) }}</span></div>@elseif ($c->finProche())<div><span class="badge alerte">Échéance le {{ jour($c->date_fin) }}</span></div>@endif</td>

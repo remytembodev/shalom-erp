@@ -10,7 +10,7 @@
 <div class="kanban" data-pipeline>
   @foreach ($colonnes as $etape => $opps)
   <div class="colonne" data-etape="{{ $etape }}">
-    <h3><span>{{ $etape }} <span class="note" style="font-weight:600">{{ $opps->count() }}</span></span><span class="note" style="font-variant-numeric:tabular-nums">{{ fmt($opps->sum(fn ($o) => \App\Support\Erp::versUsd($o->montant, $o->devise))) }} $</span></h3>
+    <h3><span>{{ $etape }} <span class="note" style="font-weight:600">{{ $opps->count() }}</span></span><span class="note" style="font-variant-numeric:tabular-nums">{{ fmt($opps->sum(fn ($o) => \App\Support\Erp::versUsd($o->montant, $o->devise))) }} USD</span></h3>
     @foreach ($opps->take(25) as $o)
     <a class="fiche" href="/opportunites/{{ $o->id }}" @if (auth()->user()->peut('prospects', 'w') && $o->tiers->modifiablePar(auth()->user()) && $etape !== 'Gagné') draggable="true" data-opportunite="{{ $o->id }}" data-titre="{{ $o->titre }}" @endif style="{{ $etape === 'Gagné' ? 'background:var(--ok-fond);border-color:var(--ok-bord)' : ($etape === 'Perdu' ? 'background:var(--fond)' : '') }}">
       <span class="note" style="display:block;font-size:.75rem">{{ $o->tiers->nom }}</span>

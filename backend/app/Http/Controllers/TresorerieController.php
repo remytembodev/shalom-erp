@@ -19,6 +19,7 @@ use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /** Trésorerie : comptes, opérations, transferts, taux, clôtures de caisse, échéancier, prévisionnel et rapports. */
 class TresorerieController extends Controller
@@ -57,7 +58,7 @@ class TresorerieController extends Controller
         $mois = array_reverse($mois);
         $courant = $mois[5];
         $precedent = $mois[4];
-        $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $impayees = Facture::aEncaisser()->get();
 
         return view('tresorerie.index', $listes + [
             'total' => $total, 'mois' => $mois, 'courant' => $courant, 'precedent' => $precedent,
@@ -174,7 +175,7 @@ class TresorerieController extends Controller
         $d = $r->validate(['de_id' => 'required|exists:comptes,id', 'vers_id' => 'required|exists:comptes,id', 'montant' => 'required',
             'montant_recu' => 'nullable', 'date' => 'required|date|before_or_equal:today', 'libelle' => 'nullable|string|max:250']);
         Caisse::transferer(Compte::find($d['de_id']), Compte::find($d['vers_id']), Erp::nombre($d['montant']),
-            ($d['montant_recu'] ?? '') !== '' ? Erp::nombre($d['montant_recu']) : null, $d['date'], $d['libelle'] ?? null);
+            ($d['montant_recu'] ?? '') !== '' ? Erp::nombre($d['montant_recu'], 'montant_recu') : null, $d['date'], $d['libelle'] ?? null);
 
         return back()->with('ok', 'Transfert enregistré.');
     }
@@ -185,13 +186,26 @@ class TresorerieController extends Controller
      */
     public function taux(Request $r)
     {
-        $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required']);
-        $v = Erp::nombre($d['usd_cdf']);
-        abort_if($v <= 0, 422, 'Taux invalide.');
+        $d = $r->validate(['date' => 'required|date', 'usd_cdf' => 'required', 'motif' => 'nullable|string|max:250']);
+        $v = Erp::nombre($d['usd_cdf'], 'usd_cdf');
+        if ($v <= 0) {
+            throw ValidationException::withMessages(['usd_cdf' => 'Le taux doit être supérieur à zéro.']);
+        }
+        // Un taux passé a servi aux conversions et aux rapports déjà produits : seul l'administrateur le corrige, avec un motif
+        $passe = Carbon::parse($d['date'])->lt(today());
+        if ($passe && ! $r->user()->estAdmin()) {
+            throw ValidationException::withMessages(['date' => "Seul l'administrateur peut saisir ou corriger le taux d'une date passée."]);
+        }
+        if ($passe && blank($d['motif'] ?? null)) {
+            throw ValidationException::withMessages(['motif' => 'Indiquez le motif de la correction d\'un taux passé.']);
+        }
+        $ancien = Taux::whereDate('date', $d['date'])->value('usd_cdf');
         Taux::updateOrCreate(['date' => $d['date']], ['usd_cdf' => $v]);
-        Erp::journal('Saisie du taux de change', 'taux', null, "{$d['date']} : 1 USD = {$v} CDF");
+        Erp::oublier();
+        Erp::journal($passe ? 'Correction d\'un taux de change passé' : 'Saisie du taux de change', 'taux', null,
+            "{$d['date']} : 1 USD = {$v} CDF".($ancien !== null ? ' (avant : '.(float) $ancien.')' : '').($passe ? ' — '.$d['motif'] : ''));
 
-        return back()->with('ok', 'Taux du jour enregistré.');
+        return back()->with('ok', $passe ? 'Taux corrigé. Les écritures déjà enregistrées gardent leur contre-valeur.' : 'Taux du jour enregistré.');
     }
 
     /**
@@ -202,8 +216,8 @@ class TresorerieController extends Controller
     {
         $d = $r->validate(['nom' => 'required|string|max:120', 'type' => 'required|in:caisse,banque,mobile_money', 'devise' => 'required|in:USD,CDF',
             'solde_initial' => 'nullable', 'seuil' => 'nullable']);
-        $c = Compte::create(['nom' => $d['nom'], 'type' => $d['type'], 'devise' => $d['devise'], 'solde_initial' => Erp::nombre($d['solde_initial'] ?? 0),
-            'seuil' => ($d['seuil'] ?? '') !== '' ? Erp::nombre($d['seuil']) : null]);
+        $c = Compte::create(['nom' => $d['nom'], 'type' => $d['type'], 'devise' => $d['devise'], 'solde_initial' => Erp::nombre($d['solde_initial'] ?? 0, 'solde_initial'),
+            'seuil' => ($d['seuil'] ?? '') !== '' ? Erp::nombre($d['seuil'], 'seuil') : null]);
         Erp::journal('Création de compte de trésorerie', 'compte', $c->id, $c->nom);
 
         return back()->with('ok', 'Compte créé.');
@@ -228,8 +242,12 @@ class TresorerieController extends Controller
     public function cloturer(Request $r)
     {
         $d = $r->validate(['compte_id' => 'required|exists:comptes,id', 'date' => 'required|date|before_or_equal:today', 'compte_reel' => 'required', 'justification' => 'nullable|string|max:250']);
-        $theorique = Compte::find($d['compte_id'])->solde($d['date']);
-        $reel = Erp::nombre($d['compte_reel']);
+        $compte = Compte::find($d['compte_id']);
+        if (($close = $compte->clotureLe()) && $d['date'] <= $close) {
+            return back()->withInput()->withErrors(['date' => "Le compte {$compte->nom} est déjà clôturé jusqu'au ".Carbon::parse($close)->format('d/m/Y').' : choisissez une date postérieure.']);
+        }
+        $theorique = $compte->solde($d['date']);
+        $reel = Erp::nombre($d['compte_reel'], 'compte_reel');
         $ecart = round($reel - $theorique, 2);
         if (abs($ecart) > 0.005 && empty($d['justification'])) {
             return back()->withInput()->withErrors(['justification' => 'Un écart de '.Erp::fmt($ecart).' est constaté : la justification est obligatoire.']);
@@ -247,7 +265,7 @@ class TresorerieController extends Controller
      */
     public function echeancier()
     {
-        $factures = Facture::with('tiers')->where('annulee', false)->orderBy('echeance')->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $factures = Facture::with('tiers')->aEncaisser()->orderBy('echeance')->get();
         $tranche = function ($f) {
             $j = $f->echeance->diffInDays(today(), false);
 
@@ -303,7 +321,7 @@ class TresorerieController extends Controller
     public static function previsionnelDonnees(): array
     {
         $solde = round(Compte::all()->sum(fn ($c) => Erp::versUsd($c->solde(), $c->devise)), 2);
-        $factures = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $factures = Facture::aEncaisser()->get();
         $dettes = Dette::where('payee', false)->get();
         $demandes = round(Demande::where('statut', 'Approuvée')->get()->sum(fn ($d) => Erp::versUsd($d->montant, $d->devise)), 2);
         $charges = round(Charge::where('actif', true)->get()->sum(fn ($c) => Erp::versUsd($c->montant, $c->devise)), 2);
@@ -383,7 +401,7 @@ class TresorerieController extends Controller
             if (! Categorie::whereKey($categorie)->exists()) {
                 continue;
             }
-            $m = max(Erp::nombre($montant), 0);
+            $m = max(Erp::nombre($montant, 'prevu'), 0);
             if ($m > 0) {
                 Prevision::updateOrCreate(['mois' => $d['mois'], 'categorie_id' => $categorie], ['montant_usd' => $m]);
             } else {

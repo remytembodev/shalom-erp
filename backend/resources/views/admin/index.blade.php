@@ -2,37 +2,124 @@
 @extends('layouts.app')
 @section('titre', 'Administration')
 @section('contenu')
-<div class="entete"><div><h1>Administration</h1><p>WhatsApp : @if (\App\Support\WhatsApp::configure())<span class="badge ok">branché</span>@else<span class="badge alerte">non branché (mode journal)</span>@endif · {{ $utilisateurs->where('notifications_whatsapp', true)->count() }} utilisateur(s) abonné(s)</p></div>
+<div class="entete"><div><h1>Administration</h1><p>WhatsApp : @if (\App\Support\WhatsApp::configure())<span class="badge ok">branché</span>@else<span class="badge alerte">non branché (mode journal)</span>@endif · {{ pluriel($utilisateurs->where('notifications_whatsapp', true)->count(), 'utilisateur(s)') }} abonné(s)</p></div>
   <div class="actions">
     <form method="post" action="/admin/email-test">@csrf<button class="btn clair">Envoyer un e-mail de test</button></form>
     <a class="btn clair" href="/admin/sauvegardes">Sauvegardes</a>
   </div></div>
 {{-- Version de PHP du serveur : alerte si des correctifs de sécurité manquent --}}
 @if ($alertePhp = \App\Support\VersionPhp::alerte())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $alertePhp }}</span></div>@endif
-<div class="carte defile">
-  <h2>Utilisateurs</h2>
-  <table><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>Service</th><th>Actif</th><th>Nouveau mot de passe</th><th></th><th>Double authentification</th></tr>
-  @foreach ($utilisateurs as $x)
-  <tr><form method="post" action="/admin/utilisateurs/{{ $x->id }}" data-compte-admin="{{ $x->role === 'admin' ? 1 : 0 }}" data-role="{{ $x->role }}" data-actif="{{ $x->actif ? 1 : 0 }}">@csrf
-    <td><input name="name" value="{{ $x->name }}" required placeholder="Prénom et nom"></td><td>{{ $x->email }}<br>@if (\App\Support\Confidentialite::acceptee($x))<span class="note" style="font-size:.75rem">Confidentialité acceptée le {{ $x->confidentialite_acceptee_le->format('d/m/Y') }}</span>@else<span class="badge alerte" style="font-size:.7rem">Confidentialité à accepter</span>@endif</td>
-    <td><select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></td>
-    <td><select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></td>
-    <td><input type="checkbox" name="actif" value="1" @checked($x->actif)></td>
-    <td><input type="password" name="password" placeholder="Inchangé" autocomplete="new-password" minlength="10"></td>
-    <td><button class="btn clair petit">Enregistrer</button></td></form>
-    <td>@if ($x->deux_facteurs_actif_le)<span class="badge ok">Active</span>
-      @if ($x->id !== auth()->id())<form method="post" action="/admin/utilisateurs/{{ $x->id }}/reinitialiser-2fa" data-confirmer="Réinitialiser la double authentification de {{ $x->name }} (téléphone perdu) ?">@csrf<button class="btn danger petit">Réinitialiser</button></form>@endif
-      @elseif (in_array($x->role, \App\Support\DeuxFacteurs::OBLIGATOIRE))<span class="badge alerte">À activer</span>@else<span class="note">Facultative</span>@endif</td></tr>
-  @endforeach
-  </table>
-  <h3>Ajouter un utilisateur</h3>
-  <form class="ligne" method="post" action="/admin/utilisateurs" data-compte-admin="0" data-role="" data-actif="1" data-creation>@csrf
-    <label>Nom<input name="name" required placeholder="Prénom et nom"></label><label>E-mail<input type="email" name="email" required placeholder="prenom.nom@exemple.cd"></label>
-    <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></label>
-    <label>Service<select name="departement_id"><option value="">—</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
-    <label>Mot de passe (10 caractères min., lettres et chiffres)<input type="password" name="password" required minlength="10" autocomplete="new-password" placeholder="10 caractères, lettres et chiffres"></label><button class="btn clair">Créer</button>
+@php
+  // Comptes actifs qui demandent une action de l'administrateur
+  $actifs = $utilisateurs->where('actif', true);
+  $sans2fa = $actifs->filter(fn ($x) => ! $x->deux_facteurs_actif_le && \App\Support\DeuxFacteurs::obligatoire($x));
+  $sansConfidentialite = $actifs->reject(fn ($x) => \App\Support\Confidentialite::acceptee($x));
+  $initiales = fn ($nom) => collect(preg_split('/\s+/', trim($nom)))->filter()->take(2)->map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)))->implode('');
+@endphp
+<section class="carte liste" aria-labelledby="titre-utilisateurs">
+  <div class="carte-tete equipe-tete">
+    <div>
+      <h2 id="titre-utilisateurs">Utilisateurs</h2>
+      <p class="note">{{ pluriel($actifs->count(), 'compte(s) actif(s)') }}@if ($utilisateurs->count() > $actifs->count()), {{ pluriel($utilisateurs->count() - $actifs->count(), 'désactivé(s)') }}@endif</p>
+    </div>
+    <button type="button" class="btn" data-ouvrir="nouvel-utilisateur"><x-icone nom="plus" taille="17" />Ajouter un utilisateur</button>
+  </div>
+  @if ($sans2fa->isNotEmpty() || $sansConfidentialite->isNotEmpty())
+  <div class="message alerte a-traiter equipe-alerte" role="status"><x-icone nom="alerte" taille="18" />
+    <div><b>Étapes attendues à la prochaine connexion</b>
+      <ul>
+        @if ($sans2fa->isNotEmpty())<li>Double authentification à activer à leur prochaine connexion : {{ $sans2fa->pluck('name')->join(', ', ' et ') }}</li>@endif
+        @if ($sansConfidentialite->isNotEmpty())<li>Politique de confidentialité à accepter : {{ $sansConfidentialite->pluck('name')->join(', ', ' et ') }}</li>@endif
+      </ul>
+    </div>
+  </div>
+  @endif
+  <div class="defile">
+    <table class="en-cartes equipe">
+      <thead><tr><th>Utilisateur</th><th>Profil</th><th>Service</th><th>Double authentification</th><th>Confidentialité</th><th>Statut</th><th><span class="visuellement-cache">Actions</span></th></tr></thead>
+      <tbody>
+      @foreach ($utilisateurs as $x)
+      <tr @class(['inactif' => ! $x->actif])>
+        <td>
+          <div class="personne">
+            <span @class(['avatar', 'eteint' => ! $x->actif]) aria-hidden="true">{{ $initiales($x->name) }}</span>
+            <span><b>{{ $x->name }}@if ($x->id === auth()->id()) <span class="badge marque">Vous</span>@endif</b><small>{{ $x->email }}</small></span>
+          </div>
+        </td>
+        <td data-etiquette="Profil">{{ $x->libelleRole() }}</td>
+        <td data-etiquette="Service">{{ $departements->firstWhere('id', $x->departement_id)?->nom ?? '—' }}</td>
+        <td data-etiquette="Double authentification">
+          @if ($x->deux_facteurs_actif_le)<span class="badge ok">Active</span>
+          @elseif (\App\Support\DeuxFacteurs::obligatoire($x))<span class="badge alerte">À activer</span>
+          @else<span class="note">Facultative</span>@endif
+        </td>
+        <td data-etiquette="Confidentialité">
+          @if (\App\Support\Confidentialite::acceptee($x))<span class="badge ok" title="Acceptée le {{ $x->confidentialite_acceptee_le->format('d/m/Y') }}">Acceptée</span>
+          @else<span class="badge alerte">À accepter</span>@endif
+        </td>
+        <td data-etiquette="Statut">@if ($x->actif)<span class="statut-point actif">Actif</span>@else<span class="statut-point">Désactivé</span>@endif</td>
+        <td class="actions-ligne"><button type="button" class="btn tertiaire petit" data-ouvrir="utilisateur-{{ $x->id }}" aria-label="Modifier le compte de {{ $x->name }}"><x-icone nom="crayon" taille="16" /><span class="libelle-large">Modifier</span></button></td>
+      </tr>
+      @endforeach
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{-- Modification d'un compte : un panneau par utilisateur, rouvert automatiquement si l'enregistrement est refusé --}}
+@foreach ($utilisateurs as $x)
+<x-panneau id="utilisateur-{{ $x->id }}" titre="Modifier le compte">
+  <form method="post" action="/admin/utilisateurs/{{ $x->id }}" data-compte-admin="{{ $x->role === 'admin' ? 1 : 0 }}" data-role="{{ $x->role }}" data-actif="{{ $x->actif ? 1 : 0 }}">@csrf<input type="hidden" name="_panneau" value="utilisateur-{{ $x->id }}">
+    <div class="champs-panneau">
+      <div class="personne grande">
+        <span @class(['avatar', 'eteint' => ! $x->actif]) aria-hidden="true">{{ $initiales($x->name) }}</span>
+        <span><b>{{ $x->name }}</b><small>{{ $x->email }}</small></span>
+      </div>
+      <label>Prénom et nom<input name="name" value="{{ $x->name }}" required></label>
+      <div class="champs">
+        <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></label>
+        <label>Service<select name="departement_id"><option value="">Aucun</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></label>
+      </div>
+      <label class="choix"><input type="checkbox" name="actif" value="1" @checked($x->actif)><span><b>Compte actif</b><small>Décochez pour bloquer l'accès sans supprimer l'historique. La personne est déconnectée de tous ses appareils.</small></span></label>
+      <label>Nouveau mot de passe<input type="password" name="password" autocomplete="new-password" minlength="10" placeholder="Laisser vide pour ne pas le changer"><small class="note">10 caractères minimum, avec des lettres et des chiffres. La personne devra se reconnecter.</small></label>
+      <div class="bloc-panneau">
+        <h3>Double authentification</h3>
+        @if ($x->deux_facteurs_actif_le)
+          <p class="note">Active depuis le {{ $x->deux_facteurs_actif_le->format('d/m/Y') }}.</p>
+          @if ($x->id !== auth()->id())
+          <p class="note">Si la personne a perdu son téléphone, réinitialisez-la : elle la configurera de nouveau à sa prochaine connexion.</p>
+          <button class="btn danger petit" form="reinitialiser-2fa-{{ $x->id }}">Réinitialiser la double authentification</button>
+          @endif
+        @elseif (\App\Support\DeuxFacteurs::obligatoire($x))
+          <p class="note">Obligatoire pour ce profil : elle sera demandée à la prochaine connexion.</p>
+        @else
+          <p class="note">Facultative pour ce profil. La personne peut l'activer depuis sa page Ma sécurité.</p>
+        @endif
+      </div>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer les modifications</button></div>
   </form>
-</div>
+  @if ($x->deux_facteurs_actif_le && $x->id !== auth()->id())
+  <form id="reinitialiser-2fa-{{ $x->id }}" method="post" action="/admin/utilisateurs/{{ $x->id }}/reinitialiser-2fa" data-confirmer="Réinitialiser la double authentification de {{ $x->name }} (téléphone perdu) ?" hidden>@csrf</form>
+  @endif
+</x-panneau>
+@endforeach
+
+<x-panneau id="nouvel-utilisateur" titre="Ajouter un utilisateur">
+  <form method="post" action="/admin/utilisateurs" data-compte-admin="0" data-role="" data-actif="1" data-creation>@csrf<input type="hidden" name="_panneau" value="nouvel-utilisateur">
+    <div class="champs-panneau">
+      <label>Prénom et nom<input name="name" value="{{ old('_panneau') === 'nouvel-utilisateur' ? old('name') : '' }}" required placeholder="Ex. : Grâce Mbuyi"></label>
+      <label>E-mail professionnel<input type="email" name="email" value="{{ old('_panneau') === 'nouvel-utilisateur' ? old('email') : '' }}" required placeholder="prenom.nom@exemple.cd"><small class="note">Sert d'identifiant de connexion.</small></label>
+      <div class="champs">
+        <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected(old('_panneau') === 'nouvel-utilisateur' && old('role') === $k)>{{ $v }}</option>@endforeach</select></label>
+        <label>Service<select name="departement_id"><option value="">Aucun</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}">{{ $dep->nom }}</option>@endforeach</select></label>
+      </div>
+      <label>Mot de passe provisoire<input type="password" name="password" required minlength="10" autocomplete="new-password"><small class="note">10 caractères minimum, avec des lettres et des chiffres. Transmettez-le en main propre ; la personne pourra le changer dans Ma sécurité.</small></label>
+      <p class="note">La double authentification sera demandée à la première connexion @if ($params['deux_facteurs_tous'] === '1')pour tous les profils.@else pour les profils Direction, Caissier / Financier et Administrateur.@endif</p>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer le compte</button></div>
+  </form>
+</x-panneau>
 <div class="carte">
   <h2>Services de l'entreprise</h2>
   <p class="note" style="margin-top:-6px">L'organigramme sert à orienter le courrier : un courrier transmis à un service revient à son chef, qui peut l'annoter et le confier à un membre. À ne pas confondre avec le catalogue des services vendus aux clients, plus bas.</p>
@@ -69,7 +156,13 @@
         <label>E-mail<input type="email" name="email" value="{{ $params['email'] }}" placeholder="prenom.nom@exemple.cd"></label>
         <label>Seuil de validation des dépenses (USD)<input name="seuil_validation_usd" value="{{ $params['seuil_validation_usd'] }}" required></label>
         <label>Taux par défaut (1 USD en CDF)<input name="taux_defaut" value="{{ $params['taux_defaut'] }}" required></label>
-        <label>Délai de paiement des factures (jours)<input type="number" name="delai_paiement_jours" value="{{ $params['delai_paiement_jours'] }}" required></label>
+        <label>Délai de paiement des factures (jours)<input type="number" name="delai_paiement_jours" value="{{ $params['delai_paiement_jours'] }}" min="0" max="365" required></label>
+        <label>Acompte facturé à la commande (%)<input type="number" name="acompte_pct" value="{{ $params['acompte_pct'] }}" min="0" max="100" step="any" required>
+          <small class="note">Échéancier créé quand une affaire est gagnée : acompte, puis solde à la livraison. 0 = tout à la livraison. Modifiable client par client.</small></label>
+        <label>Validité des devis (jours)<input type="number" name="validite_devis_jours" value="{{ $params['validite_devis_jours'] }}" min="1" max="365" required></label>
+        <label>Catégorie des paiements de factures<select name="categorie_encaissement">
+          @foreach ($categories->where('sens', 'recette') as $c)<option value="{{ $c->id }}" @selected((int) $params['categorie_encaissement'] === $c->id || (! $params['categorie_encaissement'] && $c->id === \App\Support\Caisse::categorieEncaissement()))>{{ $c->nom }}</option>@endforeach
+        </select><small class="note">Classe dans les rapports les encaissements enregistrés depuis une facture.</small></label>
         <label class="large">Mentions légales en bas des devis et factures (RCCM, numéro d'impôt, coordonnées bancaires)<textarea name="mentions" rows="3">{{ $params['mentions'] }}</textarea></label>
       </div>
       <h3>Séparation des tâches sur les dépenses</h3>

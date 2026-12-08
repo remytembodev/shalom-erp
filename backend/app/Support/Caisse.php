@@ -8,31 +8,52 @@ use App\Models\Demande;
 use App\Models\Dette;
 use App\Models\Facture;
 use App\Models\Operation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Écritures de trésorerie. Aucune écriture n'est supprimée : une erreur se corrige par annulation. */
 class Caisse
 {
-    /** Enregistre une opération de trésorerie (conversion en USD, contrôle du solde, journal). */
+    /**
+     * Enregistre une opération de trésorerie (conversion en USD, contrôle du solde, journal).
+     * Le compte est verrouillé le temps de l'écriture : deux sorties simultanées ne peuvent pas passer
+     * toutes les deux sur un solde qui n'en couvre qu'une. Une date déjà clôturée est refusée.
+     */
     public static function enregistrer(array $d): Operation
     {
-        $compte = Compte::findOrFail($d['compte_id']);
-        $date = $d['date'] ?? today()->toDateString();
-        $d['date'] = $date;
-        $d['montant'] = round((float) $d['montant'], 2);
-        $d['montant_usd'] = Erp::versUsd($d['montant'], $compte->devise, $date);
-        $d['user_id'] ??= auth()->id();
-        if ($d['montant'] <= 0) {
-            throw ValidationException::withMessages(['montant' => 'Le montant doit être supérieur à zéro.']);
-        }
-        if ($d['sens'] === 'sortie' && $compte->solde() < $d['montant']) {
-            throw ValidationException::withMessages(['montant' => "Solde insuffisant sur le compte {$compte->nom} (".Erp::fmt($compte->solde(), $compte->devise).').']);
-        }
-        $op = Operation::create($d);
-        Erp::journal($d['sens'] === 'entree' ? 'Encaissement' : 'Décaissement', 'operation', $op->id, Erp::fmt($op->montant, $compte->devise).' — '.($op->libelle ?? ''));
+        return DB::transaction(function () use ($d) {
+            $compte = Compte::whereKey($d['compte_id'])->lockForUpdate()->firstOrFail();
+            $date = $d['date'] ?? today()->toDateString();
+            $d['date'] = $date;
+            $d['montant'] = round((float) $d['montant'], 2);
+            $d['montant_usd'] = Erp::versUsd($d['montant'], $compte->devise, $date);
+            $d['user_id'] ??= auth()->id();
+            if ($d['montant'] <= 0) {
+                throw ValidationException::withMessages(['montant' => 'Le montant doit être supérieur à zéro.']);
+            }
+            self::verifierPeriodeOuverte($compte, $date);
+            if ($d['sens'] === 'sortie' && $compte->solde() < $d['montant']) {
+                throw ValidationException::withMessages(['montant' => "Solde insuffisant sur le compte {$compte->nom} (".Erp::fmt($compte->solde(), $compte->devise).').']);
+            }
+            $op = Operation::create($d);
+            Erp::journal($d['sens'] === 'entree' ? 'Encaissement' : 'Décaissement', 'operation', $op->id, Erp::fmt($op->montant, $compte->devise).' — '.($op->libelle ?? ''));
 
-        return $op;
+            return $op;
+        });
+    }
+
+    /**
+     * Refuse une écriture datée d'un jour déjà clôturé sur ce compte : le solde arrêté et compté ne doit plus bouger.
+     * Pour corriger une journée close, l'administrateur annule d'abord la clôture (avec un motif, tracé au journal).
+     */
+    public static function verifierPeriodeOuverte(Compte $compte, string $date): void
+    {
+        $close = $compte->clotureLe();
+        if ($close && substr($date, 0, 10) <= $close) {
+            throw ValidationException::withMessages(['date' => "Le compte {$compte->nom} est clôturé jusqu'au ".Carbon::parse($close)->format('d/m/Y')
+                .' : aucune écriture ne peut plus être datée de ce jour ou d\'avant. Datez-la d\'un jour ouvert, ou faites annuler la clôture par l\'administrateur.']);
+        }
     }
 
     /** Le seuil au-delà duquel une dépense doit être approuvée par la direction. */
@@ -65,6 +86,7 @@ class Caisse
         DB::transaction(function () use ($op, $motif) {
             $lot = $op->transfert_id ? Operation::where('transfert_id', $op->transfert_id)->get() : collect([$op]);
             foreach ($lot as $o) {
+                self::verifierPeriodeOuverte(Compte::whereKey($o->compte_id)->lockForUpdate()->firstOrFail(), today()->toDateString());
                 Operation::create([
                     'date' => today()->toDateString(), 'compte_id' => $o->compte_id, 'sens' => $o->sens === 'entree' ? 'sortie' : 'entree',
                     'montant' => $o->montant, 'montant_usd' => $o->montant_usd, 'categorie_id' => $o->categorie_id, 'projet_id' => $o->projet_id,
@@ -103,6 +125,7 @@ class Caisse
                 if ($demande && $demande->operation_id) {
                     throw ValidationException::withMessages(['motif' => "La demande liée a déjà été payée par l'opération n° {$demande->operation_id} : annulez d'abord celle-ci."]);
                 }
+                self::verifierPeriodeOuverte(Compte::whereKey($o->compte_id)->lockForUpdate()->firstOrFail(), today()->toDateString());
                 Operation::create([
                     'date' => today()->toDateString(), 'compte_id' => $o->compte_id, 'sens' => $o->sens,
                     'montant' => $o->montant, 'montant_usd' => $o->montant_usd, 'categorie_id' => $o->categorie_id, 'projet_id' => $o->projet_id,
@@ -120,6 +143,17 @@ class Caisse
         });
     }
 
+    /** Catégorie de recette des encaissements de factures : celle choisie dans l'administration, sinon « Prestations de services ». */
+    public static function categorieEncaissement(): ?int
+    {
+        $choisie = (int) Erp::param('categorie_encaissement');
+        $recettes = Categorie::where('sens', 'recette');
+
+        return ($choisie ? (clone $recettes)->whereKey($choisie)->value('id') : null)
+            ?? (clone $recettes)->where('nom', 'Prestations de services')->value('id')
+            ?? $recettes->orderBy('id')->value('id');
+    }
+
     /** Encaisse un paiement (total ou partiel) sur une facture ; le compte peut être dans une autre devise. */
     public static function payerFacture(Facture $f, Compte $compte, float $montant, string $date, ?string $mode): Operation
     {
@@ -132,7 +166,7 @@ class Caisse
             'compte_id' => $compte->id, 'sens' => 'entree', 'date' => $date, 'mode' => $mode,
             'montant' => Erp::convertir($montant, $f->devise, $compte->devise, $date),
             'facture_id' => $f->id, 'montant_facture' => $montant, 'tiers_id' => $f->tiers_id, 'projet_id' => $f->projet_id,
-            'categorie_id' => Categorie::where('sens', 'recette')->value('id'),
+            'categorie_id' => self::categorieEncaissement(),
             'libelle' => "Paiement facture {$f->numero}",
         ]);
     }

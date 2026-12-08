@@ -53,7 +53,7 @@ class TableauDeBord
             ]);
             $mois = fn ($debut, $fin, $sens) => round((float) Operation::reelles()->where('sens', $sens)->whereDate('date', '>=', $debut)->whereDate('date', '<=', $fin)->sum('montant_usd'), 2);
             [$m0, $m1] = self::bornes($periode);
-            $impayees = Facture::where('annulee', false)->get()->filter(fn ($f) => $f->reste() > 0.005);
+            $impayees = Facture::aEncaisser()->get();
             $d['tresorerie'] = [
                 'comptes' => $comptes->all(), 'total_usd' => round($comptes->sum('solde_usd'), 2),
                 'entrees_mois' => $mois(...[...$m0, 'entree']), 'sorties_mois' => $mois(...[...$m0, 'sortie']),
@@ -127,13 +127,13 @@ class TableauDeBord
             'a_facturer' => $m['a_facturer']->map(fn ($c) => ['id' => $c->id, 'reference' => $c->reference, 'client' => $c->tiers->nom, 'periodes' => $c->periodesAFacturer()])->all(),
         ] : null;
         if ($m['delais']->isNotEmpty()) {
-            $d['alertes'][] = $m['delais']->count().' dépannage(s) sous contrat ont dépassé le délai d\'intervention promis.';
+            $d['alertes'][] = pluriel($m['delais']->count(), 'dépannage(s) sous contrat').($m['delais']->count() > 1 ? ' ont' : ' a').' dépassé le délai d\'intervention promis.';
         }
 
         if ($u->peut('valider')) {
             $n = Demande::where('statut', 'En attente')->count();
             if ($n) {
-                $d['alertes'][] = "{$n} demande(s) de dépense en attente de validation.";
+                $d['alertes'][] = pluriel($n, 'demande(s) de dépense en attente de validation.');
             }
         }
 

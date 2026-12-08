@@ -81,6 +81,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::get('/devis/nouveau', [DevisController::class, 'create']);
             Route::post('/devis', [DevisController::class, 'store']);
             Route::post('/devis/{devis}/statut', [DevisController::class, 'statut']);
+            Route::post('/devis/{devis}/validite', [DevisController::class, 'validite']);
             Route::post('/devis/{devis}/envoyer', [PdfController::class, 'envoyerDevis']);
         });
         Route::get('/prospects/{tiers}', [ProspectController::class, 'show']);
@@ -125,11 +126,15 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::post('/factures', [FactureController::class, 'store']);
             Route::post('/factures/{facture}/paiements', [FactureController::class, 'paiement']);
             Route::post('/factures/{facture}/annuler', [FactureController::class, 'annuler'])->middleware('droit:admin');
+            Route::post('/factures/{facture}/avoirs', [FactureController::class, 'avoir']);
+            Route::post('/factures/{facture}/remboursements', [FactureController::class, 'rembourser']);
+            Route::post('/avoirs/{avoir}/annuler', [FactureController::class, 'annulerAvoir'])->middleware('droit:admin');
             Route::post('/factures/{facture}/envoyer', [PdfController::class, 'envoyerFacture']);
             Route::post('/demandes/{demande}/payer', [DemandeController::class, 'payer']);
         });
         Route::get('/factures/{facture}', [FactureController::class, 'show']);
         Route::get('/factures/{facture}/pdf', [PdfController::class, 'facture']);
+        Route::get('/avoirs/{avoir}/pdf', [PdfController::class, 'avoir']);
     });
 
     // --- Demandes de dépense ---

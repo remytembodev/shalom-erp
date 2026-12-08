@@ -19,7 +19,7 @@ class StockController extends Controller
     {
         foreach ($champs as $c) {
             if ($r->filled($c)) {
-                $r->merge([$c => (string) Erp::nombre($r->input($c))]);
+                $r->merge([$c => (string) Erp::nombre($r->input($c), $c, ! in_array($c, ['quantite', 'seuil', 'quantite_initiale'], true))]);
             }
         }
     }

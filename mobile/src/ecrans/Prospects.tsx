@@ -4,26 +4,27 @@ import { Linking, Pressable, View } from 'react-native';
 import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
-import { Badge, BarreRecherche, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { TiersResume , ProspectDetail } from '../types';
 
 /** Liste des prospects et clients avec recherche. */
 export function ListeProspects({ aller, version }: { aller: Aller; version: number }) {
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/prospects?q=${encodeURIComponent(recherche)}`), [recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<TiersResume[]>(() => api.get(`/prospects?q=${encodeURIComponent(recherche)}`), [recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou téléphone" libelle="Rechercher un prospect" />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune fiche ne correspond.</Note>}
-      {donnees?.map((t) => (
-        <Carte key={t.id} onPress={() => aller({ nom: 'prospect', id: t.id })}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune fiche ne correspond."
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Nom, contact ou téléphone" libelle="Rechercher un prospect" />
+        <Message texte={erreur} />
+      </>}
+      rendu={(t) => (
+        <Carte onPress={() => aller({ nom: 'prospect', id: t.id })}>
           <View style={s.ligne}><T style={[s.gras, { flex: 1 }]}>{t.nom}</T><Badge ton={t.type === 'client' ? 'ok' : 'marque'} texte={t.type === 'client' ? 'Client' : 'Prospect'} /></View>
           <Note>{[t.contact, t.telephone, t.secteur].filter(Boolean).join(' · ') || 'Aucune coordonnée'}</Note>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 
@@ -67,11 +68,11 @@ export function NouveauProspect({ origines, onTermine }: { origines: string[]; o
 
 /** Fiche client : appel, WhatsApp, relances, échanges, opportunités. */
 export function FicheProspect({ id, types, onMessage, aller }: { id: number; types: string[]; onMessage: (m: string) => void; aller: Aller }) {
-  const { donnees: t, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
+  const { donnees: t, erreur, charge, recharger } = useDonnees<ProspectDetail>(() => api.get(`/prospects/${id}`), [id]);
   const [type, setType] = useState(types[0] ?? 'Appel');
   const [compteRendu, setCompteRendu] = useState('');
   const [relance, setRelance] = useState('');
-  const [delai, setDelai] = useState(3);
+  const [echeance, setEcheance] = useState(() => dansJours(3));
   const [occupe, setOccupe] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
@@ -107,7 +108,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
       <Carte>
         <Titre>Relances</Titre>
         {t.relances.length === 0 && <Message ton="alerte" texte="Aucune prochaine action planifiée pour cette fiche." />}
-        {t.relances.map((r: any) => (
+        {t.relances.map((r) => (
           <View key={r.id} style={[s.ligne, { marginBottom: 8 }]}>
             <View style={{ flex: 1 }}><T>{r.libelle}</T><Badge ton={r.retard ? 'danger' : 'alerte'} texte={jour(r.echeance)} /></View>
             {t.modifiable && <Bouton titre="Fait" variante="clair" charge={occupe === `r${r.id}`} onPress={() => agir(`r${r.id}`, () => api.post(`/relances/${r.id}/fait`), 'Relance marquée comme faite.')} />}
@@ -116,9 +117,12 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
         {t.modifiable && (
           <View style={{ marginTop: 6 }}>
             <Champ libelle="Prochaine action" value={relance} onChangeText={setRelance} placeholder="Rappeler pour le devis" />
-            <Choix libelle="Échéance" valeur={delai} onChange={setDelai} options={[{ valeur: 0, texte: "Aujourd'hui" }, { valeur: 1, texte: 'Demain' }, { valeur: 3, texte: 'Dans 3 jours' }, { valeur: 7, texte: 'Dans 7 jours' }]} />
+            <Choix libelle="Date de la relance" valeur={echeance} onChange={setEcheance}
+              options={[{ valeur: aujourdhui(), texte: "Aujourd'hui" }, { valeur: dansJours(1), texte: 'Demain' }, { valeur: dansJours(3), texte: 'Dans 3 jours' }, { valeur: dansJours(7), texte: 'Dans 7 jours' }]} />
+            {/* Ou n'importe quelle date, au calendrier (pas avant aujourd'hui) */}
+            <ChampDate libelle="Ou une autre date" valeur={echeance} onChange={setEcheance} min={aujourdhui()} />
             <Bouton titre="Planifier la relance" variante="clair" charge={occupe === 'relance'} desactive={!relance.trim()}
-              onPress={() => agir('relance', async () => { const r = await envoyerOuDifferer(`/prospects/${id}/relances`, { libelle: relance.trim(), echeance: dansJours(delai) }, `Relance : ${t.nom}`); setRelance(''); return r; }, 'Relance planifiée.')} />
+              onPress={() => agir('relance', async () => { const r = await envoyerOuDifferer(`/prospects/${id}/relances`, { libelle: relance.trim(), echeance }, `Relance : ${t.nom}`); setRelance(''); setEcheance(dansJours(3)); return r; }, 'Relance planifiée.')} />
           </View>
         )}
       </Carte>
@@ -134,7 +138,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
           </View>
         )}
         {t.interactions.length === 0 && <Note>Aucun échange enregistré.</Note>}
-        {t.interactions.map((i: any) => (
+        {t.interactions.map((i) => (
           <View key={i.id} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Badge texte={i.type} /><T style={s.gras}>{jour(i.date)}</T><Note>{i.auteur}</Note></View>
             <T>{i.compte_rendu}</T>
@@ -145,7 +149,7 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
       {t.opportunites.length > 0 && (
         <Carte>
           <Titre>Opportunités</Titre>
-          {t.opportunites.map((o: any) => (
+          {t.opportunites.map((o) => (
             <View key={o.id} style={[s.ligne, { marginBottom: 6 }]}>
               <View style={{ flex: 1 }}><T>{o.titre}</T><Note>{fmt(o.montant, o.devise)}</Note></View>
               <Badge ton={o.etape === 'Gagné' ? 'ok' : o.etape === 'Perdu' ? 'danger' : 'marque'} texte={o.etape} />

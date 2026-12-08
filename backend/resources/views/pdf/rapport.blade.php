@@ -7,7 +7,7 @@
   <dt>Statut</dt><dd>{{ $p->statut }}</dd>
   <dt>Chef de projet</dt><dd>{{ $p->chef?->name ?? '—' }}</dd>
   <dt>Période</dt><dd>{{ $p->debut?->format('d/m/Y') ?? '—' }} → {{ $p->fin?->format('d/m/Y') ?? '—' }}</dd>
-  <dt>Avancement</dt><dd><b>{{ $p->avancement() }} %</b> ({{ $p->taches->where('statut', 'Terminé')->count() }} tâche(s) terminée(s) sur {{ $p->taches->count() }})</dd>
+  <dt>Avancement</dt><dd><b>{{ $p->avancement() }} %</b> ({{ pluriel($p->taches->where('statut', 'Terminé')->count(), 'tâche(s) terminée(s) sur') }} {{ $p->taches->count() }})</dd>
 </dl>
 <h3>Jalons</h3>
 <table class="lignes"><tr><th>Jalon</th><th>Échéance</th><th>État</th></tr>

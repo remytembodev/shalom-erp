@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TiersRequest;
 use App\Models\Document;
 use App\Models\Interaction;
 use App\Models\Opportunite;
@@ -10,6 +11,7 @@ use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /** Prospects, clients et fournisseurs : fiches, échanges, relances, documents, rapports commerciaux. */
 class ProspectController extends Controller
@@ -84,7 +86,7 @@ class ProspectController extends Controller
             if (($c[0] ?? '') === '') {
                 continue;
             }
-            $d = ['nom' => $c[0], 'contact' => $c[1] ?? null, 'telephone' => self::tel($c[2] ?? null), 'email' => mb_strtolower($c[3] ?? '') ?: null,
+            $d = ['nom' => $c[0], 'contact' => $c[1] ?? null, 'telephone' => TiersRequest::tel($c[2] ?? null), 'email' => mb_strtolower($c[3] ?? '') ?: null,
                 'adresse' => $c[4] ?? null, 'secteur' => $c[5] ?? null, 'origine' => $c[6] ?? null];
             if ($this->doublons($d)->isNotEmpty()) {
                 $ignores++;
@@ -97,13 +99,7 @@ class ProspectController extends Controller
         }
         Erp::journal('Import de prospects', 'tiers', null, "{$ajoutes} ajoutés, {$ignores} doublons ignorés");
 
-        return back()->with('ok', "{$ajoutes} prospect(s) importé(s), {$ignores} doublon(s) ignoré(s).");
-    }
-
-    /** Normalise un numéro de téléphone (chiffres et + seulement) pour comparer les doublons. */
-    private static function tel(?string $t): ?string
-    {
-        return $t ? preg_replace('/[^\d+]/', '', $t) : null;
+        return back()->with('ok', pluriel($ajoutes, 'prospect(s) importé(s)').', '.pluriel($ignores, 'doublon(s) ignoré(s).'));
     }
 
     /** Cherche les fiches existantes de même nom ou même téléphone. */
@@ -120,24 +116,6 @@ class ProspectController extends Controller
         })->when($sauf, fn ($q) => $q->where('id', '!=', $sauf))->limit(5)->get();
     }
 
-    /** Valide les champs d'une fiche (partagé avec l'API mobile). */
-    public static function donnees(Request $r): array
-    {
-        $d = $r->validate([
-            'type' => 'required|in:prospect,client,fournisseur', 'nom' => 'required|string|max:190', 'contact' => 'nullable|string|max:190',
-            'telephone' => 'nullable|string|max:40', 'email' => 'nullable|email|max:190', 'adresse' => 'nullable|string|max:250',
-            'secteur' => 'nullable|string|max:120', 'origine' => 'nullable|string|max:120', 'commercial_id' => 'nullable|exists:users,id',
-        ]);
-        $d['telephone'] = self::tel($d['telephone'] ?? null);
-        $d['email'] = isset($d['email']) ? mb_strtolower($d['email']) : null;
-        // Seules la direction et l'administration attribuent un prospect à un autre commercial
-        if (! $r->user()->peut('valider')) {
-            unset($d['commercial_id']);
-        }
-
-        return $d;
-    }
-
     /**
      * Formulaire de nouvelle fiche.
      * GET /prospects/nouveau
@@ -151,9 +129,9 @@ class ProspectController extends Controller
      * Crée une fiche ; affiche d'abord les doublons possibles, sauf si l'utilisateur confirme.
      * POST /prospects
      */
-    public function store(Request $r)
+    public function store(TiersRequest $r)
     {
-        $d = self::donnees($r);
+        $d = $r->donnees();
         $doublons = $this->doublons($d);
         if ($doublons->isNotEmpty() && ! $r->boolean('forcer')) {
             return response()->view('prospects.form', ['t' => new Tiers($d), 'doublons' => $doublons, 'commerciaux' => User::where('actif', true)->orderBy('name')->get()], 422);
@@ -173,7 +151,7 @@ class ProspectController extends Controller
      */
     public function show(Request $r, Tiers $tiers)
     {
-        abort_unless($tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $tiers);
         $tiers->load(['opportunites.commercial', 'interactions.user', 'relances.user', 'documents', 'commercial']);
 
         return view('prospects.show', ['t' => $tiers, 'modifiable' => $tiers->modifiablePar($r->user()), 'commerciaux' => User::where('actif', true)->orderBy('name')->get()]);
@@ -183,10 +161,10 @@ class ProspectController extends Controller
      * Modifie une fiche.
      * POST /prospects/{tiers}
      */
-    public function update(Request $r, Tiers $tiers)
+    public function update(TiersRequest $r, Tiers $tiers)
     {
-        abort_unless($tiers->modifiablePar($r->user()), 403);
-        $tiers->update(self::donnees($r));
+        Gate::authorize('update', $tiers);
+        $tiers->update($r->donnees());
         Erp::journal('Modification de tiers', 'tiers', $tiers->id, $tiers->nom);
 
         return back()->with('ok', 'Fiche mise à jour.');
@@ -198,7 +176,7 @@ class ProspectController extends Controller
      */
     public function interaction(Request $r, Tiers $tiers)
     {
-        abort_unless($tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $tiers);
         $d = $r->validate(['type' => 'required|in:'.implode(',', Interaction::TYPES), 'date' => 'required|date', 'compte_rendu' => 'required|string|max:5000']);
         $tiers->interactions()->create($d + ['user_id' => $r->user()->id]);
 
@@ -211,7 +189,7 @@ class ProspectController extends Controller
      */
     public function relance(Request $r, Tiers $tiers)
     {
-        abort_unless($tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $tiers);
         $d = $r->validate(['libelle' => 'required|string|max:190', 'echeance' => 'required|date']);
         $tiers->relances()->create($d + ['user_id' => $tiers->commercial_id ?: $r->user()->id]);
 
@@ -224,7 +202,7 @@ class ProspectController extends Controller
      */
     public function relanceFaite(Request $r, Relance $relance)
     {
-        abort_unless($relance->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $relance->tiers);
         $relance->update(['fait' => true]);
 
         return back()->with('ok', 'Relance marquée comme faite.');
@@ -236,7 +214,7 @@ class ProspectController extends Controller
      */
     public function document(Request $r, Tiers $tiers)
     {
-        abort_unless($tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $tiers);
         $r->validate(['fichier' => 'required|file|max:10240|mimes:pdf,png,jpg,jpeg,webp,doc,docx,xls,xlsx,csv,txt']);
         $f = $r->file('fichier');
         Document::create(['tiers_id' => $tiers->id, 'nom' => $f->getClientOriginalName(), 'fichier' => $f->store('documents'), 'user_id' => $r->user()->id]);

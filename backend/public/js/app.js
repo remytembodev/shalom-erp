@@ -1,4 +1,38 @@
 // Shalom ERP — comportements de l'interface, sans dépendance.
+
+/*
+ * Lecture d'un nombre saisi — même règle que le serveur (Erp::nombre) :
+ * « 1 234,56 », « 1.234,56 » et « 1,234.56 » valent 1234,56 ; « 1.500 » ou « 1,500 » sont ambigus pour un montant.
+ * Renvoie { n: nombre } ou { erreur: message }. strict = false pour les quantités (« 1,500 » = 1,5).
+ */
+window.lireNombre = function (v, strict) {
+  var brut = String(v == null ? '' : v).trim();
+  var s = brut.replace(/[\s  ']/g, '');
+  if (s === '') return { n: 0, vide: true };
+  var neg = /^[-−]/.test(s); s = s.replace(/^[-−]+/, '');
+  if (!/^[0-9.,]*[0-9][0-9.,]*$/.test(s)) return { erreur: '« ' + brut + ' » n\'est pas un nombre valide.' };
+  var groupes = function (e, sep) { return new RegExp('^\\d{1,3}(\\' + sep + '\\d{3})*$').test(e); };
+  var p = s.lastIndexOf('.'), c = s.lastIndexOf(','), n;
+  if (p >= 0 && c >= 0) {
+    var dec = Math.max(p, c), mil = dec === p ? ',' : '.', ent = s.slice(0, dec), fr = s.slice(dec + 1);
+    if (!/^\d+$/.test(fr) || !groupes(ent, mil)) return { erreur: '« ' + brut + ' » est mal écrit : utilisez par exemple 1 234,56.' };
+    n = ent.split(mil).join('') + '.' + fr;
+  } else if (p >= 0 || c >= 0) {
+    var sep = p >= 0 ? '.' : ',';
+    if (s.split(sep).length > 2) {
+      if (!groupes(s, sep)) return { erreur: '« ' + brut + ' » est mal écrit : utilisez par exemple 1 234 567.' };
+      n = s.split(sep).join('');
+    } else {
+      if (strict !== false && new RegExp('^\\d{1,3}\\' + sep + '\\d{3}$').test(s)) {
+        var a = s.split(sep);
+        return { erreur: '« ' + brut + ' » est ambigu : écrivez ' + a[0] + a[1] + ' ou ' + a[0] + ',' + (a[1].replace(/0+$/, '') || '0') + '.' };
+      }
+      n = s.replace(',', '.');
+      if (/^\.|\.$/.test(n)) return { erreur: '« ' + brut + ' » n\'est pas un nombre valide.' };
+    }
+  } else n = s;
+  return { n: (neg ? -1 : 1) * parseFloat(n) };
+};
 (function () {
   'use strict';
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
@@ -133,6 +167,21 @@
     maj();
     b.addEventListener('click', function () { racine.classList.toggle('menu-reduit'); stocker('menu-reduit', racine.classList.contains('menu-reduit') ? '1' : '0'); maj(); });
   });
+  // Téléphone : le menu est un tiroir ouvert par le bouton ☰ (fermé par le voile, Échap ou un lien)
+  var boutonMenu = $('[data-ouvrir-menu]'), menu = $('#menu');
+  var basculerMenu = function (ouvrir) {
+    if (!boutonMenu || !menu) return;
+    racine.classList.toggle('menu-ouvert', ouvrir);
+    boutonMenu.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+    boutonMenu.setAttribute('aria-label', ouvrir ? 'Fermer le menu' : 'Ouvrir le menu');
+    if (ouvrir) { var actif = $('a.lien.actif', menu) || $('a', menu); if (actif) actif.focus(); } else if (menu.contains(document.activeElement)) boutonMenu.focus();
+  };
+  if (boutonMenu) boutonMenu.addEventListener('click', function () { basculerMenu(!racine.classList.contains('menu-ouvert')); });
+  $$('[data-fermer-menu]').forEach(function (v) { v.addEventListener('click', function () { basculerMenu(false); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && racine.classList.contains('menu-ouvert')) basculerMenu(false); });
+  if (menu) menu.addEventListener('click', function (e) { if (e.target.closest('a.lien')) racine.classList.remove('menu-ouvert'); });
+  if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', function (m) { if (m.matches) basculerMenu(false); });
+
   $$('.menu .groupe[data-section]').forEach(function (g) {
     var t = $('.titre', g); if (!t) return;
     var cle = 'section-' + g.dataset.section;
@@ -242,6 +291,18 @@
   });
 
   // ---------- Tri des colonnes (sur la page affichée) ----------
+  // Listes en cartes sur téléphone : chaque cellule reçoit le libellé de sa colonne (affiché par le CSS sous 700 px)
+  $$('table[data-triable]').forEach(function (table) {
+    var titres = $$('thead th', table).map(function (th) { return th.textContent.trim(); });
+    table.classList.add('en-cartes');
+    $$('tbody tr', table).forEach(function (tr) {
+      var i = 0;
+      Array.prototype.forEach.call(tr.children, function (td) {
+        if (!td.hasAttribute('data-etiquette') && titres[i] !== undefined) td.setAttribute('data-etiquette', titres[i]);
+        i += td.colSpan || 1;
+      });
+    });
+  });
   $$('table[data-triable]').forEach(function (table) {
     var corps = table.tBodies[0]; if (!corps) return;
     $$('thead th', table).forEach(function (th, idx) {
@@ -463,11 +524,79 @@
     texte.insertAdjacentElement('afterend', bloc);
     input.addEventListener('change', maj); input.addEventListener('input', maj); maj();
   });
+  // Les autres champs de date affichent aussi la date en toutes lettres : « 05/12 » ne peut plus se lire 12 mai
+  // sur un navigateur réglé en anglais. Les filtres des listes (formulaires GET), plus compacts, n'en ont pas besoin.
+  $$('input[type=date]:not([data-raccourcis])').forEach(function (input) {
+    if (input.closest('form[method=get], form:not([method])')) return;
+    var texte = document.createElement('span'); texte.className = 'date-lisible';
+    input.insertAdjacentElement('afterend', texte);
+    var maj = function () { texte.textContent = lisible(input.value); };
+    input.addEventListener('change', maj); input.addEventListener('input', maj); maj();
+  });
+
+  // ---------- Statut enregistré dès qu'il est choisi (liste des tâches d'un projet) ----------
+  // Pas de bouton « OK » : le choix part aussitôt ; en cas de refus, l'ancien statut revient avec l'explication.
+  $$('select[data-enregistrer]').forEach(function (choix) {
+    var avant = choix.value, form = choix.form;
+    var etat = document.createElement('span'); etat.className = 'note etat-enregistrement'; etat.setAttribute('aria-live', 'polite');
+    choix.insertAdjacentElement('afterend', etat);
+    choix.addEventListener('change', function () {
+      var corps = new FormData(form);
+      etat.textContent = 'Enregistrement…'; etat.style.color = ''; choix.disabled = true;
+      var jeton = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+      fetch(form.action, { method: 'POST', body: corps, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': jeton, 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.d.errors && Object.values(res.d.errors)[0][0]) || res.d.message || 'Changement refusé.');
+          avant = choix.value; etat.textContent = '✓ Enregistré';
+          setTimeout(function () { if (etat.textContent === '✓ Enregistré') etat.textContent = ''; }, 2500);
+        })
+        .catch(function (e) { choix.value = avant; etat.textContent = e.message; etat.style.color = '#B42318'; })
+        .then(function () { choix.disabled = false; });
+    });
+  });
 })();
 
 // Pipeline : glisser une carte d'une colonne à l'autre change l'étape de l'opportunité
 (function () {
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
+  // ---------- Champs chiffrés : ce que l'application a compris, avant l'enregistrement ----------
+  // Une saisie ambiguë (« 1.500 ») ou illisible bloque l'envoi du formulaire avec un message clair ;
+  // un grand nombre est réaffiché lisiblement (« Montant compris : 1 500,00 ») pour éviter l'erreur d'un facteur 1 000.
+  $$('input[inputmode="decimal"]').forEach(function (champ) {
+    var quantite = /quantit|heures|seuil/.test(champ.name || '');
+    var aide = document.createElement('small');
+    aide.className = 'lu'; aide.hidden = true; aide.setAttribute('aria-live', 'polite');
+    champ.insertAdjacentElement('afterend', aide);
+    var maj = function () {
+      var l = window.lireNombre(champ.value, !quantite);
+      champ.setCustomValidity(l.erreur || '');
+      champ.classList.toggle('invalide', !!l.erreur);
+      if (l.erreur) { aide.textContent = l.erreur; aide.className = 'lu erreur'; aide.hidden = false; return; }
+      var montrer = !l.vide && (Math.abs(l.n) >= 1000 || /[.,].*[.,]|\s/.test(champ.value.trim()));
+      aide.className = 'lu'; aide.hidden = !montrer;
+      if (montrer) aide.textContent = (quantite ? 'Quantité comprise : ' : 'Montant compris : ') + l.n.toLocaleString('fr-FR', { minimumFractionDigits: quantite ? 0 : 2, maximumFractionDigits: 3 });
+    };
+    champ.addEventListener('input', maj);
+    maj();
+  });
+
+  // ---------- Facture fournisseur : écart avec le montant attendu, affiché pendant la saisie ----------
+  $$('form[data-attendu]').forEach(function (f) {
+    var attendu = parseFloat(f.dataset.attendu) || 0, devise = f.dataset.devise || '';
+    var montant = f.elements.namedItem('montant'), msg = f.querySelector('[data-ecart]'), motif = f.elements.namedItem('motif_ecart');
+    if (!montant || !msg || !motif) return;
+    var maj = function () {
+      var l = window.lireNombre(montant.value), v = l.erreur || l.vide ? NaN : l.n;
+      var ecart = isNaN(v) ? 0 : v - attendu;
+      var hors = !isNaN(v) && Math.abs(ecart) > Math.max(0.01, attendu * 0.005);
+      msg.hidden = !hors;
+      motif.required = hors;
+      if (hors) msg.textContent = (ecart > 0 ? 'Supérieur' : 'Inférieur') + ' de ' + Math.abs(ecart).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + devise + ' au montant attendu : précisez le motif ci-dessous.';
+    };
+    montant.addEventListener('input', maj); maj();
+  });
+
   // ---------- Lignes en nombre illimité (factures, devis, bons de commande) ----------
   // <table data-lignes> + <template data-modele> (« __i__ » remplacé par un numéro) : bouton « Ajouter une ligne »,
   // une ligne vide s'ajoute dès qu'on écrit dans la dernière, ✕ pour retirer, total recalculé en direct.
@@ -478,7 +607,7 @@
     var form = table.closest('form');
     var suivant = 0;
     $$('[name^="lignes["]', corps).forEach(function (c) { var m = c.name.match(/^lignes\[(\d+)\]/); if (m) suivant = Math.max(suivant, +m[1] + 1); });
-    var nombre = function (v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); var n = parseFloat(v); return isNaN(n) ? 0 : n; };
+    var nombre = function (v) { var l = window.lireNombre(v, false); return l.erreur ? 0 : l.n; };
     var format = function (n) { return n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var champ = function (tr, nom) { return tr.querySelector('[name$="[' + nom + ']"]'); };
     var remplie = function (tr) { return $$('input, select, textarea', tr).some(function (c) { return c.type !== 'hidden' && !/\[quantite\]$/.test(c.name) && c.value.trim() !== ''; }); };
@@ -596,4 +725,22 @@
         aide.style.color = '#B42318';
       });
   }
+  // ---------- Facture : échéance calculée selon le délai de paiement du client ----------
+  // Recalculée quand on change de client ou de date, tant que l'utilisateur ne l'a pas modifiée lui-même.
+  (function () {
+    var client = $('[data-delai-client]'), echeance = $('[data-echeance]');
+    if (!client || !echeance) return;
+    var date = $('input[name="date"]', client.form), note = $('[data-delai-note]', client.form), touchee = false;
+    echeance.addEventListener('input', function () { touchee = true; });
+    var maj = function () {
+      var opt = client.options[client.selectedIndex], delai = opt && opt.dataset.delai;
+      if (!delai || !date || !date.value) return;
+      if (note) note.textContent = 'Délai de paiement du client : ' + delai + ' jours';
+      if (touchee) return;
+      var d = new Date(date.value + 'T12:00:00'); d.setDate(d.getDate() + parseInt(delai, 10));
+      echeance.value = d.toISOString().slice(0, 10);
+    };
+    client.addEventListener('change', maj);
+    if (date) date.addEventListener('change', maj);
+  })();
 })();

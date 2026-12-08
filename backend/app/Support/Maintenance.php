@@ -45,14 +45,14 @@ class Maintenance
         }
         $contrat = ! empty($d['contrat_id']) ? ContratMaintenance::findOrFail($d['contrat_id']) : self::contratApplicable($client, $equipement);
         $type = $d['type'] ?? 'depannage';
-        $i = Intervention::create([
+        $i = DB::transaction(fn () => Intervention::create([
             'numero' => Erp::numero('INT'), 'type' => $type, 'tiers_id' => $client->id, 'contrat_id' => $contrat?->id,
             'equipement_id' => $equipement?->id, 'titre' => $d['titre'], 'description' => $d['description'] ?? null,
             'priorite' => $d['priorite'] ?? 'Normale', 'technicien_id' => $d['technicien_id'] ?? null,
             'date_prevue' => $d['date_prevue'] ?? null,
             'statut' => ! empty($d['technicien_id']) && ! empty($d['date_prevue']) ? 'Planifiée' : 'Nouvelle',
             'couverte' => (bool) ($contrat?->enVigueur() || $equipement?->sousGarantie()), 'user_id' => $auteur?->id,
-        ]);
+        ]));
         if ($equipement && $type === 'depannage') {
             $equipement->update(['statut' => 'En panne']);
         }

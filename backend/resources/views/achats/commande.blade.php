@@ -15,17 +15,18 @@
     <p><a href="/achats/fournisseurs/{{ $bc->tiers_id }}">{{ $bc->tiers->nom }}</a> · {{ fmt($bc->total, $bc->devise) }}</p>
   </div>
   <div class="actions">
+    {{-- Action destructive à l'écart, à gauche ; l'action principale reste à droite --}}
+    @if ($ecrire && ! in_array($bc->statut, ['Annulé', 'Reçu', 'Reçu partiellement'], true))
+      <form method="post" action="/achats/commandes/{{ $bc->id }}/statut" style="margin:0" data-confirmer="Annuler la commande {{ $bc->numero }} ?" data-confirmer-bouton="Annuler la commande">@csrf<input type="hidden" name="action" value="annuler"><button class="btn danger">Annuler la commande</button></form>
+    @endif
     <a class="btn clair" href="/achats/commandes/{{ $bc->id }}/pdf" target="_blank" rel="noopener"><x-icone nom="telecharger" taille="17" />Bon de commande (PDF)</a>
     @if ($ecrire)
       @if ($bc->modifiable())
         <a class="btn clair" href="/achats/commandes/{{ $bc->id }}/modifier"><x-icone nom="crayon" taille="17" />Modifier</a>
         <form method="post" action="/achats/commandes/{{ $bc->id }}/statut" style="margin:0">@csrf<input type="hidden" name="action" value="commander"><button class="btn or">Passer la commande</button></form>
       @endif
-      @if ($aRecevoir)<button type="button" class="btn or" data-ouvrir="reception"><x-icone nom="boite" taille="17" />Réceptionner</button>@endif
       @if ($bc->statut !== 'Annulé' && $bc->statut !== 'Brouillon')<a class="btn clair" href="/achats/factures/nouvelle?commande={{ $bc->id }}"><x-icone nom="facture" taille="17" />Saisir la facture fournisseur</a>@endif
-      @if (! in_array($bc->statut, ['Annulé', 'Reçu', 'Reçu partiellement'], true))
-        <form method="post" action="/achats/commandes/{{ $bc->id }}/statut" style="margin:0" data-confirmer="Annuler la commande {{ $bc->numero }} ?" data-confirmer-bouton="Annuler la commande">@csrf<input type="hidden" name="action" value="annuler"><button class="btn clair">Annuler</button></form>
-      @endif
+      @if ($aRecevoir)<button type="button" class="btn or" data-ouvrir="reception"><x-icone nom="boite" taille="17" />Réceptionner</button>@endif
     @endif
   </div>
 </section>

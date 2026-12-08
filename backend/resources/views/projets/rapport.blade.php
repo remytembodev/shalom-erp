@@ -8,7 +8,7 @@
   <div class="haut">@include('_entreprise')<div style="text-align:right"><h2>RAPPORT D'AVANCEMENT</h2>Au {{ jour(today()) }}<br><br><b>{{ $p->tiers?->nom }}</b></div></div>
   <h2>{{ $p->nom }}</h2>
   <dl><dt>Statut</dt><dd>{{ $p->statut }}</dd><dt>Chef de projet</dt><dd>{{ $p->chef?->name ?? '—' }}</dd><dt>Période</dt><dd>{{ jour($p->debut) }} → {{ jour($p->fin) }}</dd>
-    <dt>Avancement</dt><dd><b>{{ $p->avancement() }} %</b> ({{ $p->taches->where('statut', 'Terminé')->count() }} tâche(s) terminée(s) sur {{ $p->taches->count() }})</dd></dl>
+    <dt>Avancement</dt><dd><b>{{ $p->avancement() }} %</b> ({{ pluriel($p->taches->where('statut', 'Terminé')->count(), 'tâche(s) terminée(s) sur') }} {{ $p->taches->count() }})</dd></dl>
   <h3>Jalons</h3>
   <table><tr><th>Jalon</th><th>Échéance</th><th>État</th></tr>
     @forelse ($p->jalons as $j)<tr><td>{{ $j->nom }}</td><td>{{ jour($j->echeance) }}</td><td>{{ $j->atteint ? 'Atteint' : 'À venir' }}</td></tr>@empty <tr><td colspan="3">Aucun jalon défini.</td></tr>@endforelse</table>

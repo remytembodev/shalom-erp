@@ -3,7 +3,7 @@
 @section('titre', 'Projets')
 @section('contenu')
 <div class="entete">
-  <div><h1>Projets</h1><p>{{ $projets->total() }} projet(s)</p></div>
+  <div><h1>Projets</h1><p>{{ pluriel($projets->total(), 'projet(s)') }}</p></div>
   <div class="actions">
     <form class="ligne" method="get"><input name="q" value="{{ request('q') }}" placeholder="Rechercher" style="width:160px">
       <select name="statut" style="width:auto"><option value="">Tous les statuts</option>@foreach (\App\Models\Projet::STATUTS as $s)<option @selected(request('statut') === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Filtrer</button></form>
@@ -17,7 +17,7 @@
   <tr data-href="/projets/{{ $p->id }}"><td><a href="/projets/{{ $p->id }}"><b>{{ $p->nom }}</b></a></td><td>{{ $p->tiers?->nom }}</td><td>{{ $p->chef?->name ?? '—' }}</td><td>{{ jour($p->fin) }}</td>
     <td><span class="badge {{ ['En cours' => 'marque', 'Terminé' => 'ok', 'Suspendu' => 'alerte', 'Annulé' => 'danger'][$p->statut] ?? '' }}">{{ $p->statut }}</span></td>
     <td><div class="barre-av"><span style="width:{{ $p->avancement() }}%"></span></div><span class="note">{{ $p->avancement() }} %</span></td>
-    <td>@if ($retards)<span class="badge danger">{{ $retards }} tâche(s) en retard</span>@endif @if ($ab)<span class="badge {{ $ab === 'depasse' ? 'danger' : 'alerte' }}">{{ $ab === 'depasse' ? 'Budget dépassé' : 'Budget à 80 %' }}</span>@endif</td></tr>
+    <td>@if ($retards)<span class="badge danger">{{ pluriel($retards, 'tâche(s) en retard') }}</span>@endif @if ($ab)<span class="badge {{ $ab === 'depasse' ? 'danger' : 'alerte' }}">{{ $ab === 'depasse' ? 'Budget dépassé' : 'Budget à 80 %' }}</span>@endif</td></tr>
   @empty <tr data-fixe><td colspan="7"><x-vide icone="mallette" titre="Aucun projet" /></td></tr>
   @endforelse
 </tbody></table></div></div>

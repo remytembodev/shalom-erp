@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Vente;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /** Opportunités commerciales et pipeline. */
 class OpportuniteController extends Controller
@@ -49,7 +50,7 @@ class OpportuniteController extends Controller
     public function store(Request $r)
     {
         $tiers = Tiers::findOrFail($r->input('tiers_id'));
-        abort_unless($tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $tiers);
         $o = Opportunite::create($this->donnees($r) + ['tiers_id' => $tiers->id, 'commercial_id' => $tiers->commercial_id ?: $r->user()->id]);
         Erp::journal('Création d\'opportunité', 'opportunite', $o->id, $o->titre);
 
@@ -62,7 +63,7 @@ class OpportuniteController extends Controller
      */
     public function show(Request $r, Opportunite $opportunite)
     {
-        abort_unless($opportunite->tiers->visiblePar($r->user()), 403);
+        Gate::authorize('view', $opportunite->tiers);
         $opportunite->load(['tiers', 'devis', 'commercial']);
 
         return view('prospects.opportunite', [
@@ -77,7 +78,7 @@ class OpportuniteController extends Controller
      */
     public function update(Request $r, Opportunite $opportunite)
     {
-        abort_unless($opportunite->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $opportunite->tiers);
         $opportunite->update($this->donnees($r));
 
         return back()->with('ok', 'Opportunité mise à jour.');
@@ -89,7 +90,7 @@ class OpportuniteController extends Controller
      */
     public function etape(Request $r, Opportunite $opportunite)
     {
-        abort_unless($opportunite->tiers->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $opportunite->tiers);
         $d = $r->validate([
             'etape' => 'required|in:'.implode(',', Opportunite::ETAPES),
             'motif_perte' => 'required_if:etape,Perdu|nullable|in:'.implode(',', Opportunite::MOTIFS),

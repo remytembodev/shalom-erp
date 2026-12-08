@@ -26,14 +26,14 @@
         $points[] = round($cx, 1).','.$y($m['solde']);
         $dernier = $i === count($mois) - 1;
       @endphp
-      <rect class="barre-g" x="{{ round($cx - $b - 2, 1) }}" y="{{ $y($m['entrees']) }}" width="{{ round($b, 1) }}" height="{{ round($bas - $y($m['entrees']), 1) }}" rx="4" fill="#0B1F3A"><title>{{ $m['libelle'] }} — entrées : {{ fmt($m['entrees']) }} $</title></rect>
-      <rect class="barre-g" x="{{ round($cx + 2, 1) }}" y="{{ $y($m['sorties']) }}" width="{{ round($b, 1) }}" height="{{ round($bas - $y($m['sorties']), 1) }}" rx="4" fill="#F28705"><title>{{ $m['libelle'] }} — sorties : {{ fmt($m['sorties']) }} $</title></rect>
+      <rect class="barre-g" x="{{ round($cx - $b - 2, 1) }}" y="{{ $y($m['entrees']) }}" width="{{ round($b, 1) }}" height="{{ round($bas - $y($m['entrees']), 1) }}" rx="4" fill="#0B1F3A"><title>{{ $m['libelle'] }} — entrées : {{ fmt($m['entrees']) }} USD</title></rect>
+      <rect class="barre-g" x="{{ round($cx + 2, 1) }}" y="{{ $y($m['sorties']) }}" width="{{ round($b, 1) }}" height="{{ round($bas - $y($m['sorties']), 1) }}" rx="4" fill="#F28705"><title>{{ $m['libelle'] }} — sorties : {{ fmt($m['sorties']) }} USD</title></rect>
       <text x="{{ round($cx, 1) }}" y="{{ $bas + 22 }}" text-anchor="middle" font-size="13" fill="{{ $dernier ? '#0B1F3A' : '#475467' }}" @if ($dernier) font-weight="700" @endif>{{ ucfirst($m['libelle']) }}</text>
     @endforeach
     <polyline points="{{ implode(' ', $points) }}" fill="none" stroke="#157347" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round" />
     @foreach ($points as $i => $p)
       @php [$px, $py] = explode(',', $p); @endphp
-      <circle cx="{{ $px }}" cy="{{ $py }}" r="{{ $i === count($points) - 1 ? 5 : 3.5 }}" fill="#157347" stroke="#fff" stroke-width="2"><title>Solde fin {{ $mois[$i]['libelle'] }} : {{ fmt($mois[$i]['solde']) }} $</title></circle>
+      <circle cx="{{ $px }}" cy="{{ $py }}" r="{{ $i === count($points) - 1 ? 5 : 3.5 }}" fill="#157347" stroke="#fff" stroke-width="2"><title>Solde fin {{ $mois[$i]['libelle'] }} : {{ fmt($mois[$i]['solde']) }} USD</title></circle>
     @endforeach
   </svg>
 </div>

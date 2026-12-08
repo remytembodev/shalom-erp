@@ -144,7 +144,14 @@ class AdminController extends Controller
         $d = $r->validate(['entreprise' => 'required|string|max:190', 'adresse' => 'nullable|string|max:250', 'telephone' => 'nullable|string|max:60',
             'email' => 'nullable|email|max:190', 'mentions' => 'nullable|string|max:1000', 'seuil_validation_usd' => 'required|numeric|min:0',
             'taux_defaut' => 'required|numeric|min:1', 'delai_paiement_jours' => 'required|integer|min:0|max:365',
-            'inactivite_minutes' => 'nullable|integer|min:5|max:480']);
+            'acompte_pct' => 'nullable|numeric|min:0|max:100', 'validite_devis_jours' => 'nullable|integer|min:1|max:365',
+            'inactivite_minutes' => 'nullable|integer|min:5|max:480',
+            'categorie_encaissement' => ['nullable', Rule::exists('categories', 'id')->where('sens', 'recette')]]);
+        foreach (['acompte_pct', 'validite_devis_jours', 'categorie_encaissement'] as $cle) {
+            if (($d[$cle] ?? null) === null) {
+                unset($d[$cle]); // champ absent ou vide : la valeur actuelle est conservée
+            }
+        }
         if (empty($d['inactivite_minutes'])) {
             unset($d['inactivite_minutes']); // champ absent : la valeur actuelle est conservée
         }
@@ -174,7 +181,7 @@ class AdminController extends Controller
     public function service(Request $r)
     {
         $d = $r->validate(['nom' => 'required|string|max:190', 'prix' => 'required', 'devise' => 'required|in:USD,CDF']);
-        Service::create(['nom' => $d['nom'], 'prix' => Erp::nombre($d['prix']), 'devise' => $d['devise']]);
+        Service::create(['nom' => $d['nom'], 'prix' => Erp::nombre($d['prix'], 'prix'), 'devise' => $d['devise']]);
 
         return back()->with('ok', 'Service ajouté au catalogue.');
     }
@@ -288,7 +295,7 @@ class AdminController extends Controller
         }
         Erp::journal('Modification des droits', 'permissions', null, $changes ? implode(' ; ', $changes) : 'aucun changement');
 
-        return back()->with('ok', $changes ? count($changes).' droit(s) modifié(s).' : 'Aucun changement.');
+        return back()->with('ok', $changes ? pluriel(count($changes), 'droit(s) modifié(s).') : 'Aucun changement.');
     }
 
     /**

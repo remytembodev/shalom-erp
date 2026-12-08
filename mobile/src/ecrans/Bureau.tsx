@@ -1,10 +1,12 @@
 // Fonctions du web reprises sur mobile : notifications, pipeline, opportunité, modification d'une fiche, factures
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { api, aujourdhui, fmt, jour } from '../api';
+import { api, aujourdhui, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
+import { Liste } from '../cadre';
+import { FactureResume , FactureDetail, Notification, OpportuniteDetail, Pipeline as PipelineApi, ProspectDetail, CompteTresorerie } from '../types';
 
 const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
 
@@ -17,8 +19,8 @@ function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string
 
 /** Notifications : retards, validations, relances, courriers à traiter. */
 export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirDemandes: () => void }) {
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get('/notifications'), []);
-  const groupes: [string, any[]][] = [];
+  const { donnees, erreur, charge } = useDonnees<Notification[]>(() => api.get('/notifications'), []);
+  const groupes: [string, Notification[]][] = [];
   for (const n of donnees ?? []) {
     const g = groupes.find((x) => x[0] === n.groupe);
     if (g) g[1].push(n); else groupes.push([n.groupe, [n]]);
@@ -38,7 +40,7 @@ export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirD
         <View key={groupe} style={{ marginBottom: 6 }}>
           <T style={{ fontSize: 12, fontFamily: P.texteGras, color: C.doux, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 8 }}>{groupe}</T>
           {items.map((n, i) => (
-            <Carte key={i} onPress={n.cible ? () => (n.cible.nom === 'demandes' ? ouvrirDemandes() : aller(n.cible as Ecran)) : undefined} accessibilityLabel={n.titre}
+            <Carte key={i} onPress={n.cible ? () => (n.cible?.nom === 'demandes' ? ouvrirDemandes() : aller(n.cible as Ecran)) : undefined} accessibilityLabel={n.titre}
               style={{ flexDirection: 'row', gap: 12, padding: 12, marginBottom: 8 }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n.ton === 'danger' ? C.dangerFond : C.alerteFond }}>
                 <Icone nom={ICONE_GROUPE[groupe] ?? 'bell'} taille={18} couleur={n.ton === 'danger' ? C.danger : C.alerte} />
@@ -59,21 +61,21 @@ export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirD
 
 /** Pipeline commercial par étape. */
 export function Pipeline({ aller, version }: { aller: Aller; version: number }) {
-  const { donnees, erreur, charge } = useDonnees<any>(() => api.get('/pipeline'), [version]);
+  const { donnees, erreur, charge } = useDonnees<PipelineApi>(() => api.get('/pipeline'), [version]);
   const [ouvertes, setOuvertes] = useState(true);
   if (!donnees) return charge ? <Chargement /> : <Message texte={erreur} />;
-  const etapes = donnees.etapes.filter((e: any) => ouvertes ? !['Gagné', 'Perdu'].includes(e.etape) : ['Gagné', 'Perdu'].includes(e.etape));
+  const etapes = donnees.etapes.filter((e) => ouvertes ? !['Gagné', 'Perdu'].includes(e.etape) : ['Gagné', 'Perdu'].includes(e.etape));
   return (
     <View>
       <Vues vues={[{ cle: 'o', libelle: 'En cours' }, { cle: 'c', libelle: 'Gagnées et perdues (60 j)' }]} valeur={ouvertes ? 'o' : 'c'} onChange={(v) => setOuvertes(v === 'o')} />
-      {etapes.map((e: any) => (
+      {etapes.map((e) => (
         <View key={e.etape} style={{ marginBottom: 8 }}>
           <View style={[s.ligne, { marginBottom: 8 }]}>
             <T style={{ fontFamily: P.titre, fontSize: 16 }}>{e.etape} <T style={{ color: C.texte2, fontSize: 14 }}>· {e.nombre}</T></T>
-            <T style={{ fontFamily: P.texteGras, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} $</T>
+            <T style={{ fontFamily: P.texteGras, fontVariant: ['tabular-nums'] }}>{fmt(e.valeur_usd)} USD</T>
           </View>
           {e.opportunites.length === 0 && <View style={{ marginBottom: 10 }}><Note>Aucune opportunité.</Note></View>}
-          {e.opportunites.map((o: any) => (
+          {e.opportunites.map((o) => (
             <Carte key={o.id} onPress={() => aller({ nom: 'opportunite', id: o.id })} accessibilityLabel={`${o.titre}, ${o.tiers}`} style={{ padding: 12, marginBottom: 8 }}>
               <T style={s.gras}>{o.titre}</T>
               <Note>{[o.tiers, `${fmt(o.montant)} ${o.devise}`, `${o.probabilite} %`, o.date_prevue && `prévue le ${jour(o.date_prevue)}`].filter(Boolean).join(' · ')}</Note>
@@ -88,14 +90,14 @@ export function Pipeline({ aller, version }: { aller: Aller; version: number }) 
 
 /** Fiche d'une opportunité et changement d'étape. */
 export function FicheOpportunite({ id, aller, onMessage }: { id: number; aller: Aller; onMessage: (m: string) => void }) {
-  const { donnees: o, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/opportunites/${id}`), [id]);
+  const { donnees: o, erreur, charge, recharger } = useDonnees<OpportuniteDetail>(() => api.get(`/opportunites/${id}`), [id]);
   const [etape, setEtape] = useState<string | null>(null);
   const [motif, setMotif] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   async function changer() {
-    if (!etape || etape === o.etape) return;
+    if (!o || !etape || etape === o.etape) return;
     if (etape === 'Perdu' && !motif) { setErreurAction('Indiquez le motif de la perte.'); return; }
     setOccupe(true); setErreurAction(null);
     try {
@@ -140,14 +142,17 @@ export function FicheOpportunite({ id, aller, onMessage }: { id: number; aller: 
 // --- Modification d'une fiche prospect ---
 
 /** Modification d'une fiche client ou prospect. */
+type FormProspect = { type: string; nom: string; contact: string; telephone: string; email: string; adresse: string; secteur: string; origine: string | null };
+
 export function ModifierProspect({ id, origines, onTermine }: { id: number; origines: string[]; onTermine: (m: string) => void }) {
-  const { donnees: t, erreur, charge } = useDonnees<any>(() => api.get(`/prospects/${id}`), [id]);
-  const [f, setF] = useState<any>(null);
+  const { donnees: t, erreur, charge } = useDonnees<ProspectDetail>(() => api.get(`/prospects/${id}`), [id]);
+  // Champs de la fiche en cours de modification (null : valeurs du serveur)
+  const [f, setF] = useState<FormProspect | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   if (!t) return charge ? <Chargement /> : <Message texte={erreur} />;
-  const v = f ?? { type: t.type, nom: t.nom ?? '', contact: t.contact ?? '', telephone: t.telephone ?? '', email: t.email ?? '', adresse: t.adresse ?? '', secteur: t.secteur ?? '', origine: t.origine ?? null };
-  const maj = (cle: string) => (x: any) => setF({ ...v, [cle]: x });
+  const v: FormProspect = f ?? { type: t.type, nom: t.nom ?? '', contact: t.contact ?? '', telephone: t.telephone ?? '', email: t.email ?? '', adresse: t.adresse ?? '', secteur: t.secteur ?? '', origine: t.origine ?? null };
+  const maj = <K extends keyof FormProspect>(cle: K) => (x: FormProspect[K]) => setF({ ...v, [cle]: x });
 
   async function enregistrer() {
     if (!v.nom.trim()) { setErreurAction('Le nom est obligatoire.'); return; }
@@ -175,36 +180,35 @@ export function ModifierProspect({ id, origines, onTermine }: { id: number; orig
 
 // --- Factures ---
 
-const TON_FACTURE: Record<string, 'ok' | 'alerte' | 'danger' | 'neutre'> = { Payée: 'ok', Partielle: 'alerte', Impayée: 'neutre', Annulée: 'neutre' };
+const TON_FACTURE: Record<string, 'ok' | 'alerte' | 'danger' | 'neutre'> = { Payée: 'ok', 'Soldée par avoir': 'ok', Partielle: 'alerte', Impayée: 'neutre', Annulée: 'neutre' };
 
 /** Factures à encaisser, en retard ou toutes. */
 export function ListeFactures({ aller, version }: { aller: Aller; version: number }) {
   const [vue, setVue] = useState('impayees');
   const [q, setQ] = useState('');
   const [recherche, setRecherche] = useState('');
-  const { donnees, erreur, charge } = useDonnees<any[]>(() => api.get(`/factures?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
+  const { donnees, erreur, charge, recharger } = useDonnees<FactureResume[]>(() => api.get(`/factures?vue=${vue}&q=${encodeURIComponent(recherche)}`), [vue, recherche, version]);
   return (
-    <View>
-      <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou client" libelle="Rechercher une facture" />
-      <Vues vues={[{ cle: 'impayees', libelle: 'À encaisser' }, { cle: 'retard', libelle: 'En retard' }, { cle: 'toutes', libelle: 'Toutes' }]} valeur={vue} onChange={setVue} />
-      <Message texte={erreur} />
-      {charge && !donnees && <Chargement />}
-      {donnees?.length === 0 && <Note>Aucune facture.</Note>}
-      {donnees?.map((f) => (
-        <Carte key={f.id} onPress={() => aller({ nom: 'facture', id: f.id })} accessibilityLabel={`Facture ${f.numero}, ${f.client}`}>
+    <Liste donnees={donnees} charge={charge} recharger={recharger} vide="Aucune facture."
+      entete={<>
+        <BarreRecherche valeur={q} onChange={setQ} onLancer={setRecherche} placeholder="Numéro ou client" libelle="Rechercher une facture" />
+        <Vues vues={[{ cle: 'impayees', libelle: 'À encaisser' }, { cle: 'retard', libelle: 'En retard' }, { cle: 'toutes', libelle: 'Toutes' }]} valeur={vue} onChange={setVue} />
+        <Message texte={erreur} />
+      </>}
+      rendu={(f) => (
+        <Carte onPress={() => aller({ nom: 'facture', id: f.id })} accessibilityLabel={`Facture ${f.numero}, ${f.client}`}>
           <View style={s.ligne}><T style={s.gras}>{f.numero}</T><Badge ton={f.retard ? 'danger' : TON_FACTURE[f.statut] ?? 'neutre'} texte={f.retard ? 'En retard' : f.statut} /></View>
           <T>{f.client}</T>
           <Note>Reste {fmt(f.reste, f.devise)} sur {fmt(f.total, f.devise)}{f.echeance ? ` · échéance ${jour(f.echeance)}` : ''}</Note>
         </Carte>
-      ))}
-    </View>
+      )} />
   );
 }
 
 /** Fiche d'une facture et enregistrement d'un encaissement. */
 export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: string) => void }) {
-  const { donnees: f, erreur, charge, recharger } = useDonnees<any>(() => api.get(`/factures/${id}`), [id]);
-  const { donnees: comptes } = useDonnees<any[]>(() => (f?.encaissable ? api.get('/comptes') : Promise.resolve([])), [f?.encaissable]);
+  const { donnees: f, erreur, charge, recharger } = useDonnees<FactureDetail>(() => api.get(`/factures/${id}`), [id]);
+  const { donnees: comptes } = useDonnees<CompteTresorerie[]>(() => (f?.encaissable ? api.get('/comptes') : Promise.resolve([])), [f?.encaissable]);
   const [compte, setCompte] = useState<number | null>(null);
   const [montant, setMontant] = useState('');
   const [mode, setMode] = useState<string | null>(null);
@@ -213,9 +217,11 @@ export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: str
 
   async function encaisser() {
     if (!compte) { setErreurAction('Choisissez le compte qui reçoit le paiement.'); return; }
+    const lu = lireNombre(montant);
+    if (lu.erreur !== undefined) { setErreurAction(lu.erreur); return; }
     setOccupe(true); setErreurAction(null);
     try {
-      const r = await api.post(`/factures/${id}/paiements`, { compte_id: compte, montant: montant.trim() || String(f.reste), date: aujourdhui(), ...(mode ? { mode } : {}) });
+      const r = await api.post(`/factures/${id}/paiements`, { compte_id: compte, montant: montant.trim() || String(f?.reste ?? ''), date: aujourdhui(), ...(mode ? { mode } : {}) });
       onMessage(r.message); setMontant(''); await recharger();
     } catch (e) { setErreurAction(e instanceof Error ? e.message : 'Paiement impossible.'); }
     finally { setOccupe(false); }
@@ -246,17 +252,17 @@ export function FicheFacture({ id, onMessage }: { id: number; onMessage: (m: str
       )}
       <Carte>
         <Titre>Détail</Titre>
-        {f.lignes.map((l: any, i: number) => (
+        {f.lignes.map((l, i) => (
           <View key={i} style={[s.ligne, { paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }]}>
             <T style={{ flex: 1 }}>{l.designation} <T style={{ color: C.texte2 }}>× {String(l.quantite).replace('.', ',')}</T></T>
-            <T style={{ fontVariant: ['tabular-nums'] }}>{fmt(l.prix * l.quantite)}</T>
+            <T style={{ fontVariant: ['tabular-nums'] }}>{fmt(Number(l.prix) * Number(l.quantite))}</T>
           </View>
         ))}
       </Carte>
       <Carte>
         <Titre>Paiements reçus</Titre>
         {f.paiements.length === 0 && <Note>Aucun paiement pour l'instant.</Note>}
-        {f.paiements.map((p: any, i: number) => <Note key={i}>{jour(p.date)} · {fmt(p.montant, p.devise)} · {p.compte}{p.mode ? ` · ${p.mode}` : ''}</Note>)}
+        {f.paiements.map((p, i) => <Note key={i}>{jour(p.date)} · {fmt(p.montant, p.devise)} · {p.compte}{p.mode ? ` · ${p.mode}` : ''}</Note>)}
       </Carte>
     </View>
   );

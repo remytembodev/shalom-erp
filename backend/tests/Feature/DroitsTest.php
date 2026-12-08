@@ -202,7 +202,7 @@ class DroitsTest extends TestCase
         $this->actingAs($financier2)->post('/demandes/'.Demande::firstOrFail()->id.'/payer', ['compte_id' => $caisse->id])->assertSessionHasNoErrors();
 
         $lignes = EnvoyerRappels::sortiesDirectes();
-        $this->assertSame('2 décaissement(s) pour 65,00 USD, dont 1 sans pièce justificative', $lignes[0]);
+        $this->assertSame('2 décaissements pour 65,00 USD, dont 1 sans pièce justificative', $lignes[0]);
         $this->assertStringContainsString('Carburant', $lignes[1]);
         $this->assertStringContainsString('saisi par '.$financier->name, $lignes[1]);
         $this->assertStringContainsString('(daté du '.today()->subDays(5)->format('d/m/Y').') · SANS PIÈCE', $lignes[2]);

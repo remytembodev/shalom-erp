@@ -115,7 +115,7 @@ class DeuxFacteurs
             if (Hash::check($normalise, $hache)) {
                 unset($secours[$i]);
                 $u->forceFill(['deux_facteurs_secours' => encrypt(json_encode(array_values($secours)))])->save();
-                Erp::journal('Connexion avec un code de secours', 'utilisateur', $u->id, count($secours).' code(s) de secours restant(s)');
+                Erp::journal('Connexion avec un code de secours', 'utilisateur', $u->id, pluriel(count($secours), 'code(s) de secours restant(s)'));
 
                 return true;
             }

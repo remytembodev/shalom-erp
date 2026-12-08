@@ -9,6 +9,8 @@ use App\Models\Tiers;
 use App\Support\Erp;
 use App\Support\Maintenance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -45,8 +47,7 @@ class ParcController extends Controller
         $d = $r->validate(self::reglesContrat());
         $d['montant'] = Erp::nombre($d['montant'] ?? 0);
         $d['prochaine_visite'] ??= $d['date_debut'];
-        $d['reference'] = Erp::numero('CM');
-        $c = ContratMaintenance::create($d);
+        $c = DB::transaction(fn () => ContratMaintenance::create($d + ['reference' => Erp::numero('CM', $d['date_debut'] ?? null)]));
         Tiers::whereKey($c->tiers_id)->where('type', 'prospect')->update(['type' => 'client']);
         Erp::journal('Nouveau contrat de maintenance', 'contrat', $c->id, "{$c->reference} · {$c->objet}");
 
@@ -56,7 +57,7 @@ class ParcController extends Controller
     /** Fiche d'un contrat. GET /maintenance/contrats/{contrat} */
     public function contrat(Request $r, ContratMaintenance $contrat)
     {
-        abort_unless($contrat->visiblePar($r->user()), 403);
+        Gate::authorize('view', $contrat);
         $contrat->load(['tiers', 'technicien', 'equipements', 'factures']);
         $interventions = $contrat->interventions()->with('technicien')->orderByDesc('id')->limit(30)->get();
         $libres = Equipement::where('tiers_id', $contrat->tiers_id)->whereNull('contrat_id')->where('statut', '!=', 'Retiré')->orderBy('designation')->get();
@@ -68,7 +69,7 @@ class ParcController extends Controller
     /** Modifie un contrat (dont suspension ou fin). POST /maintenance/contrats/{contrat} */
     public function modifierContrat(Request $r, ContratMaintenance $contrat)
     {
-        abort_unless($contrat->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $contrat);
         $d = $r->validate(array_merge(self::reglesContrat(), ['tiers_id' => 'prohibited', 'statut' => ['required', Rule::in(ContratMaintenance::STATUTS)]]));
         $d['montant'] = Erp::nombre($d['montant'] ?? 0);
         $contrat->update($d);
@@ -79,20 +80,20 @@ class ParcController extends Controller
     /** Rattache ou détache des équipements du client à ce contrat. POST /maintenance/contrats/{contrat}/equipements */
     public function couvrir(Request $r, ContratMaintenance $contrat)
     {
-        abort_unless($contrat->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $contrat);
         $d = $r->validate(['ajouter' => 'nullable|array', 'ajouter.*' => 'integer', 'retirer' => 'nullable|integer']);
         if (! empty($d['retirer'])) {
             Equipement::whereKey($d['retirer'])->where('contrat_id', $contrat->id)->update(['contrat_id' => null]);
         }
         $n = Equipement::whereIn('id', $d['ajouter'] ?? [])->where('tiers_id', $contrat->tiers_id)->update(['contrat_id' => $contrat->id]);
 
-        return back()->with('ok', ! empty($d['retirer']) ? 'Équipement retiré du contrat.' : "{$n} équipement(s) ajouté(s) au contrat.");
+        return back()->with('ok', ! empty($d['retirer']) ? 'Équipement retiré du contrat.' : pluriel($n, 'équipement(s) ajouté(s) au contrat.'));
     }
 
     /** Crée tout de suite la prochaine visite préventive (sans attendre la tâche du matin). POST /maintenance/contrats/{contrat}/visite */
     public function planifierVisite(Request $r, ContratMaintenance $contrat)
     {
-        abort_unless($contrat->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $contrat);
         abort_unless($contrat->enVigueur(), 422, "Ce contrat n'est pas en vigueur.");
         abort_if($contrat->interventions()->where('type', 'preventive')->whereIn('statut', Intervention::OUVERTES)->exists(), 422, 'Une visite préventive est déjà prévue pour ce contrat.');
         $i = Maintenance::creer(['tiers_id' => $contrat->tiers_id, 'contrat_id' => $contrat->id, 'type' => 'preventive',
@@ -105,7 +106,7 @@ class ParcController extends Controller
     /** Renouvelle le contrat pour une durée égale à celle d'origine. POST /maintenance/contrats/{contrat}/renouveler */
     public function renouveler(Request $r, ContratMaintenance $contrat)
     {
-        abort_unless($contrat->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $contrat);
         Maintenance::renouveler($contrat);
 
         return back()->with('ok', "Contrat {$contrat->reference} renouvelé jusqu'au {$contrat->date_fin->format('d/m/Y')}.");
@@ -152,7 +153,7 @@ class ParcController extends Controller
     /** Fiche d'un équipement et son historique. GET /maintenance/equipements/{equipement} */
     public function equipement(Request $r, Equipement $equipement)
     {
-        abort_unless($equipement->visiblePar($r->user()), 403);
+        Gate::authorize('view', $equipement);
         $equipement->load(['tiers', 'contrat', 'projet', 'interventions.technicien']);
 
         return view('maintenance.equipement', ['e' => $equipement, 'modifiable' => $r->user()->peut('maintenance', 'w'),
@@ -162,7 +163,7 @@ class ParcController extends Controller
     /** Modifie un équipement. POST /maintenance/equipements/{equipement} */
     public function modifierEquipement(Request $r, Equipement $equipement)
     {
-        abort_unless($equipement->visiblePar($r->user()), 403);
+        Gate::authorize('view', $equipement);
         $d = $r->validate(self::reglesEquipement() + ['statut' => ['required', Rule::in(Equipement::STATUTS)], 'contrat_id' => 'nullable|exists:contrats_maintenance,id']);
         if (! empty($d['contrat_id']) && ContratMaintenance::find($d['contrat_id'])->tiers_id !== $equipement->tiers_id) {
             return back()->withErrors(['contrat_id' => "Ce contrat n'est pas celui de ce client."]);

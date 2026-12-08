@@ -36,7 +36,7 @@
   <table class="matrice-droits">
     <thead><tr>
       <th style="min-width:260px">Module</th>
-      @foreach ($roles as $cle => $libelle)<th>{{ $libelle }}<small>{{ $nombre($cle) }} actif(s)</small></th>@endforeach
+      @foreach ($roles as $cle => $libelle)<th>{{ $libelle }}<small>{{ pluriel($nombre($cle), 'actif(s)') }}</small></th>@endforeach
     </tr></thead>
     <tbody>
     @foreach (P::MODULES as $module => [$titre, $aide, $type, $avecPortee])

@@ -8,6 +8,7 @@ use App\Models\Intervention;
 use App\Models\User;
 use App\Support\Maintenance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -88,7 +89,7 @@ class InterventionController extends Controller
      */
     public function show(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->visiblePar($r->user()), 403);
+        Gate::authorize('view', $intervention);
         $intervention->load(['tiers', 'equipement.interventions', 'contrat', 'technicien', 'auteur', 'photos.user']);
 
         return view('maintenance.intervention', ['i' => $intervention, 'techniciens' => self::techniciens(), 'facture' => $intervention->facture]);
@@ -100,7 +101,7 @@ class InterventionController extends Controller
      */
     public function update(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->modifiablePar($r->user()), 403);
+        Gate::authorize('update', $intervention);
         abort_unless($intervention->ouverte(), 422, 'Cette intervention est close.');
         $d = $r->validate([
             'titre' => 'required|string|max:190', 'description' => 'nullable|string|max:3000', 'priorite' => ['required', Rule::in(Intervention::PRIORITES)],
@@ -128,7 +129,7 @@ class InterventionController extends Controller
     /** Arrivée sur site. POST /interventions/{intervention}/demarrer */
     public function demarrer(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $intervention);
         Maintenance::demarrer($intervention);
 
         return back()->with('ok', 'Intervention démarrée.');
@@ -137,7 +138,7 @@ class InterventionController extends Controller
     /** Rapport et fin de l'intervention. POST /interventions/{intervention}/terminer */
     public function terminer(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->saisissablePar($r->user()), 403);
+        Gate::authorize('saisir', $intervention);
         $d = $r->validate(['rapport' => 'required|string|max:5000', 'etat_equipement' => ['nullable', Rule::in(Equipement::STATUTS)]],
             ['rapport.required' => 'Décrivez le travail réalisé avant de terminer.']);
         Maintenance::terminer($intervention, $d['rapport'], $d['etat_equipement'] ?? null);
@@ -205,7 +206,7 @@ class InterventionController extends Controller
     /** Bon d'intervention PDF. GET /interventions/{intervention}/bon */
     public function bon(Request $r, Intervention $intervention)
     {
-        abort_unless($intervention->visiblePar($r->user()), 403);
+        Gate::authorize('view', $intervention);
 
         return response(Maintenance::bonPdf($intervention), 200, ['Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="bon-intervention-'.$intervention->numero.'.pdf"']);

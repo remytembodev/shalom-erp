@@ -60,7 +60,7 @@ class EnvoyerRappels extends Command
                 $blocs['Décaissements directs depuis hier'] = $controle;
             }
             if ($u->peut('valider') && ($n = Demande::where('statut', 'En attente')->count())) {
-                $blocs['Validation'] = ["{$n} demande(s) de dépense en attente de votre décision"];
+                $blocs['Validation'] = [pluriel($n, 'demande(s) de dépense en attente de votre décision')];
             }
 
             if (! $blocs) {
@@ -80,8 +80,8 @@ class EnvoyerRappels extends Command
             }
         }
         if (! $this->option('apercu')) {
-            $this->info("{$envoyes} récapitulatif(s) envoyé(s).");
-            Erp::journal('Envoi des récapitulatifs quotidiens', null, null, "{$envoyes} destinataire(s)");
+            $this->info(pluriel($envoyes, 'récapitulatif(s) envoyé(s).'));
+            Erp::journal('Envoi des récapitulatifs quotidiens', null, null, pluriel($envoyes, 'destinataire(s)'));
         }
 
         return self::SUCCESS;
@@ -108,7 +108,7 @@ class EnvoyerRappels extends Command
             $b['Contrats de maintenance à renouveler'] = $m['contrats_fin']->map(fn ($c) => "{$c->reference} · {$c->tiers->nom} : ".($c->echu() ? 'échu le ' : 'échéance le ').$c->date_fin->format('d/m/Y'))->all();
         }
         if ($m['a_facturer']->isNotEmpty()) {
-            $b['Contrats de maintenance à facturer'] = $m['a_facturer']->map(fn ($c) => "{$c->reference} · {$c->tiers->nom} : ".$c->periodesAFacturer().' période(s)')->all();
+            $b['Contrats de maintenance à facturer'] = $m['a_facturer']->map(fn ($c) => "{$c->reference} · {$c->tiers->nom} : ".pluriel($c->periodesAFacturer(), 'période(s)'))->all();
         }
 
         return $b;
@@ -118,7 +118,7 @@ class EnvoyerRappels extends Command
     private function blocsFinance(): array
     {
         $b = [];
-        $retards = Facture::with('tiers')->where('annulee', false)->where('echeance', '<', today())->get()->filter(fn ($f) => $f->reste() > 0.005);
+        $retards = Facture::with('tiers')->aEncaisser()->where('echeance', '<', today())->get();
         if ($retards->isNotEmpty()) {
             $b['Factures en retard'] = $retards->map(fn ($f) => "{$f->numero} — {$f->tiers->nom} : ".Erp::fmt($f->reste(), $f->devise).' (échue le '.$f->echeance->format('d/m/Y').')')->values()->all();
         }
@@ -132,7 +132,7 @@ class EnvoyerRappels extends Command
         }
         $aDecaisser = Demande::where('statut', 'Approuvée')->count();
         if ($aDecaisser) {
-            $b['Dépenses approuvées à décaisser'] = ["{$aDecaisser} demande(s)"];
+            $b['Dépenses approuvées à décaisser'] = [pluriel($aDecaisser, 'demande(s)')];
         }
 
         return $b;
@@ -158,7 +158,7 @@ class EnvoyerRappels extends Command
             .($o->justificatif ? '' : ' · SANS PIÈCE'))->all();
         $sans = $ops->whereNull('justificatif')->count();
         $total = round($ops->sum('montant_usd'), 2);
-        array_unshift($lignes, $ops->count().' décaissement(s) pour '.Erp::fmt($total, 'USD').($sans ? ", dont {$sans} sans pièce justificative" : ', tous justifiés'));
+        array_unshift($lignes, pluriel($ops->count(), 'décaissement(s)').' pour '.Erp::fmt($total, 'USD').($sans ? ", dont {$sans} sans pièce justificative" : ', tous justifiés'));
 
         return $lignes;
     }

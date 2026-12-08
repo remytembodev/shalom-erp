@@ -8,6 +8,7 @@ use App\Models\ReleveLigne;
 use App\Support\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /** Rapprochement bancaire : import du relevé, association automatique puis pointage manuel. */
 class RapprochementController extends Controller
@@ -58,7 +59,15 @@ class RapprochementController extends Controller
 
                 continue;
             }
-            $montant = count($c) >= 4 && (($c[2] ?? '') !== '' || ($c[3] ?? '') !== '') ? Erp::nombre($c[3] ?? 0) - abs(Erp::nombre($c[2] ?? 0)) : Erp::nombre($c[2] ?? 0);
+            // Relevé bancaire : point décimal fréquent (« 1.500 » = 1,5) ; une ligne illisible est ignorée, pas tout le fichier
+            try {
+                $montant = count($c) >= 4 && (($c[2] ?? '') !== '' || ($c[3] ?? '') !== '')
+                    ? Erp::nombre($c[3] ?? 0, 'fichier', false) - abs(Erp::nombre($c[2] ?? 0, 'fichier', false)) : Erp::nombre($c[2] ?? 0, 'fichier', false);
+            } catch (ValidationException) {
+                $ignorees++;
+
+                continue;
+            }
             if (abs($montant) < 0.005) {
                 $ignorees++;
 
@@ -76,7 +85,7 @@ class RapprochementController extends Controller
         $associees = $this->associerAuto((int) $d['compte_id']);
         Erp::journal('Import de relevé bancaire', 'compte', (int) $d['compte_id'], "{$ajoutees} lignes, {$associees} rapprochées automatiquement");
 
-        return redirect('/tresorerie/rapprochement?compte='.$d['compte_id'])->with('ok', "{$ajoutees} ligne(s) importée(s), {$ignorees} ignorée(s), {$associees} rapprochée(s) automatiquement.");
+        return redirect('/tresorerie/rapprochement?compte='.$d['compte_id'])->with('ok', pluriel($ajoutees, 'ligne(s) importée(s)').', '.pluriel($ignorees, 'ignorée(s)').', '.pluriel($associees, 'rapprochée(s) automatiquement.'));
     }
 
     /** Lit une date de relevé dans les formats courants (jj/mm/aaaa, aaaa-mm-jj…). */

@@ -10,15 +10,23 @@
 </div>
 @if ($fin['alerte'] === 'depasse')<div class="message danger">Le budget du projet est dépassé : {{ fmt($fin['depenses'], $p->devise) }} dépensés pour {{ fmt($fin['budget'], $p->devise) }} prévus.</div>
 @elseif ($fin['alerte'])<div class="message alerte">80 % du budget est consommé : {{ fmt($fin['depenses'], $p->devise) }} sur {{ fmt($fin['budget'], $p->devise) }}.</div>@endif
-@if ($retards->isNotEmpty())<div class="message alerte">{{ $retards->count() }} tâche(s) en retard : {{ $retards->pluck('titre')->take(4)->implode(', ') }}</div>@endif
+@if ($retards->isNotEmpty())<div class="message alerte">{{ $retards->count() }} {{ $retards->count() > 1 ? 'tâches' : 'tâche' }} en retard : {{ $retards->pluck('titre')->unique()->take(4)->implode(', ') }}{{ $retards->pluck('titre')->unique()->count() > 4 ? '…' : '' }}</div>@endif
 
 @if ($voirFinances)
 <div class="grille">
   <div class="carte"><div class="etiquette">Contrat</div><div class="chiffre">{{ fmt($p->montant) }} <small>{{ $p->devise }}</small></div></div>
   <div class="carte"><div class="etiquette">Facturé</div><div class="chiffre">{{ fmt($fin['facture']) }} <small>{{ $p->devise }}</small></div></div>
   <div class="carte"><div class="etiquette">Encaissé</div><div class="chiffre">{{ fmt($fin['encaisse']) }} <small>{{ $p->devise }}</small></div></div>
-  <div class="carte"><div class="etiquette">Dépenses</div><div class="chiffre">{{ fmt($fin['depenses']) }} <small>{{ $p->devise }}</small></div><div class="note">Budget : {{ fmt($fin['budget']) }}</div></div>
-  <div class="carte"><div class="etiquette">Marge (facturé − dépenses)</div><div class="chiffre">{{ fmt($fin['marge']) }} <small>{{ $p->devise }}</small></div></div>
+  <div class="carte"><div class="etiquette">Coûts engagés</div><div class="chiffre">{{ fmt($fin['couts']) }} <small>{{ $p->devise }}</small></div>
+    <div class="note">Décaissé {{ fmt($fin['depenses']) }}@if ($fin['a_payer'] > 0) · à payer {{ fmt($fin['a_payer']) }}@endif · budget {{ $fin['budget'] > 0 ? fmt($fin['budget']) : 'non saisi' }}</div></div>
+  <div class="carte"><div class="etiquette">Marge prévue</div>
+    @if ($fin['marge_prevue'] !== null)<div class="chiffre {{ $fin['marge_prevue'] < 0 ? 'negatif' : '' }}">{{ fmt($fin['marge_prevue']) }} <small>{{ $p->devise }}</small></div>
+      <div class="note">contrat − budget @if ($p->montant > 0) · {{ round(100 * $fin['marge_prevue'] / $p->montant) }} %@endif</div>
+    @else<div class="chiffre">—</div><div class="note">Saisissez le budget pour la calculer</div>@endif</div>
+  <div class="carte"><div class="etiquette">Marge estimée à la fin</div><div class="chiffre {{ $fin['marge_finale'] < 0 ? 'negatif' : '' }}">{{ fmt($fin['marge_finale']) }} <small>{{ $p->devise }}</small></div>
+    <div class="note">{{ $fin['couts'] > $fin['budget'] ? 'contrat − coûts engagés (budget dépassé)' : 'contrat − budget, tant que les coûts restent dans le budget' }}</div></div>
+  <div class="carte"><div class="etiquette">Résultat à date</div><div class="chiffre {{ $fin['resultat'] < 0 ? 'negatif' : '' }}">{{ fmt($fin['resultat']) }} <small>{{ $p->devise }}</small></div>
+    <div class="note">facturé − coûts engagés, à lire avec l'avancement ({{ $p->avancement() }} %)</div></div>
 </div>
 @endif
 
@@ -59,7 +67,7 @@
           <span class="note">· {{ $t->responsable?->name ?? 'non attribuée' }}{{ $t->echeance ? ' · '.jour($t->echeance) : '' }}</span>
           @if ($t->enRetard())<span class="badge danger">En retard</span>@endif @if ($t->bloquee())<span class="badge">En attente d'une autre tâche</span>@endif @if ($t->priorite === 'Haute')<span class="badge alerte">Priorité haute</span>@endif</span>
         @if ($modifiable || $t->responsable_id === $u->id)
-        <select name="statut" style="width:auto">@foreach (\App\Models\Tache::STATUTS as $s)<option @selected($t->statut === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair petit">OK</button>
+        <select name="statut" style="width:auto" data-enregistrer aria-label="Statut de « {{ $t->titre }} »">@foreach (\App\Models\Tache::STATUTS as $s)<option @selected($t->statut === $s)>{{ $s }}</option>@endforeach</select><noscript><button class="btn clair petit">Enregistrer</button></noscript>
         @else <span class="badge {{ $t->statut === 'Terminé' ? 'ok' : '' }}">{{ $t->statut }}</span>
         @endif
       </form>

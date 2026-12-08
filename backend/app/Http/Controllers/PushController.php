@@ -57,7 +57,7 @@ class PushController extends Controller
         $n = Push::envoyer($r->user(), 'Notification d\'essai', 'Les notifications push fonctionnent sur cet appareil.', '/securite');
 
         return $r->expectsJson() ? response()->json(['appareils' => $n])
-            : back()->with('ok', $n ? "Notification d'essai envoyée à {$n} appareil(s)." : "Aucun appareil n'a reçu la notification : activez-les d'abord sur ce navigateur ou dans l'application.");
+            : back()->with('ok', $n ? "Notification d'essai envoyée à ".pluriel($n, 'appareil(s).') : "Aucun appareil n'a reçu la notification : activez-les d'abord sur ce navigateur ou dans l'application.");
     }
 
     /** Enregistre le téléphone (jeton Expo). POST /api/notifications/appareil */

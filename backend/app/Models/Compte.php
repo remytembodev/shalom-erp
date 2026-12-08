@@ -26,6 +26,20 @@ class Compte extends Model
         return $this->hasMany(Operation::class);
     }
 
+    /** Clôtures de caisse du compte. */
+    public function clotures()
+    {
+        return $this->hasMany(Cloture::class);
+    }
+
+    /** Date (aaaa-mm-jj) de la dernière clôture en vigueur : le compte est arrêté jusqu'à ce jour inclus. */
+    public function clotureLe(): ?string
+    {
+        $d = $this->clotures()->where('annulee', false)->max('date');
+
+        return $d ? substr((string) $d, 0, 10) : null;
+    }
+
     /** Solde réel : solde d'ouverture + entrées − sorties (les annulations se compensent). */
     public function solde(?string $jusqua = null): float
     {

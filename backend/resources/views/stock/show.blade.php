@@ -52,7 +52,7 @@
     @forelse ($parProjet as $x)
       <p style="display:flex;justify-content:space-between;gap:12px;margin:0 0 10px">
         <span>@if ($x['projet'])<a href="/projets/{{ $x['projet']->id }}">{{ $x['projet']->nom }}</a>@else Projet supprimé @endif</span>
-        <span class="note" style="white-space:nowrap">{{ \App\Support\Stock::qte($x['quantite']) }} {{ $a->unite }}@if ($couts) · <b>{{ fmt($x['valeur']) }} $</b>@endif</span>
+        <span class="note" style="white-space:nowrap">{{ \App\Support\Stock::qte($x['quantite']) }} {{ $a->unite }}@if ($couts) · <b>{{ fmt($x['valeur']) }} USD</b>@endif</span>
       </p>
     @empty
       <x-vide icone="mallette" titre="Aucune sortie vers un projet" texte="Les sorties liées à un projet apparaîtront ici, avec leur valeur." />

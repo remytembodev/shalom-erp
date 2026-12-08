@@ -226,11 +226,6 @@ table.cal td.auj .num { display: inline-flex; width: 24px; height: 24px; border-
 .print-seul { display: none; }
 
 @media (max-width: 900px) {
-  .menu { flex: 1 1 100%; padding: 12px; gap: 6px; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .menu .logo { width: 100%; } .menu .logo img { width: 140px; }
-  .menu .groupe { flex-direction: row; flex-wrap: wrap; gap: 2px; } .menu .titre { display: none; }
-  .menu a.lien { min-height: 40px; padding: 6px 10px; font-size: .85rem; }
-  .menu .moi { margin: 6px 0 0; width: 100%; }
   .haut-page { padding: 12px 16px; }
   main { padding: 20px 16px 48px; }
   .deux { grid-template-columns: minmax(0, 1fr); }
@@ -285,6 +280,8 @@ main:focus { outline: none; }
 .menu a.lien .texte { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Menu réduit (icônes seules) */
+/* Menu réduit aux icônes : grand écran seulement (sur téléphone, le menu est un tiroir) */
+@media (min-width: 901px) {
 .menu-reduit .menu { flex-basis: 76px; padding: 18px 10px; }
 .menu-reduit .menu .logo img:not(.logo-court) { display: none; } .menu-reduit .menu .logo .logo-court { display: block; }
 .menu-reduit .menu-tete { flex-direction: column; padding: 0; gap: 12px; }
@@ -295,6 +292,7 @@ main:focus { outline: none; }
 .menu-reduit .menu a.lien .texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .menu-reduit .menu .pastille { position: absolute; top: 2px; right: 6px; min-width: 18px; height: 18px; font-size: .66rem; }
 .menu-reduit .btn-replier svg { transform: scaleX(-1); }
+}
 
 /* Barre du haut */
 .haut-page { position: sticky; top: 0; z-index: 20; min-height: 68px; padding: 12px 32px; }
@@ -530,17 +528,7 @@ dialog.palette form { margin: 0; }
 .carte > h2:first-child { margin-top: 0; }
 
 @media (max-width: 900px) {
-  /* Sur téléphone : logo puis une rangée de liens qui défile horizontalement */
-  .menu, .menu-reduit .menu { flex: 1 1 100%; min-width: 0; position: static; height: auto; padding: 10px 12px; gap: 8px; flex-direction: row; flex-wrap: nowrap; align-items: center; overflow-x: auto; scrollbar-width: none; }
-  .menu-tete { flex-shrink: 0; padding: 0 6px 0 0; } .btn-replier { display: none; }
-  .menu .logo img, .menu-reduit .menu .logo img:not(.logo-court) { display: block; width: 112px; } .menu .logo .logo-court, .menu-reduit .menu .logo .logo-court { display: none; }
-  .menu .groupe { flex-direction: row; flex-shrink: 0; } .menu .groupe .titre { display: none; }
-  .menu .liens, .menu .titre[aria-expanded="false"] + .liens { display: flex; flex-direction: row; flex-wrap: nowrap; }
-  .menu a.lien { white-space: nowrap; min-height: 40px; padding: 6px 10px; box-shadow: none !important; }
-  .menu-reduit .menu .groupe + .groupe { border: 0; padding: 0; }
-  .menu-reduit .menu a.lien { padding: 6px 10px; }
   .haut-page { flex-wrap: nowrap; gap: 8px; } .haut-page .rech { flex: 1 1 0; min-width: 0; }
-  .menu-reduit .menu { flex-basis: 100%; } .menu-reduit .menu a.lien .texte { position: static; width: auto; height: auto; clip: auto; }
   .haut-page { position: static; padding: 10px 16px; }
   .haut-page .rech kbd, .compte .moi .qui, .separateur { display: none; }
   .deroulant-panneau { position: fixed; left: 12px; right: 12px; top: 70px; width: auto; }
@@ -692,3 +680,152 @@ table.lignes .btn-retirer:hover, table.lignes .btn-retirer:focus-visible { color
 .totaux-lignes dt { color: var(--texte-2); }
 .totaux-lignes dd { margin: 0; text-align: right; }
 .totaux-lignes .fort { font-weight: 700; font-size: 1.05rem; color: var(--texte); }
+
+/* Aperçu de la lecture d'un nombre saisi (montant compris / saisie ambiguë) */
+small.lu { display: block; margin-top: 4px; font-size: .8rem; color: var(--doux); font-variant-numeric: tabular-nums; }
+small.lu.erreur { color: var(--danger); font-weight: 600; }
+input.invalide { border-color: var(--danger) !important; }
+
+/* ---------- Téléphone et petite tablette ---------- */
+/* Menu en tiroir : ouvert par le bouton ☰ de l'en-tête, fermé par le voile, Échap ou un lien */
+.btn-menu, .voile-menu { display: none; }
+@media (max-width: 900px) {
+  .btn-menu { display: inline-flex; flex-shrink: 0; }
+  .contenu { flex-basis: 100%; }
+  .menu { position: fixed; z-index: 90; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: 100dvh; flex: none;
+    padding: 16px 12px 24px; gap: 14px; overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  .menu-ouvert .menu { transform: none; visibility: visible; transition: transform .22s ease; box-shadow: 8px 0 40px rgba(11,31,58,.35); }
+  .menu .logo.marque-pilote img { width: 38px; height: 38px; }
+  .menu a.lien { min-height: 46px; }
+  .btn-replier { display: none; }
+  .voile-menu { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(11,31,58,.5); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .menu-ouvert .voile-menu { opacity: 1; pointer-events: auto; }
+  .menu-ouvert body { overflow: hidden; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .menu, .menu-ouvert .menu, .voile-menu { transition: none; } }
+
+/* Listes en cartes : sous 700 px, chaque ligne de tableau devient une carte lisible sans défilement horizontal.
+   Les libellés des colonnes sont recopiés sur chaque cellule par app.js (data-etiquette). */
+@media (max-width: 700px) {
+  table.en-cartes, table.en-cartes tbody, table.en-cartes tfoot { display: block; }
+  table.en-cartes thead { display: none; }
+  table.en-cartes tr { display: block; position: relative; padding: 12px 16px; border-bottom: 1px solid var(--trait); }
+  table.en-cartes tr[data-href] { cursor: pointer; }
+  table.en-cartes td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; font-size: .88rem; min-width: 0; }
+  table.en-cartes td::before { content: attr(data-etiquette); flex-shrink: 0; color: var(--doux); font-size: .78rem; font-weight: 600; text-align: left; }
+  table.en-cartes td:not([data-etiquette])::before, table.en-cartes td[data-etiquette=""]::before { content: none; }
+  /* Première cellule : titre de la carte */
+  table.en-cartes td:first-child { display: block; text-align: left; font-size: .95rem; padding: 0 44px 6px 0; }
+  table.en-cartes td:first-child::before { content: none; }
+  table.en-cartes td:empty { display: none; }
+  table.en-cartes td.actions-ligne { position: absolute; top: 8px; right: 8px; padding: 0; }
+  table.en-cartes td.actions-ligne::before { content: none; }
+  table.en-cartes tr[data-fixe] td { display: block; text-align: center; padding: 0; }
+  table.en-cartes tr[data-fixe] td::before { content: none; }
+  .carte.liste .defile { overflow-x: visible; }
+  .pied-liste { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
+}
+
+/* Montant négatif mis en évidence (marge, résultat) */
+.chiffre.negatif { color: var(--danger, #b3261e); }
+
+/* Tableau de bord : alertes regroupées en un seul bloc */
+.message.a-traiter { align-items: flex-start; }
+.message.a-traiter ul { margin: 6px 0 0; padding-left: 18px; }
+.message.a-traiter li { margin: 2px 0; }
+.etat-enregistrement { margin-left: 8px; font-size: .82rem; }
+
+/* ---------- Personnes : liste des utilisateurs (Administration) et page Ma sécurité ---------- */
+.personne { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.personne > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.personne b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; color: var(--texte); }
+.personne small { color: var(--doux); font-size: .8rem; overflow-wrap: anywhere; }
+.personne.grande .avatar { width: 52px; height: 52px; font-size: 1.05rem; }
+.entete .personne h1 { margin: 0; }
+.entete .personne small { font-size: .9rem; margin-top: 2px; }
+.avatar.eteint { background: var(--desactive); color: var(--desactive-texte); }
+
+.equipe-tete { padding: 18px 20px 14px; margin: 0; flex-wrap: wrap; }
+.equipe-tete .note { margin: 2px 0 0; }
+.equipe-alerte { margin: 0 20px 16px; }
+table.equipe tr.inactif td { color: var(--doux); }
+table.equipe tr.inactif .personne b { color: var(--texte-2); }
+table.equipe td.actions-ligne { width: auto; white-space: nowrap; }
+.statut-point { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; color: var(--doux); white-space: nowrap; }
+.statut-point::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--gris); }
+.statut-point.actif { color: var(--texte); }
+.statut-point.actif::before { background: var(--ok); }
+@media (max-width: 700px) {
+  .libelle-large { display: none; }
+  table.equipe td.actions-ligne .btn { width: 40px; padding: 0; }
+  table.equipe td:first-child { padding-right: 52px; }
+}
+
+/* Champs des panneaux : aide sous le champ, case à cocher avec explication, bloc séparé */
+label small.note { display: block; font-weight: 400; margin-top: 6px; }
+.choix { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 12px; font-weight: 400; background: #fff; cursor: pointer; }
+.choix:hover { border-color: var(--champ); }
+.choix:has(input:checked) { border-color: var(--bleu); background: var(--bleu-clair); }
+.choix:has(input:focus-visible) { outline: 3px solid var(--bleu); outline-offset: 2px; }
+.choix input[type=checkbox] { width: 18px; height: 18px; margin: 1px 0 0; flex-shrink: 0; }
+.choix b { display: block; font-weight: 600; font-size: .9rem; }
+.choix small { display: block; color: var(--doux); font-size: .8rem; margin-top: 2px; overflow-wrap: anywhere; }
+.choix-liste { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; min-width: 0; }
+.bloc-panneau { border-top: 1px solid var(--trait-fin); padding-top: 16px; }
+.bloc-panneau h3 { margin: 0 0 6px; font-size: .95rem; }
+.panneau-corps .bloc-panneau .note + .note { margin-top: 6px; }
+.bloc-panneau .btn { margin-top: 12px; }
+
+/* Ma sécurité : état du compte, puis une section par réglage (explication à gauche, action à droite) */
+.etats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 20px; }
+.etat { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #fff; border: 1px solid var(--trait); border-radius: var(--rayon); color: var(--texte); text-decoration: none; }
+.etat:hover { border-color: var(--champ); text-decoration: none; }
+.etat:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+.etat small { display: block; color: var(--doux); font-size: .78rem; }
+.etat b { display: block; font-family: var(--titres); font-size: .98rem; }
+.etat-icone { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--fond); color: var(--texte-2); }
+.etat.bon .etat-icone { background: var(--ok-fond); color: var(--ok); }
+.etat.mauvais { border-color: var(--alerte-bord); }
+.etat.mauvais .etat-icone { background: var(--alerte-fond); color: var(--alerte); }
+
+.reglage { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 32px; padding: 24px; scroll-margin-top: 80px; }
+.reglage-intro h2 { margin: 0 0 6px; }
+.reglage-intro p { margin: 0 0 12px; color: var(--texte-2); font-size: .88rem; line-height: 1.55; }
+.reglage-contenu { min-width: 0; margin: 0; }
+.reglage-contenu > :first-child { margin-top: 0; }
+.reglage-pied { margin: 16px 0 0; }
+.champ-telephone { max-width: 360px; }
+@media (max-width: 900px) { .reglage { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px; } }
+
+.etat-ligne { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; }
+.etat-ligne svg { color: var(--ok); flex-shrink: 0; margin-top: 2px; }
+.action-repliee { border-top: 1px solid var(--trait-fin); padding-top: 12px; margin-top: 12px; }
+.action-repliee summary { margin-bottom: 0; }
+.action-repliee[open] summary { margin-bottom: 8px; }
+.action-repliee .note { margin: 0 0 8px; }
+.action-repliee form.ligne { max-width: 480px; }
+
+ol.etapes-2fa { list-style: none; counter-reset: etape; margin: 0; padding: 0; display: grid; gap: 22px; }
+ol.etapes-2fa > li { counter-increment: etape; position: relative; padding-left: 44px; }
+ol.etapes-2fa > li::before { content: counter(etape); position: absolute; left: 0; top: -3px; width: 28px; height: 28px; border-radius: 50%; background: var(--bleu); color: #fff; font-family: var(--titres); font-weight: 700; font-size: .85rem; display: flex; align-items: center; justify-content: center; }
+ol.etapes-2fa > li:not(:last-child)::after { content: ''; position: absolute; left: 13.5px; top: 30px; bottom: -18px; width: 1px; background: var(--trait); }
+ol.etapes-2fa > li > b { display: block; margin-bottom: 4px; }
+ol.etapes-2fa > li > .note { display: block; }
+ol.etapes-2fa form.ligne { margin-top: 8px; max-width: 360px; }
+.qr-bloc { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.qr { display: inline-block; background: #fff; padding: 8px; border: 1px solid var(--trait); border-radius: 12px; line-height: 0; }
+.qr svg { max-width: 100%; height: auto; }
+.qr-bloc .note { flex: 1 1 200px; }
+code.cle { display: block; margin-top: 6px; padding: 8px 10px; background: var(--fond); border-radius: 8px; font-size: .92rem; letter-spacing: .04em; color: var(--texte); user-select: all; word-break: break-all; }
+
+.codes-secours { border: 2px solid var(--or); }
+ul.codes { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 32px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.1rem; }
+
+.essais { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--trait-fin); display: grid; gap: 12px; }
+.essais h3 { margin: 0; font-size: .95rem; }
+.essais .note { margin: 0 0 8px; }
+.essais form { margin: 0; }
+.essais .ligne { display: flex; gap: 8px; flex-wrap: wrap; }
+.reglage-contenu .champs { max-width: 640px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 600px) { .reglage-contenu .champs { grid-template-columns: minmax(0, 1fr); } }

@@ -1,7 +1,8 @@
 // Écran de connexion : empreinte digitale si elle est activée sur ce téléphone, sinon identifiant, mot de passe
 // et code 2FA si demandé (le serveur est fixe).
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { connecter, ErreurApi, SERVEUR, Session } from '../api';
 import { activerEmpreinte, compteEmpreinte, CompteEmpreinte, connecterAvecEmpreinte, empreinteDisponible } from '../empreinte';
@@ -75,8 +76,7 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bleu }} edges={['top']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+      <KeyboardAwareScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false} bottomOffset={24}>
           <View style={{ alignItems: 'center', paddingTop: 36, paddingBottom: 28, paddingHorizontal: 24, gap: 18 }}>
             <Image source={require('../../assets/pilote-symbole.png')} style={{ width: 104, height: 104 }} accessibilityLabel="Ekenge Pilote" />
             <T accessibilityRole="header" style={{ fontFamily: P.titreFort, fontSize: 26, color: '#fff', letterSpacing: 0.5 }}>Ekenge <T style={{ fontFamily: P.titreFort, fontSize: 26, color: C.or }}>Pilote</T></T>
@@ -131,8 +131,7 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
               <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Politique de confidentialité</T>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

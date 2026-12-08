@@ -85,7 +85,7 @@ class RetoursAdministrateurTest extends TestCase
 
         // Facture : seul l'administrateur l'annule, et il la rétablit
         $this->actingAs($financier)->post("/factures/{$f->id}/annuler")->assertForbidden();
-        $this->actingAs($admin)->post("/factures/{$f->id}/annuler")->assertRedirect();
+        $this->actingAs($admin)->post("/factures/{$f->id}/annuler", ['motif' => 'Émise en double'])->assertRedirect();
         $this->assertTrue($f->fresh()->annulee);
         $this->get("/factures/{$f->id}")->assertSee('Rétablir la facture');
         $this->post("/factures/{$f->id}/retablir")->assertRedirect();
