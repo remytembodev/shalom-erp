@@ -10,57 +10,62 @@
 {{-- Version de PHP du serveur : alerte si des correctifs de sécurité manquent --}}
 @if ($alertePhp = \App\Support\VersionPhp::alerte())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $alertePhp }}</span></div>@endif
 @php
-  // Comptes actifs qui demandent une action de l'administrateur
+  // État de chaque compte : sert aux filtres de la liste et à la colonne « À la prochaine connexion »
   $actifs = $utilisateurs->where('actif', true);
-  $sans2fa = $actifs->filter(fn ($x) => ! $x->deux_facteurs_actif_le && \App\Support\DeuxFacteurs::obligatoire($x));
-  $sansConfidentialite = $actifs->reject(fn ($x) => \App\Support\Confidentialite::acceptee($x));
-  $initiales = fn ($nom) => collect(preg_split('/\s+/', trim($nom)))->filter()->take(2)->map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)))->implode('');
+  $afaire = $utilisateurs->mapWithKeys(fn ($x) => [$x->id => $x->actif ? array_values(array_filter([
+    ! $x->deux_facteurs_actif_le && \App\Support\DeuxFacteurs::obligatoire($x) ? 'Activer la double authentification' : null,
+    ! \App\Support\Confidentialite::acceptee($x) ? 'Accepter la confidentialité' : null,
+  ])) : []]);
+  $nbAFaire = $afaire->filter()->count();
+  $nbInactifs = $utilisateurs->count() - $actifs->count();
 @endphp
-<section class="carte liste" aria-labelledby="titre-utilisateurs">
-  <div class="carte-tete equipe-tete">
+<section class="carte liste equipe-carte" aria-labelledby="titre-utilisateurs" data-liste-filtrable>
+  <div class="equipe-tete">
     <div>
       <h2 id="titre-utilisateurs">Utilisateurs</h2>
-      <p class="note">{{ pluriel($actifs->count(), 'compte(s) actif(s)') }}@if ($utilisateurs->count() > $actifs->count()), {{ pluriel($utilisateurs->count() - $actifs->count(), 'désactivé(s)') }}@endif</p>
+      <p class="note">{{ pluriel($actifs->count(), 'compte(s) actif(s)') }}@if ($nbInactifs), {{ pluriel($nbInactifs, 'désactivé(s)') }}@endif</p>
     </div>
     <button type="button" class="btn" data-ouvrir="nouvel-utilisateur"><x-icone nom="plus" taille="17" />Ajouter un utilisateur</button>
   </div>
-  @if ($sans2fa->isNotEmpty() || $sansConfidentialite->isNotEmpty())
-  <div class="message alerte a-traiter equipe-alerte" role="status"><x-icone nom="alerte" taille="18" />
-    <div><b>Étapes attendues à la prochaine connexion</b>
-      <ul>
-        @if ($sans2fa->isNotEmpty())<li>Double authentification à activer à leur prochaine connexion : {{ $sans2fa->pluck('name')->join(', ', ' et ') }}</li>@endif
-        @if ($sansConfidentialite->isNotEmpty())<li>Politique de confidentialité à accepter : {{ $sansConfidentialite->pluck('name')->join(', ', ' et ') }}</li>@endif
-      </ul>
+  <div class="equipe-outils">
+    <label class="recherche-liste"><x-icone nom="recherche" taille="17" /><span class="visuellement-cache">Rechercher un utilisateur</span>
+      <input type="search" data-filtre-texte placeholder="Rechercher par nom, e-mail, profil ou service" autocomplete="off"></label>
+    <div class="segments filtres-etat" role="group" aria-label="Afficher">
+      <button type="button" data-filtre-etat="" aria-pressed="true">Tous <span>{{ $utilisateurs->count() }}</span></button>
+      @if ($nbAFaire)<button type="button" data-filtre-etat="a-faire" aria-pressed="false">À compléter <span>{{ $nbAFaire }}</span></button>@endif
+      @if ($nbInactifs)<button type="button" data-filtre-etat="inactif" aria-pressed="false">Désactivés <span>{{ $nbInactifs }}</span></button>@endif
     </div>
   </div>
-  @endif
   <div class="defile">
     <table class="en-cartes equipe">
-      <thead><tr><th>Utilisateur</th><th>Profil</th><th>Service</th><th>Double authentification</th><th>Confidentialité</th><th>Statut</th><th><span class="visuellement-cache">Actions</span></th></tr></thead>
+      <thead><tr><th>Utilisateur</th><th>Profil et service</th><th>Double authentification</th><th>À la prochaine connexion</th><th>Statut</th><th><span class="visuellement-cache">Actions</span></th></tr></thead>
       <tbody>
       @foreach ($utilisateurs as $x)
-      <tr @class(['inactif' => ! $x->actif])>
+      @php $service = $departements->firstWhere('id', $x->departement_id)?->nom; @endphp
+      <tr @class(['inactif' => ! $x->actif]) data-ouvrir="utilisateur-{{ $x->id }}"
+          data-etats="{{ $x->actif ? 'actif' : 'inactif' }}{{ $afaire[$x->id] ? ' a-faire' : '' }}"
+          data-texte="{{ mb_strtolower($x->name.' '.$x->email.' '.$x->libelleRole().' '.$service) }}">
         <td>
           <div class="personne">
-            <span @class(['avatar', 'eteint' => ! $x->actif]) aria-hidden="true">{{ $initiales($x->name) }}</span>
+            <x-initiales :nom="$x->name" />
             <span><b>{{ $x->name }}@if ($x->id === auth()->id()) <span class="badge marque">Vous</span>@endif</b><small>{{ $x->email }}</small></span>
           </div>
         </td>
-        <td data-etiquette="Profil">{{ $x->libelleRole() }}</td>
-        <td data-etiquette="Service">{{ $departements->firstWhere('id', $x->departement_id)?->nom ?? '—' }}</td>
+        <td data-etiquette="Profil"><span class="empile"><span>{{ $x->libelleRole() }}</span><small>{{ $service ?? 'Sans service' }}</small></span></td>
         <td data-etiquette="Double authentification">
-          @if ($x->deux_facteurs_actif_le)<span class="badge ok">Active</span>
-          @elseif (\App\Support\DeuxFacteurs::obligatoire($x))<span class="badge alerte">À activer</span>
-          @else<span class="note">Facultative</span>@endif
+          @if ($x->deux_facteurs_actif_le)<span class="indicateur ok"><x-icone nom="bouclier" taille="15" />Active</span>
+          @elseif (\App\Support\DeuxFacteurs::obligatoire($x))<span class="indicateur alerte"><x-icone nom="bouclier" taille="15" />Obligatoire, pas encore active</span>
+          @else<span class="indicateur"><x-icone nom="bouclier" taille="15" />Facultative</span>@endif
         </td>
-        <td data-etiquette="Confidentialité">
-          @if (\App\Support\Confidentialite::acceptee($x))<span class="badge ok" title="Acceptée le {{ $x->confidentialite_acceptee_le->format('d/m/Y') }}">Acceptée</span>
-          @else<span class="badge alerte">À accepter</span>@endif
+        <td data-etiquette="Prochaine connexion">
+          @forelse ($afaire[$x->id] as $etape)<span class="etape-attendue">{{ $etape }}</span>
+          @empty<span class="note">{{ $x->actif ? 'Rien à faire' : '—' }}</span>@endforelse
         </td>
         <td data-etiquette="Statut">@if ($x->actif)<span class="statut-point actif">Actif</span>@else<span class="statut-point">Désactivé</span>@endif</td>
-        <td class="actions-ligne"><button type="button" class="btn tertiaire petit" data-ouvrir="utilisateur-{{ $x->id }}" aria-label="Modifier le compte de {{ $x->name }}"><x-icone nom="crayon" taille="16" /><span class="libelle-large">Modifier</span></button></td>
+        <td class="actions-ligne"><button type="button" class="btn-icone" data-ouvrir="utilisateur-{{ $x->id }}" aria-label="Modifier le compte de {{ $x->name }}" title="Modifier"><x-icone nom="crayon" taille="17" /></button></td>
       </tr>
       @endforeach
+      <tr class="aucun-resultat" hidden><td colspan="6"><span class="note">Aucun utilisateur ne correspond à votre recherche.</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -72,7 +77,7 @@
   <form method="post" action="/admin/utilisateurs/{{ $x->id }}" data-compte-admin="{{ $x->role === 'admin' ? 1 : 0 }}" data-role="{{ $x->role }}" data-actif="{{ $x->actif ? 1 : 0 }}">@csrf<input type="hidden" name="_panneau" value="utilisateur-{{ $x->id }}">
     <div class="champs-panneau">
       <div class="personne grande">
-        <span @class(['avatar', 'eteint' => ! $x->actif]) aria-hidden="true">{{ $initiales($x->name) }}</span>
+        <x-initiales :nom="$x->name" taille="grand" />
         <span><b>{{ $x->name }}</b><small>{{ $x->email }}</small></span>
       </div>
       <label>Prénom et nom<input name="name" value="{{ $x->name }}" required></label>
@@ -80,7 +85,7 @@
         <label>Profil<select name="role">@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($x->role === $k)>{{ $v }}</option>@endforeach</select></label>
         <label>Service<select name="departement_id"><option value="">Aucun</option>@foreach ($departements as $dep)<option value="{{ $dep->id }}" @selected($x->departement_id === $dep->id)>{{ $dep->nom }}</option>@endforeach</select></label>
       </div>
-      <label class="choix"><input type="checkbox" name="actif" value="1" @checked($x->actif)><span><b>Compte actif</b><small>Décochez pour bloquer l'accès sans supprimer l'historique. La personne est déconnectée de tous ses appareils.</small></span></label>
+      <label class="option encadree"><span class="option-texte"><b>Compte actif</b><small>Désactivé, le compte ne peut plus se connecter et la personne est déconnectée de tous ses appareils. Son historique est conservé.</small></span><input type="checkbox" class="interrupteur" name="actif" value="1" @checked($x->actif)></label>
       <label>Nouveau mot de passe<input type="password" name="password" autocomplete="new-password" minlength="10" placeholder="Laisser vide pour ne pas le changer"><small class="note">10 caractères minimum, avec des lettres et des chiffres. La personne devra se reconnecter.</small></label>
       <div class="bloc-panneau">
         <h3>Double authentification</h3>
@@ -120,31 +125,64 @@
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer le compte</button></div>
   </form>
 </x-panneau>
-<div class="carte">
-  <h2>Services de l'entreprise</h2>
-  <p class="note" style="margin-top:-6px">L'organigramme sert à orienter le courrier : un courrier transmis à un service revient à son chef, qui peut l'annoter et le confier à un membre. À ne pas confondre avec le catalogue des services vendus aux clients, plus bas.</p>
-  <div class="defile"><table>
-    <thead><tr><th>Service</th><th>Chef de service</th><th class="n">Membres</th><th>Actif</th><th></th></tr></thead>
-    <tbody>
-    @forelse ($departements as $dep)
-    <tr><form method="post" action="/admin/departements/{{ $dep->id }}">@csrf
-      <td><input name="nom" value="{{ $dep->nom }}" required></td>
-      <td><select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs->where('actif', true) as $x)<option value="{{ $x->id }}" @selected($dep->responsable_id === $x->id)>{{ $x->name }}</option>@endforeach</select></td>
-      <td class="n">{{ $dep->membres_count }}</td>
-      <td><input type="checkbox" name="actif" value="1" @checked($dep->actif)></td>
-      <td><button class="btn clair petit">Enregistrer</button></td></form></tr>
-    @empty
-    <tr><td colspan="5" class="note">Aucun service. Créez par exemple Direction générale, Commercial, Technique, Finances, Secrétariat.</td></tr>
-    @endforelse
-    </tbody>
-  </table></div>
-  <form class="ligne" method="post" action="/admin/departements" style="margin-top:14px">@csrf
-    <label>Nouveau service<input name="nom" placeholder="Technique" required></label>
-    <label>Chef de service<select name="responsable_id"><option value="">—</option>@foreach ($utilisateurs->where('actif', true) as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select></label>
-    <button class="btn clair">Créer le service</button>
+{{-- Services internes (organigramme) : liste lisible, modification et création dans un panneau --}}
+<section class="carte liste equipe-carte" aria-labelledby="titre-services">
+  <div class="equipe-tete">
+    <div>
+      <h2 id="titre-services">Services de l'entreprise</h2>
+      <p class="note">Un courrier transmis à un service revient à son chef, qui l'annote et le confie à un membre. À ne pas confondre avec le catalogue des services vendus, plus bas.</p>
+    </div>
+    <button type="button" class="btn clair" data-ouvrir="nouveau-service"><x-icone nom="plus" taille="17" />Nouveau service</button>
+  </div>
+  <div class="defile">
+    <table class="en-cartes equipe">
+      <thead><tr><th>Service</th><th>Chef de service</th><th class="n">Membres</th><th>Statut</th><th><span class="visuellement-cache">Actions</span></th></tr></thead>
+      <tbody>
+      @forelse ($departements as $dep)
+      <tr @class(['inactif' => ! $dep->actif]) data-ouvrir="service-{{ $dep->id }}">
+        <td><b class="nom-service">{{ $dep->nom }}</b></td>
+        <td data-etiquette="Chef de service">
+          @if ($dep->responsable)<span class="personne compacte"><x-initiales :nom="$dep->responsable->name" /><span>{{ $dep->responsable->name }}</span></span>
+          @else<span class="note">Aucun chef désigné</span>@endif
+        </td>
+        <td class="n" data-etiquette="Membres">{{ $dep->membres_count }}</td>
+        <td data-etiquette="Statut">@if ($dep->actif)<span class="statut-point actif">Actif</span>@else<span class="statut-point">Inactif</span>@endif</td>
+        <td class="actions-ligne"><button type="button" class="btn-icone" data-ouvrir="service-{{ $dep->id }}" aria-label="Modifier le service {{ $dep->nom }}" title="Modifier"><x-icone nom="crayon" taille="17" /></button></td>
+      </tr>
+      @empty
+      <tr><td colspan="5"><span class="note">Aucun service. Créez par exemple Direction générale, Commercial, Technique, Finances, Secrétariat.</span></td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@foreach ($departements as $dep)
+<x-panneau id="service-{{ $dep->id }}" titre="Modifier le service">
+  <form method="post" action="/admin/departements/{{ $dep->id }}">@csrf<input type="hidden" name="_panneau" value="service-{{ $dep->id }}">
+    <div class="champs-panneau">
+      <label>Nom du service<input name="nom" value="{{ old('_panneau') === 'service-'.$dep->id ? old('nom') : $dep->nom }}" required></label>
+      <label>Chef de service<select name="responsable_id"><option value="">Aucun</option>@foreach ($actifs as $x)<option value="{{ $x->id }}" @selected($dep->responsable_id === $x->id)>{{ $x->name }}</option>@endforeach</select>
+        <small class="note">Il reçoit les courriers transmis au service. S'il n'a pas encore de service, il est rattaché à celui-ci.</small></label>
+      <label class="option encadree"><span class="option-texte"><b>Service actif</b><small>Un service inactif n'est plus proposé pour transmettre un courrier. Ses membres restent rattachés.</small></span><input type="checkbox" class="interrupteur" name="actif" value="1" @checked($dep->actif)></label>
+      <p class="note">{{ pluriel($dep->membres_count, 'membre(s)') }}. Le rattachement d'une personne se change dans sa fiche, liste des utilisateurs.</p>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer</button></div>
   </form>
-  <p class="note">Rattachez ensuite chaque utilisateur à son service dans le tableau des utilisateurs ci-dessus.</p>
-</div>
+</x-panneau>
+@endforeach
+
+<x-panneau id="nouveau-service" titre="Nouveau service">
+  <form method="post" action="/admin/departements">@csrf<input type="hidden" name="_panneau" value="nouveau-service">
+    <div class="champs-panneau">
+      <label>Nom du service<input name="nom" value="{{ old('_panneau') === 'nouveau-service' ? old('nom') : '' }}" placeholder="Ex. : Technique" required></label>
+      <label>Chef de service<select name="responsable_id"><option value="">Aucun pour l'instant</option>@foreach ($actifs as $x)<option value="{{ $x->id }}">{{ $x->name }}</option>@endforeach</select>
+        <small class="note">Il reçoit les courriers transmis au service. Rattachez ensuite les autres membres depuis leur fiche.</small></label>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer le service</button></div>
+  </form>
+</x-panneau>
+
 <div class="deux">
   <div class="carte">
     <h2>Paramètres de l'entreprise</h2>
