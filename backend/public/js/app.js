@@ -228,6 +228,44 @@ window.lireNombre = function (v, strict) {
     fermerFlottants();
   }, true);
 
+  // ---------- Liste filtrable sur la page (utilisateurs) : recherche au fil de la saisie et filtre d'état ----------
+  // <tr data-texte="…" data-etats="actif a-faire">, <input data-filtre-texte>, <button data-filtre-etat="a-faire" aria-pressed>
+  $$('[data-liste-filtrable]').forEach(function (zone) {
+    var champ = $('[data-filtre-texte]', zone), boutons = $$('[data-filtre-etat]', zone), etat = '';
+    var lignes = $$('tbody tr[data-texte]', zone), vide = $('tr.aucun-resultat', zone);
+    var normaliser = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+    var appliquer = function () {
+      var mots = normaliser(champ ? champ.value : '').split(/\s+/).filter(Boolean), n = 0;
+      lignes.forEach(function (tr) {
+        var texte = normaliser(tr.dataset.texte), etats = ' ' + tr.dataset.etats + ' ';
+        var ok = (!etat || etats.indexOf(' ' + etat + ' ') >= 0) && mots.every(function (m) { return texte.indexOf(m) >= 0; });
+        tr.hidden = !ok; if (ok) n++;
+      });
+      if (vide) vide.hidden = n > 0;
+    };
+    if (champ) champ.addEventListener('input', appliquer);
+    boutons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        etat = b.dataset.filtreEtat;
+        boutons.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        appliquer();
+      });
+    });
+  });
+
+  // ---------- Copier un texte (clé de double authentification, codes de secours) ----------
+  // Le presse-papiers n'est accessible qu'en HTTPS : sans lui, le bouton est retiré plutôt que de ne rien faire.
+  if (!navigator.clipboard) $$('[data-copier]').forEach(function (b) { b.hidden = true; });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copier]');
+    if (!b || !navigator.clipboard) return;
+    navigator.clipboard.writeText(b.getAttribute('data-copier')).then(function () {
+      var avant = b.innerHTML;
+      b.textContent = 'Copié';
+      setTimeout(function () { b.innerHTML = avant; }, 1800);
+    });
+  });
+
   // ---------- Messages éphémères ----------
   $$('.toast').forEach(function (t) {
     var partir = function () { t.classList.add('sortie'); setTimeout(function () { t.remove(); }, 260); };
