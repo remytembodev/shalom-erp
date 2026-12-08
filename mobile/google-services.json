@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "589659729126",
+    "project_id": "ekenge-pilote",
+    "storage_bucket": "ekenge-pilote.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:589659729126:android:11e692fab4ee908fb7df27",
+        "android_client_info": {
+          "package_name": "cd.shalomekenge.erp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlPnkA7k9cJK3CwVkbuzeh8w0MlIQOrdw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

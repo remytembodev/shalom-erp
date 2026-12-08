@@ -54,7 +54,7 @@ class Push
      * Envoie une notification à tous les appareils d'un utilisateur. Renvoie le nombre d'appareils atteints.
      * $lien : chemin de la page à ouvrir (/taches/12) ; $titre complet pour le web, catégorie seule pour le mobile.
      */
-    public static function envoyer(User $u, string $titre, string $texte, ?string $lien = null): int
+    public static function envoyer(User $u, string $titre, string $texte, ?string $lien = null, ?string $mobile = null): int
     {
         if (! $u->actif || ! $u->notifications_push) {
             return 0;
@@ -73,7 +73,7 @@ class Push
             Log::warning('Échec des notifications push web : '.$e->getMessage());
         }
         try {
-            $atteints += self::envoyerExpo($appareils->where('type', 'expo'), self::categorie($titre), $chemin);
+            $atteints += self::envoyerExpo($appareils->where('type', 'expo'), $mobile ?? self::categorie($titre), $chemin);
         } catch (\Throwable $e) {
             Log::warning('Échec des notifications push mobiles : '.$e->getMessage());
         }
@@ -90,6 +90,10 @@ class Push
     /** Écran mobile correspondant à une page web, comme pour la liste des notifications de l'application. */
     public static function cible(string $chemin): ?array
     {
+        if ($chemin === '/prospection') {
+            return ['nom' => 'prospection'];
+        }
+
         return preg_match('#^/(taches|projets|prospects|courriers|interventions)/(\d+)$#', $chemin, $m)
             ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect', 'courriers' => 'courrier', 'interventions' => 'intervention'][$m[1]], 'id' => (int) $m[2]] : null;
     }

@@ -1,7 +1,8 @@
 // Mon compte : identité, connexion par empreinte, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { EnAttente, fileAttente, retirerEnAttente, Session, synchroniser, pluriel } from '../api';
+import { Linking, Pressable, View } from 'react-native';
+import { api, EnAttente, fileAttente, retirerEnAttente, Session, synchroniser, pluriel } from '../api';
+import { activerNotifications, etatNotifications, EtatNotifications } from '../notifications';
 import { activerEmpreinte, compteEmpreinte, desactiverEmpreinte, empreinteDisponible } from '../empreinte';
 import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
 
@@ -33,6 +34,31 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   }
   const u = session.utilisateur;
 
+  // Notifications dans la barre du téléphone : état, nouvel essai, notification de test
+  const [notif, setNotif] = useState<EtatNotifications | null>(() => etatNotifications().etat);
+  const [chargeNotif, setChargeNotif] = useState<string | null>(null);
+  async function reessayerNotifications() {
+    setChargeNotif('activer');
+    const e = await activerNotifications();
+    setNotif(e); setChargeNotif(null);
+    if (e === 'active') onMessage('Notifications activées sur ce téléphone.');
+  }
+  async function essaiNotification() {
+    setChargeNotif('essai');
+    try {
+      const r: { appareils: number } = await api.post('/notifications/essai');
+      onMessage(r.appareils ? 'Notification d\'essai envoyée : elle doit apparaître dans la barre de notifications.' : 'Aucun appareil enregistré : touchez d\'abord « Activer ».');
+    } catch (e) { onMessage(e instanceof Error ? e.message : 'Envoi impossible.'); }
+    finally { setChargeNotif(null); }
+  }
+  const TEXTE_NOTIF: Record<EtatNotifications, [string, 'ok' | 'danger' | 'alerte' | 'neutre', string]> = {
+    active: ['Activées', 'ok', 'Les relances, tâches et rappels du programme s\'affichent dans la barre de notifications du téléphone, même application fermée.'],
+    refusee: ['Refusées', 'danger', 'Le téléphone bloque les notifications d\'Ekenge Pilote. Ouvrez les réglages, puis autorisez les notifications.'],
+    non_configuree: ['Non disponibles', 'danger', 'Cette version de l\'application n\'est pas reliée au service de notifications de Google. Il faut l\'installer à nouveau une fois ce service configuré (voir le guide de déploiement).'],
+    hors_ligne: ['À confirmer', 'alerte', 'Le téléphone n\'a pas pu prévenir le serveur (réseau). Touchez « Réessayer ».'],
+    indisponible: ['Non disponibles ici', 'neutre', 'Les notifications ne fonctionnent que dans l\'application installée sur un téléphone.'],
+  };
+
   async function envoyer() {
     setCharge(true);
     const r = await synchroniser();
@@ -54,6 +80,20 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
       <Carte style={{ paddingVertical: 4 }}>
         <Ligne icone="mail" libelle="E-mail" valeur={u.email} />
         <Ligne icone="briefcase" libelle="Entreprise" valeur={session.entreprise} dernier />
+      </Carte>
+
+      <Carte>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Titre>Notifications du téléphone</Titre>
+          {notif && <Badge ton={TEXTE_NOTIF[notif][1] === 'neutre' ? 'neutre' : TEXTE_NOTIF[notif][1]} texte={TEXTE_NOTIF[notif][0]} />}
+        </View>
+        <Note>{notif ? TEXTE_NOTIF[notif][2] : 'Vérification en cours…'}</Note>
+        {notif === 'non_configuree' && !!etatNotifications().detail && <Note>Détail : {etatNotifications().detail}</Note>}
+        <View style={{ gap: 8, marginTop: 10 }}>
+          {notif === 'refusee' && <Bouton titre="Ouvrir les réglages" icone="settings" onPress={() => Linking.openSettings()} />}
+          {notif !== 'active' && notif !== 'indisponible' && <Bouton titre="Réessayer" variante="clair" icone="refresh-cw" charge={chargeNotif === 'activer'} onPress={reessayerNotifications} />}
+          {notif === 'active' && <Bouton titre="M'envoyer une notification d'essai" variante="clair" icone="bell" charge={chargeNotif === 'essai'} onPress={essaiNotification} />}
+        </View>
       </Carte>
 
       {empreinte !== 'indisponible' && (

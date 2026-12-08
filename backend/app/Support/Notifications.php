@@ -54,6 +54,18 @@ class Notifications
             }
         }
 
+        // Son programme de prospection : actions prévues aujourd'hui et actions en retard
+        if ($u->peut('prospects', 'w')) {
+            $actions = Prospection::enRetard($u->id)->merge(Prospection::duJour($u->id, today()))->take(5);
+            foreach ($actions as $a) {
+                $liste[] = [
+                    'groupe' => 'Prospection', 'ton' => $a->enRetard() ? 'danger' : 'alerte', 'icone' => 'calendrier', 'url' => '/prospection',
+                    'titre' => $a->resume(),
+                    'sous' => $a->enRetard() ? 'Prévue le '.jour($a->date).' · à reporter ou marquer faite' : "Aujourd'hui".($a->objectif ? ' · '.$a->objectif : ''),
+                ];
+            }
+        }
+
         // Ses tâches en retard, qu'on ait ou non accès aux projets
         $taches = Tache::with('projet')->where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')
             ->whereNotNull('echeance')->whereDate('echeance', '<', today())->orderBy('echeance')->limit(4)->get();

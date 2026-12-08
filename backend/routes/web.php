@@ -19,6 +19,7 @@ use App\Http\Controllers\PdfController;
 use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\ProjetController;
 use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\ProspectionController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\RapprochementController;
 use App\Http\Controllers\RechercheController;
@@ -66,6 +67,8 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
         Route::get('/prospects', [ProspectController::class, 'index']);
         Route::get('/prospects/export', [ProspectController::class, 'export']);
         Route::get('/pipeline', [OpportuniteController::class, 'pipeline']);
+        // Programme de prospection : chacun le sien, la direction celui de ses commerciaux
+        Route::get('/prospection', [ProspectionController::class, 'index']);
         Route::middleware('droit:prospects,w')->group(function () {
             Route::get('/prospects/nouveau', [ProspectController::class, 'create']);
             Route::post('/prospects', [ProspectController::class, 'store']);
@@ -75,6 +78,12 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::post('/prospects/{tiers}/relances', [ProspectController::class, 'relance']);
             Route::post('/prospects/{tiers}/documents', [ProspectController::class, 'document']);
             Route::post('/relances/{relance}/fait', [ProspectController::class, 'relanceFaite']);
+            Route::post('/prospection/objectifs', [ProspectionController::class, 'objectifs']);
+            Route::post('/prospection/actions', [ProspectionController::class, 'store']);
+            Route::post('/prospection/actions/{action}', [ProspectionController::class, 'update']);
+            Route::post('/prospection/actions/{action}/faite', [ProspectionController::class, 'faite']);
+            Route::post('/prospection/actions/{action}/annuler', [ProspectionController::class, 'annuler']);
+            Route::post('/prospection/actions/{action}/rouvrir', [ProspectionController::class, 'rouvrir']);
             Route::post('/opportunites', [OpportuniteController::class, 'store']);
             Route::post('/opportunites/{opportunite}', [OpportuniteController::class, 'update']);
             Route::post('/opportunites/{opportunite}/etape', [OpportuniteController::class, 'etape']);

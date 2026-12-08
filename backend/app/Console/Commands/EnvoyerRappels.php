@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\Erp;
 use App\Support\Maintenance;
 use App\Support\Notifier;
+use App\Support\Prospection;
 use Illuminate\Console\Command;
 
 /** Récapitulatif quotidien envoyé à chaque utilisateur : seulement ce qui le concerne, et rien s'il n'y a rien à signaler. */
@@ -31,7 +32,7 @@ class EnvoyerRappels extends Command
         $finance = $this->blocsFinance();
         $controle = self::sortiesDirectes();
         $envoyes = 0;
-        foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true))->get() as $u) {
+        foreach (User::where('actif', true)->where(fn ($q) => $q->where('notifications_email', true)->orWhere('notifications_whatsapp', true)->orWhere('notifications_push', true))->get() as $u) {
             $blocs = [];
 
             $relances = Relance::with('tiers')->where('user_id', $u->id)->where('fait', false)->where('echeance', '<=', $jour)->orderBy('echeance')->get();
@@ -49,6 +50,14 @@ class EnvoyerRappels extends Command
                 ->filter(fn ($p) => $u->peut('finances_projets') && $p->alerteBudget());
             if ($projets->isNotEmpty()) {
                 $blocs['Budgets de projets'] = $projets->map(fn ($p) => "{$p->nom} : ".($p->alerteBudget() === 'depasse' ? 'budget dépassé' : '80 % du budget consommé').' ('.Erp::fmt($p->depenses()).' / '.Erp::fmt($p->budgetTotal(), $p->devise).')')->values()->all();
+            }
+
+            if ($u->peut('prospects', 'w') && ($programme = Prospection::rappel($u))) {
+                $blocs["Prospection aujourd'hui"] = $programme['aujourdhui'] ?: ['Rien de prévu'];
+                $blocs['Prospection demain'] = $programme['demain'] ?: ['Rien de prévu'];
+                if ($programme['retard']) {
+                    $blocs["Prospection aujourd'hui"][] = pluriel($programme['retard'], 'action(s) en retard').' à reporter';
+                }
             }
 
             $blocs += self::blocsMaintenance($u, $jour);
@@ -75,7 +84,7 @@ class EnvoyerRappels extends Command
                         $this->line("   - {$l}");
                     }
                 }
-            } elseif (Notifier::utilisateur($u, $message)) {
+            } elseif (Notifier::utilisateur($u, $message, self::resumeMobile($blocs))) {
                 $envoyes++;
             }
         }
@@ -85,6 +94,27 @@ class EnvoyerRappels extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Ce qu'affiche la barre de notifications du téléphone : des nombres seulement (rien de confidentiel sur l'écran
+     * verrouillé), les relances en premier. Ex. : « Aujourd'hui : 2 relances à faire, 1 tâche, 3 autres points ».
+     */
+    public static function resumeMobile(array $blocs): string
+    {
+        $parties = [];
+        if ($n = count($blocs['Relances à faire'] ?? [])) {
+            $parties[] = pluriel($n, 'relance(s) à faire');
+        }
+        if ($n = count($blocs['Mes tâches'] ?? [])) {
+            $parties[] = pluriel($n, 'tâche(s)');
+        }
+        $autres = count(array_diff_key($blocs, array_flip(['Relances à faire', 'Mes tâches'])));
+        if ($autres) {
+            $parties[] = pluriel($autres, $parties ? 'autre(s) point(s)' : 'point(s) à voir');
+        }
+
+        return "Aujourd'hui : ".implode(', ', $parties);
     }
 
     /** Blocs maintenance : mes interventions du jour ou en retard ; pour qui a le module, délais dépassés, contrats à renouveler ou à facturer. */

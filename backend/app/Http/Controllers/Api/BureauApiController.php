@@ -36,6 +36,8 @@ class BureauApiController extends Controller
                 $cible = ['nom' => ['prospects' => 'prospect', 'taches' => 'tache', 'courriers' => 'courrier', 'stock' => 'article', 'factures' => 'facture'][$m[1]], 'id' => (int) $m[2]];
             } elseif ($n['url'] === '/demandes') {
                 $cible = ['nom' => 'demandes'];
+            } elseif ($n['url'] === '/prospection') {
+                $cible = ['nom' => 'prospection'];
             }
 
             return ['groupe' => $n['groupe'], 'titre' => $n['titre'], 'sous' => $n['sous'], 'ton' => $n['ton'], 'cible' => $cible];

@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# clé privée Firebase (secrète) : jamais dans le dépôt
+*firebase-adminsdk*.json

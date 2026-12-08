@@ -74,6 +74,17 @@
       </a>
     @empty <p class="note">Aucune relance en attente.</p>
     @endforelse
+    @if ($prospection && ($prospection['aujourdhui'] || $prospection['demain'] || $prospection['en_retard']))
+      <h3 style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">Ma prospection du jour <a class="lien-discret" href="/prospection" style="font-size:.85rem;font-weight:500">Voir le programme</a></h3>
+      @foreach ($prospection['aujourdhui'] as $x)
+        <a href="/prospection#j-{{ today()->toDateString() }}" style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;text-decoration:none;color:inherit">
+          <x-icone nom="calendrier" taille="18" style="margin-top:2px;color:var(--texte-2)" />
+          <span style="flex-grow:1;min-width:0"><b style="display:block;font-weight:600">{{ $x['type'] }}{{ $x['cible'] ? ' · '.$x['cible'] : '' }}</b>@if ($x['objectif'])<span class="note">{{ $x['objectif'] }}</span>@endif</span>
+          @if ($x['heure'])<span class="badge marque">{{ $x['heure'] }}</span>@endif
+        </a>
+      @endforeach
+      <p class="note" style="margin:4px 0 0">{{ $prospection['aujourdhui'] ? '' : 'Rien de prévu aujourd\'hui. ' }}Demain : {{ $prospection['demain'] ? pluriel($prospection['demain'], 'action(s)') : 'rien de prévu' }}.@if ($prospection['en_retard']) <span class="badge danger">{{ pluriel($prospection['en_retard'], 'action(s) en retard') }}</span>@endif</p>
+    @endif
     @if ($mes_interventions)
       <h3>Mes interventions</h3>
       @foreach ($mes_interventions as $x)

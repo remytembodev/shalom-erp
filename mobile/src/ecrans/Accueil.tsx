@@ -19,6 +19,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
+        {peut('prospects', 'w') && <Raccourci icone="map" libelle="Programme" onPress={() => aller({ nom: 'prospection' })} />}
         {peut('prospects') && <Raccourci icone="trello" libelle="Pipeline" onPress={() => aller({ nom: 'pipeline' })} />}
         {peut('tresorerie') && <Raccourci icone="file-text" libelle="Factures" onPress={() => aller({ nom: 'factures' })} />}
         {peut('achats') && <Raccourci icone="shopping-cart" libelle="Achats" onPress={() => aller({ nom: 'achats' })} />}
@@ -61,6 +62,23 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
                 <View style={{ flex: 1, gap: 2 }}><T>{c.nom}</T>{c.alerte && <Badge ton="alerte" texte="Sous le seuil" />}</View><T style={{ fontVariant: ['tabular-nums'], fontFamily: P.texteMoyen }}>{fmt(c.solde, c.devise)}</T>
               </View>
             ))}
+          </View>
+        </Carte>
+      )}
+
+      {d.prospection && (d.prospection.aujourdhui.length > 0 || d.prospection.demain > 0 || d.prospection.en_retard > 0) && (
+        <Carte onPress={() => aller({ nom: 'prospection' })} accessibilityLabel="Ouvrir mon programme de prospection">
+          <View style={s.ligne}><View style={{ flex: 1 }}><Titre>Ma prospection du jour</Titre></View><Icone nom="chevron-right" taille={18} couleur={C.doux} /></View>
+          {d.prospection.aujourdhui.length === 0 && <Note>Rien de prévu aujourd'hui.</Note>}
+          {d.prospection.aujourdhui.map((a, i) => (
+            <View key={a.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.traitFin }}>
+              <T style={{ width: 46, fontVariant: ['tabular-nums'], color: C.texte2, fontWeight: '600' }}>{a.heure ?? '—'}</T>
+              <View style={{ flex: 1 }}><T style={s.gras}>{a.type}{a.cible ? ` · ${a.cible}` : ''}</T>{!!a.objectif && <Note>{a.objectif}</Note>}</View>
+            </View>
+          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            <Badge ton="marque" texte={`Demain : ${d.prospection.demain ? pluriel(d.prospection.demain, 'action(s)') : 'rien de prévu'}`} />
+            {d.prospection.en_retard > 0 && <Badge ton="danger" texte={pluriel(d.prospection.en_retard, 'action(s) en retard')} />}
           </View>
         </Carte>
       )}

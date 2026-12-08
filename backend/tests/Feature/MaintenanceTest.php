@@ -191,6 +191,7 @@ class MaintenanceTest extends TestCase
 
     public function test_delai_promis_echeance_renouvellement_et_periodes_facturees(): void
     {
+        $this->travelTo(today()->setTime(9, 0)); // le « +5 h » ci-dessous ne doit pas franchir minuit
         $direction = $this->compte('direction');
         $client = Tiers::create(['type' => 'client', 'nom' => 'Port de Matadi']);
         $c = ContratMaintenance::create(['reference' => 'CM-T-2', 'tiers_id' => $client->id, 'objet' => 'Réseau', 'periodicite_mois' => 3,
