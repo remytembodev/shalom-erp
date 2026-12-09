@@ -176,4 +176,114 @@ class MessagerieTest extends TestCase
         Sanctum::actingAs($dir);
         $this->getJson('/api/notifications')->assertJsonFragment(['cible' => ['nom' => 'conversation', 'id' => $c->id]]);
     }
+
+    public function test_message_vocal_web_et_mobile(): void
+    {
+        $paul = $this->compte('commercial', 'Paul');
+        $marie = $this->compte('financier', 'Marie');
+        $c = Messagerie::prive($paul, $marie);
+
+        $this->actingAs($paul)->post("/messagerie/{$c->id}/messages", ['vocal' => UploadedFile::fake()->create('enregistrement.webm', 30, 'audio/webm'), 'duree' => 65])->assertRedirect();
+        $m = Message::firstOrFail();
+        $this->assertSame('vocal', $m->genre);
+        $this->assertSame(65, $m->duree);
+        $this->assertSame('Message vocal (1:05)', $m->apercu());
+        Storage::assertExists($m->fichier);
+        $this->actingAs($marie)->get("/messagerie/messages/{$m->id}/fichier?voir=1")->assertOk();
+        $this->actingAs($marie)->get("/messagerie/{$c->id}")->assertOk()->assertSee('<audio', false);
+
+        // Un fichier qui n'est pas du son est refusé comme vocal
+        $this->actingAs($paul)->post("/messagerie/{$c->id}/messages", ['vocal' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('vocal');
+
+        // Mobile : le fichier part sous « justificatif » avec genre=vocal
+        Sanctum::actingAs($marie);
+        $r = $this->withHeaders(['Accept' => 'application/json'])->post("/api/messagerie/{$c->id}/messages", ['justificatif' => UploadedFile::fake()->create('vocal.m4a', 20, 'audio/mp4'), 'genre' => 'vocal', 'duree' => 4])->assertCreated();
+        $this->assertSame('vocal', $r->json('genre'));
+        $this->assertSame(4, $r->json('duree'));
+        $this->assertStringContainsString('/messagerie/fichier-signe/', $r->json('fichier.url'));
+    }
+
+    public function test_sondage_vote_unique_ou_multiple_et_cloture(): void
+    {
+        $dir = $this->compte('direction', 'Remy');
+        $paul = $this->compte('commercial', 'Paul');
+        $marie = $this->compte('financier', 'Marie');
+        $annonces = Messagerie::annonces();
+
+        // Seule la direction lance un sondage dans les annonces ; il faut deux réponses au moins
+        $this->actingAs($paul)->post("/messagerie/{$annonces->id}/messages", ['sondage' => ['question' => 'Date du séminaire ?', 'options' => ['Lundi', 'Mardi']]])->assertSessionHasErrors('texte');
+        $this->actingAs($dir)->post("/messagerie/{$annonces->id}/messages", ['sondage' => ['question' => 'Date ?', 'options' => ['Lundi', ' ', 'lundi']]])->assertSessionHasErrors('sondage.options');
+        $this->actingAs($dir)->post("/messagerie/{$annonces->id}/messages", ['sondage' => ['question' => 'Date du séminaire ?', 'options' => ['Lundi', 'Mardi', 'Jeudi', '']]])->assertRedirect();
+        $m = Message::where('genre', 'sondage')->firstOrFail();
+        $s = $m->sondage;
+        $this->assertCount(3, $s->options);
+        $this->assertSame('Sondage : Date du séminaire ?', $m->apercu());
+        [$lundi, $mardi] = [$s->options[0]->id, $s->options[1]->id];
+
+        // Un seul choix
+        $this->actingAs($paul)->post("/messagerie/sondages/{$s->id}/voter", ['options' => [$lundi, $mardi]])->assertSessionHasErrors('options');
+        $this->actingAs($paul)->post("/messagerie/sondages/{$s->id}/voter", ['options' => [$lundi]])->assertRedirect();
+        $this->actingAs($marie)->post("/messagerie/sondages/{$s->id}/voter", ['options' => [$mardi]])->assertRedirect();
+        // Paul change d'avis
+        $this->actingAs($paul)->post("/messagerie/sondages/{$s->id}/voter", ['options' => [$mardi]])->assertRedirect();
+        $res = Messagerie::resultats($s->fresh(), $paul);
+        $this->assertSame(2, $res['votants']);
+        $this->assertSame([0, 2, 0], array_column($res['options'], 'voix'));
+        $this->assertSame(100, $res['options'][1]['pourcentage']);
+        $this->assertTrue($res['options'][1]['mien']);
+        $this->assertFalse($res['peut_clore']);
+
+        // Seul l'auteur clôt ; ensuite on ne vote plus
+        $this->actingAs($paul)->post("/messagerie/sondages/{$s->id}/clore")->assertForbidden();
+        $this->actingAs($dir)->post("/messagerie/sondages/{$s->id}/clore")->assertRedirect();
+        $this->actingAs($marie)->post("/messagerie/sondages/{$s->id}/voter", ['options' => [$lundi]])->assertSessionHasErrors('options');
+        $this->actingAs($marie)->get('/messagerie')->assertOk()->assertSee('Date du séminaire ?')->assertSee('Sondage clos');
+
+        // Sondage à choix multiples dans une conversation privée, par l'API
+        $c = Messagerie::prive($paul, $marie);
+        Sanctum::actingAs($paul);
+        $r = $this->postJson("/api/messagerie/{$c->id}/messages", ['sondage' => ['question' => 'Fournitures ?', 'options' => ['Papier', 'Encre', 'Agrafes'], 'multiple' => true]])->assertCreated();
+        $sid = $r->json('sondage.id');
+        $opts = array_column($r->json('sondage.options'), 'id');
+        Sanctum::actingAs($marie);
+        $this->postJson("/api/messagerie/sondages/{$sid}/voter", ['options' => [$opts[0], $opts[2]]])->assertOk()->assertJsonPath('votants', 1)->assertJsonPath('options.2.mien', true);
+
+        // Hors de la conversation : interdit
+        $tiers = $this->compte('chef_projet', 'Jean');
+        Sanctum::actingAs($tiers);
+        $this->postJson("/api/messagerie/sondages/{$sid}/voter", ['options' => [$opts[0]]])->assertForbidden();
+    }
+
+    public function test_reactions_et_lu_par(): void
+    {
+        $dir = $this->compte('direction', 'Remy');
+        $paul = $this->compte('commercial', 'Paul');
+        $marie = $this->compte('financier', 'Marie');
+        $annonces = Messagerie::annonces($dir);
+        $m = Messagerie::envoyer($dir, $annonces, ['texte' => 'Inventaire vendredi.']);
+
+        // Personne n'a encore lu
+        $this->assertSame(['lus' => 0, 'total' => 2, 'noms' => []], Messagerie::lecture($m, Messagerie::lecteurs($annonces)));
+        $this->actingAs($paul)->get('/messagerie')->assertOk();
+        $this->assertSame(['lus' => 1, 'total' => 2, 'noms' => ['Paul']], Messagerie::lecture($m, Messagerie::lecteurs($annonces)));
+        $this->actingAs($dir)->get('/messagerie')->assertOk()->assertSee('Lu par 1 sur 2');
+
+        // Réactions : ajout puis retrait ; emoji hors liste refusé
+        $this->actingAs($paul)->post("/messagerie/messages/{$m->id}/reagir", ['emoji' => '👍'])->assertRedirect();
+        $this->actingAs($marie)->post("/messagerie/messages/{$m->id}/reagir", ['emoji' => '👍'])->assertRedirect();
+        $this->actingAs($paul)->post("/messagerie/messages/{$m->id}/reagir", ['emoji' => '🤡'])->assertSessionHasErrors('emoji');
+        $this->assertSame([['emoji' => '👍', 'nombre' => 2, 'mien' => true, 'noms' => ['Vous', 'Marie']]], Messagerie::reactions($m->fresh('reactions.user'), $paul));
+        Sanctum::actingAs($paul);
+        $this->postJson("/api/messagerie/messages/{$m->id}/reagir", ['emoji' => '👍'])->assertOk()->assertJsonPath('reactions.0.nombre', 1)->assertJsonPath('reactions.0.mien', false);
+
+        // Conversation privée : « Vu » quand l'autre a ouvert
+        $c = Messagerie::prive($paul, $marie);
+        $p = Messagerie::envoyer($paul, $c, ['texte' => 'Tu as le devis ?']);
+        $this->getJson("/api/messagerie/{$c->id}")->assertOk()->assertJsonPath('messages.0.lecture.lus', 0);
+        Sanctum::actingAs($marie);
+        $this->getJson("/api/messagerie/{$c->id}")->assertOk()->assertJsonPath('messages.0.lecture', null);
+        Sanctum::actingAs($paul);
+        $this->getJson("/api/messagerie/{$c->id}")->assertOk()->assertJsonPath('messages.0.lecture.lus', 1);
+        $this->assertNotNull($p->id);
+    }
 }

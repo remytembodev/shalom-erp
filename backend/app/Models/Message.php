@@ -9,7 +9,7 @@ class Message extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['supprime_le' => 'datetime', 'fichier_taille' => 'integer'];
+    protected $casts = ['supprime_le' => 'datetime', 'fichier_taille' => 'integer', 'duree' => 'integer'];
 
     // --- Relations ---
     public function conversation()
@@ -32,6 +32,16 @@ class Message extends Model
         return $this->hasMany(Message::class, 'parent_id')->orderBy('id');
     }
 
+    public function sondage()
+    {
+        return $this->hasOne(Sondage::class);
+    }
+
+    public function reactions()
+    {
+        return $this->hasMany(MessageReaction::class)->orderBy('id');
+    }
+
     public function estSupprime(): bool
     {
         return $this->supprime_le !== null;
@@ -42,6 +52,19 @@ class Message extends Model
         return $this->fichier && str_starts_with((string) $this->fichier_type, 'image/');
     }
 
+    public function estVocal(): bool
+    {
+        return $this->genre === 'vocal' && $this->fichier;
+    }
+
+    /** « 1:05 » */
+    public function dureeLisible(): string
+    {
+        $d = (int) $this->duree;
+
+        return intdiv($d, 60).':'.str_pad((string) ($d % 60), 2, '0', STR_PAD_LEFT);
+    }
+
     /** Aperçu d'une ligne pour la liste des conversations et les notifications. */
     public function apercu(): string
     {
@@ -49,6 +72,11 @@ class Message extends Model
             return 'Message supprimé';
         }
         $texte = trim(preg_replace('/\s+/', ' ', (string) $this->texte));
+        if ($this->genre === 'sondage') {
+            $texte = 'Sondage : '.($this->sondage?->question ?? '');
+        } elseif ($this->genre === 'vocal' && $texte === '') {
+            $texte = 'Message vocal'.($this->duree ? ' ('.$this->dureeLisible().')' : '');
+        }
         if ($texte === '') {
             $texte = $this->fichier ? ($this->estImage() ? 'Photo' : 'Fichier : '.$this->fichier_nom) : ($this->lien_titre ? 'Fiche : '.$this->lien_titre : '');
         }

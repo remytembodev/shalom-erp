@@ -799,39 +799,336 @@ window.lireNombre = function (v, strict) {
 })();
 
 // Messagerie (bloc à part : le bloc précédent s'arrête tôt sur les pages sans pipeline)
+// Envoi sans rechargement, vocaux, photos collées ou glissées, réactions, sondages, lecteur audio, mise à jour en direct.
 (function () {
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
-  // Messagerie : fil en bas, fiche jointe, nom du fichier choisi, Ctrl+Entrée pour envoyer, nouveaux messages des collègues
-  (function () {
-    var fil = $('.fil-conv[data-etat]');
-    if (!fil) return;
-    var zone = $('.fil-conv-messages', fil);
-    var ancre = location.hash && document.getElementById(location.hash.slice(1));
-    if (ancre) ancre.scrollIntoView({ block: 'center' }); else if (zone) zone.scrollTop = zone.scrollHeight;
-    $$('[data-saisie-message]').forEach(function (f) {
-      var lien = $('input[name="lien"]', f), titre = $('input[name="lien_titre"]', f), saisie = $('.saisie-fiche .choix-distant-saisie', f);
-      if (lien) lien.addEventListener('change', function () { titre.value = lien.value ? saisie.value : ''; });
-      var fichier = $('input[type=file]', f), nom = $('[data-nom-fichier]', f);
-      if (fichier) fichier.addEventListener('change', function () { nom.textContent = fichier.files.length ? fichier.files[0].name : 'Joindre un fichier'; });
-      var texte = $('textarea', f);
-      if (texte) texte.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
-      f.addEventListener('submit', function () { var b = $('button[type=submit]', f); if (b) setTimeout(function () { b.disabled = true; }, 0); });
+  var racine = $('[data-messagerie]');
+  if (!racine) return;
+  var fil = $('.fil-conv[data-etat]', racine), zone = $('[data-fil]', racine), liste = $('[data-liste-conv]', racine);
+  var basBouton = $('[data-aller-bas]', racine);
+  var principal = $('.fil-conv-saisie [data-saisie-message]', racine);
+  var fin = function () { zone.style.scrollBehavior = 'auto'; zone.scrollTop = zone.scrollHeight; zone.style.scrollBehavior = ''; };
+  var enBas = function () { return zone.scrollHeight - zone.scrollTop - zone.clientHeight < 120; };
+  var tactile = window.matchMedia && matchMedia('(hover: none)').matches;
+  // La messagerie occupe toute la hauteur visible, sous la barre du haut
+  var caler = function () {
+    var h = window.innerHeight - (racine.getBoundingClientRect().top + window.scrollY) - 16;
+    racine.style.height = Math.max(460, h) + 'px';
+    // Retire ce qui dépasse encore (marges du bas de la page) : la page elle-même ne défile pas
+    var trop = document.documentElement.scrollHeight - window.innerHeight;
+    if (trop > 0 && h - trop >= 460) racine.style.height = (h - trop) + 'px';
+  };
+  caler(); window.addEventListener('resize', caler);
+
+  // Position de départ : message visé par l'adresse, « Nouveaux messages », sinon en bas
+  var ancre = location.hash && document.getElementById(location.hash.slice(1));
+  var nouveaux = document.getElementById('nouveaux');
+  // Défile seulement le fil (jamais la page) jusqu'à un élément
+  var viser = function (el, part) { var y = 0, n = el; while (n && n !== zone) { y += n.offsetTop; n = n.offsetParent; } zone.style.scrollBehavior = 'auto'; zone.scrollTop = y - zone.clientHeight * (part || 0); zone.style.scrollBehavior = ''; };
+  if (ancre && zone.contains(ancre)) viser(ancre, 0.3); else if (nouveaux) viser(nouveaux, 0.1); else fin();
+  var enAttente = false;
+  if (basBouton) basBouton.addEventListener('click', function () {
+    basBouton.hidden = true;
+    if (enAttente) { enAttente = false; actualiser({ bas: true }); } else zone.scrollTo({ top: zone.scrollHeight, behavior: 'smooth' });
+  });
+  zone.addEventListener('scroll', function () { if (enBas() && basBouton) basBouton.hidden = true; });
+
+  // Téléphone : retour à la liste sans recharger
+  var retour = $('[data-retour-liste]', racine);
+  if (retour) retour.addEventListener('click', function (e) { e.preventDefault(); racine.classList.remove('sur-fil'); });
+
+  // Filtre des conversations et des collègues
+  var filtrer = function (champ, sel) {
+    champ.addEventListener('input', function () {
+      var q = champ.value.trim().toLowerCase();
+      $$(sel).forEach(function (el) { el.hidden = q && (el.dataset.nom || '').indexOf(q) === -1; });
     });
-    // Toutes les 20 s : si un collègue a écrit, on recharge (sauf si l'utilisateur est en train d'écrire)
-    var dernier = parseInt(fil.dataset.dernier, 10) || 0;
-    var enCours = function () {
-      return $$('[data-saisie-message] textarea').some(function (t) { return t.value.trim() !== ''; })
-        || $$('[data-saisie-message] input[type=file]').some(function (i) { return i.files.length; });
-    };
-    setInterval(function () {
-      if (document.hidden) return;
-      fetch(fil.dataset.etat, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (!d || d.dernier <= dernier) return;
-          if (enCours()) { $('.nouveaux-messages', fil).hidden = false; } else { location.reload(); }
-        }).catch(function () {});
-    }, 20000);
-  })();
+  };
+  var fc = $('[data-filtre-conv]'); if (fc) filtrer(fc, '[data-liste-conv] .conv');
+  var fp = $('[data-filtre-personnes]'); if (fp) filtrer(fp, '#nouveau-prive .choix-personne');
+
+  // ---------- Mise à jour des morceaux de page (liste, fil) d'après une page reçue ----------
+  var version = fil.dataset.version;
+  var appliquer = function (html, opts) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var nf = doc.querySelector('[data-fil]'), nl = doc.querySelector('[data-liste-conv]'), nfil = doc.querySelector('.fil-conv[data-etat]');
+    if (!nf) return false;
+    var etaitEnBas = enBas(), haut = zone.scrollTop;
+    // On garde ouvertes les réponses en cours d'écriture
+    var ouverts = $$('details[data-repondre][open]', zone).map(function (d) { return d.closest('.annonce').id; });
+    zone.innerHTML = nf.innerHTML;
+    ouverts.forEach(function (id) { var a = document.getElementById(id); var d = a && $('details[data-repondre]', a); if (d) d.open = true; });
+    if (nl && liste) { var filtre = fc && fc.value; liste.innerHTML = nl.innerHTML; if (filtre) fc.dispatchEvent(new Event('input')); }
+    if (nfil) version = fil.dataset.version = nfil.dataset.version;
+    preparerSaisies(zone);
+    if (opts && opts.bas) fin(); else if (etaitEnBas) fin(); else { zone.style.scrollBehavior = 'auto'; zone.scrollTop = haut; zone.style.scrollBehavior = ''; if (opts && opts.nouveau && basBouton) basBouton.hidden = false; }
+    var pastille = doc.querySelector('.menu a[href="/messagerie"] .pastille'), ici = document.querySelector('.menu a[href="/messagerie"]');
+    if (ici) { var p = ici.querySelector('.pastille'); if (p) p.remove(); if (pastille) ici.appendChild(pastille.cloneNode(true)); }
+    return doc;
+  };
+  var occupe = function () {
+    return $$('[data-saisie-message]', zone).some(function (f) { var t = $('textarea', f); return (t && (t.value.trim() || document.activeElement === t)) || f.classList.contains('enregistre') || f.classList.contains('a-contenu'); });
+  };
+  var actualiser = function (opts) {
+    return fetch(location.pathname, { headers: { Accept: 'text/html' }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.text() : null; }).then(function (h) { if (h) appliquer(h, opts); });
+  };
+
+  // ---------- Envoi des formulaires sans recharger (message, réaction, vote, clôture) ----------
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !f.matches('[data-messagerie] form[data-ajax]') || !window.fetch || !window.FormData) return;
+    e.preventDefault();
+    var saisie = f.matches('[data-saisie-message]');
+    if (saisie && !aDuContenu(f)) return;
+    var boutons = $$('button[type=submit]', f); boutons.forEach(function (b) { b.disabled = true; });
+    if (saisie) f.classList.add('envoi');
+    fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) {
+        if (r.status === 419 || r.status === 403) { f.submit(); return null; }
+        return r.text();
+      })
+      .then(function (h) {
+        if (!h) return;
+        var cle = saisie ? f.dataset.cle : null;
+        var doc = appliquer(h, { bas: saisie && !f.closest('[data-fil]') });
+        if (!saisie || !doc) return;
+        var erreur = doc.querySelector('[data-saisie-message][data-cle="' + cle + '"] [data-erreurs] .message');
+        var cible = cle === 'fil' ? principal : $('[data-saisie-message][data-cle="' + cle + '"]', zone);
+        if (!cible) return;
+        var boite = $('[data-erreurs]', cible); boite.innerHTML = '';
+        if (erreur) { boite.appendChild(erreur.cloneNode(true)); return; }
+        vider(cible);
+        if (cle !== 'fil') { var d = cible.closest('details'); if (d) d.open = true; var t = $('textarea', cible); if (t) t.focus(); }
+      })
+      .catch(function () { f.submit(); })
+      .then(function () { boutons.forEach(function (b) { b.disabled = false; }); f.classList.remove('envoi'); });
+  });
+
+  // ---------- Zone d'écriture ----------
+  var aDuContenu = function (f) {
+    var t = $('textarea', f), fi = $('[data-fichier]', f), vo = $('[data-vocal-fichier]', f), li = $('input[name=lien]', f);
+    return !!((t && t.value.trim()) || (fi && fi.files.length) || (vo && vo.files.length) || (li && li.value));
+  };
+  var majEtat = function (f) { f.classList.toggle('a-contenu', aDuContenu(f)); };
+  var ajuster = function (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; };
+  var vider = function (f) {
+    var t = $('textarea', f); if (t) { t.value = ''; ajuster(t); }
+    $$('input[type=file]', f).forEach(function (i) { i.value = ''; });
+    var li = $('input[name=lien]', f); if (li) { li.value = ''; $('input[name=lien_titre]', f).value = ''; var s = $('.choix-distant-saisie', f); if (s) s.value = ''; }
+    var lf = $('[data-fiche-ligne]', f); if (lf) lf.hidden = true;
+    var j = $('[data-jointes]', f); j.innerHTML = ''; j.hidden = true;
+    var du = $('[data-vocal-duree-champ]', f); if (du) du.value = '';
+    majEtat(f);
+  };
+  var placer = function (f, fichier) {
+    var cible = $('[data-fichier]', f);
+    try { var dt = new DataTransfer(); dt.items.add(fichier); cible.files = dt.files; } catch (e) { return; }
+    var j = $('[data-jointes]', f); j.innerHTML = ''; j.hidden = false;
+    var puce = document.createElement('span'); puce.className = 'jointe';
+    if (/^image\//.test(fichier.type)) { var img = document.createElement('img'); img.alt = ''; img.src = URL.createObjectURL(fichier); puce.appendChild(img); }
+    else { var ic = document.createElement('span'); ic.className = 'jointe-icone'; ic.textContent = '📄'; puce.appendChild(ic); }
+    var nom = document.createElement('span'); nom.textContent = fichier.name + ' · ' + (fichier.size > 1048576 ? (fichier.size / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(fichier.size / 1024)) + ' Ko'); puce.appendChild(nom);
+    var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Retirer ' + fichier.name); x.innerHTML = '&times;';
+    x.addEventListener('click', function () { cible.value = ''; j.innerHTML = ''; j.hidden = true; majEtat(f); });
+    puce.appendChild(x); j.appendChild(puce);
+    if (fichier.size > 10485760) { var b = $('[data-erreurs]', f); b.innerHTML = '<div class="message danger" role="alert">Le fichier dépasse 10 Mo.</div>'; }
+    majEtat(f);
+    var t = $('textarea', f); if (t) t.focus({ preventScroll: true });
+  };
+  var preparerSaisies = function (el) {
+    $$('[data-saisie-message]', el).forEach(function (f) {
+      if (f.dataset.pret) return; f.dataset.pret = '1';
+      f.classList.add('js');
+      if (!navigator.mediaDevices || !window.MediaRecorder) f.classList.add('sans-micro');
+      var t = $('textarea', f); if (t) ajuster(t);
+      majEtat(f);
+    });
+  };
+  preparerSaisies(document);
+
+  document.addEventListener('input', function (e) {
+    var f = e.target.closest && e.target.closest('[data-messagerie] [data-saisie-message]');
+    if (!f) return;
+    if (e.target.matches('textarea')) ajuster(e.target);
+    majEtat(f);
+  });
+  document.addEventListener('change', function (e) {
+    var f = e.target.closest && e.target.closest('[data-messagerie] [data-saisie-message]');
+    if (!f) return;
+    if (e.target.matches('[data-pj]') && e.target.files.length) { fermerMenus(); placer(f, e.target.files[0]); e.target.value = ''; }
+    if (e.target.matches('input[name=lien]')) { $('input[name=lien_titre]', f).value = e.target.value ? $('.choix-distant-saisie', f).value : ''; majEtat(f); }
+  });
+  // Entrée envoie, Maj + Entrée va à la ligne (au clavier d'ordinateur)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !e.target.matches('[data-messagerie] [data-saisie-message] textarea')) return;
+    if (e.shiftKey || e.isComposing || tactile) return;
+    e.preventDefault();
+    e.target.form.requestSubmit();
+  });
+  // Coller une photo
+  document.addEventListener('paste', function (e) {
+    var f = e.target.closest && e.target.closest('[data-messagerie] [data-saisie-message]');
+    if (!f || !e.clipboardData) return;
+    var it = Array.prototype.find.call(e.clipboardData.items || [], function (i) { return i.kind === 'file'; });
+    if (it) { e.preventDefault(); var fi = it.getAsFile(); placer(f, new File([fi], fi.name && fi.name !== 'image.png' ? fi.name : 'capture-' + Date.now() + '.png', { type: fi.type })); }
+  });
+  // Glisser un fichier sur le fil
+  if (principal) {
+    fil.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') > -1) { e.preventDefault(); fil.classList.add('depot-actif'); } });
+    fil.addEventListener('dragleave', function (e) { if (!fil.contains(e.relatedTarget)) fil.classList.remove('depot-actif'); });
+    fil.addEventListener('drop', function (e) { fil.classList.remove('depot-actif'); if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); placer(principal, e.dataTransfer.files[0]); } });
+  }
+
+  // Menu « Joindre »
+  var fermerMenus = function (sauf) { $$('[data-messagerie] .menu-pj').forEach(function (m) { if (m !== sauf) { m.hidden = true; var b = m.parentNode.querySelector('[data-menu-pj]'); if (b) b.setAttribute('aria-expanded', 'false'); } }); };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-menu-pj]');
+    if (b) { var m = b.parentNode.querySelector('.menu-pj'); fermerMenus(m); m.hidden = !m.hidden; b.setAttribute('aria-expanded', m.hidden ? 'false' : 'true'); if (!m.hidden) { var p = m.querySelector('label,button'); if (p) p.focus({ preventScroll: true }); } return; }
+    if (e.target.closest('.menu-pj')) { setTimeout(function () { fermerMenus(); }, 0); }
+    else fermerMenus();
+    var fo = e.target.closest('[data-fiche-ouvrir]');
+    if (fo) { var f = fo.closest('[data-saisie-message]'), l = $('[data-fiche-ligne]', f); l.hidden = false; $('.choix-distant-saisie', l).focus(); }
+    var ff = e.target.closest('[data-fiche-fermer]');
+    if (ff) { var f2 = ff.closest('[data-saisie-message]'); $('[data-fiche-ligne]', f2).hidden = true; $('input[name=lien]', f2).value = ''; $('input[name=lien_titre]', f2).value = ''; $('.choix-distant-saisie', f2).value = ''; majEtat(f2); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { var l = e.target.closest && e.target.closest('.menu-pj > label'); if (l) { e.preventDefault(); l.click(); } }
+    if (e.key === 'Escape') fermerMenus();
+  });
+
+  // ---------- Message vocal ----------
+  var rec = null;
+  var duree = function (s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
+  var arreterRec = function (envoyer) {
+    if (!rec) return;
+    var r = rec; rec = null;
+    clearInterval(r.minuterie);
+    r.envoyer = envoyer;
+    if (r.media.state !== 'inactive') r.media.stop(); else r.fini();
+  };
+  document.addEventListener('click', function (e) {
+    var micro = e.target.closest('[data-messagerie] [data-micro]');
+    if (micro) {
+      var f = micro.closest('[data-saisie-message]');
+      if (rec) return;
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (flux) {
+        var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+        var type = types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+        var media = new MediaRecorder(flux, type ? { mimeType: type } : undefined), morceaux = [], debut = Date.now();
+        var r = rec = { media: media, form: f, debut: debut };
+        var temps = $('[data-rec-temps]', f);
+        media.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
+        r.fini = function () {
+          flux.getTracks().forEach(function (t) { t.stop(); });
+          f.classList.remove('enregistre'); $('[data-enregistrement]', f).hidden = true;
+          if (!r.envoyer) { majEtat(f); return; }
+          var mime = (media.mimeType || 'audio/webm').split(';')[0];
+          var ext = mime.indexOf('ogg') > -1 ? 'ogg' : mime.indexOf('mp4') > -1 ? 'm4a' : 'webm';
+          var fichier = new File(morceaux, 'vocal-' + Date.now() + '.' + ext, { type: mime });
+          var s = (Date.now() - debut) / 1000;
+          if (s < 1) { majEtat(f); return; }
+          try { var dt = new DataTransfer(); dt.items.add(fichier); $('[data-vocal-fichier]', f).files = dt.files; } catch (err) { return; }
+          $('[data-vocal-duree-champ]', f).value = Math.round(s);
+          f.requestSubmit();
+          setTimeout(function () { $('[data-vocal-fichier]', f).value = ''; }, 0);
+        };
+        media.onstop = function () { r.fini(); };
+        media.start(250);
+        f.classList.add('enregistre'); $('[data-enregistrement]', f).hidden = false; temps.textContent = '0:00';
+        r.minuterie = setInterval(function () {
+          var s = (Date.now() - debut) / 1000; temps.textContent = duree(s);
+          if (s >= 300) arreterRec(true); // 5 minutes au plus
+        }, 250);
+      }).catch(function () {
+        var b = $('[data-erreurs]', f);
+        b.innerHTML = '<div class="message danger" role="alert">Le micro n\'est pas accessible. Autorisez-le dans le navigateur (icône à gauche de l\'adresse), puis réessayez.</div>';
+      });
+      return;
+    }
+    if (e.target.closest('[data-vocal-annuler]')) arreterRec(false);
+  });
+  // Pendant l'enregistrement, le bouton « Envoyer » termine et envoie le vocal
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-messagerie] .saisie-rond.envoyer');
+    if (b && rec && rec.form === b.form) { e.preventDefault(); arreterRec(true); }
+  }, true);
+
+  // ---------- Lecteur des messages vocaux ----------
+  var enCours = null;
+  var dessiner = function (v, a) {
+    var total = a.duration && isFinite(a.duration) ? a.duration : parseFloat($('[data-vocal-duree]', v).dataset.total) || 0;
+    var part = total ? a.currentTime / total : 0;
+    var barres = $$('.vocal-onde i', v), n = Math.round(part * barres.length);
+    barres.forEach(function (b, i) { b.classList.toggle('lu', i < n); });
+    $('[data-vocal-duree]', v).textContent = duree(a.paused && !a.currentTime ? total : a.currentTime);
+  };
+  document.addEventListener('click', function (e) {
+    var bouton = e.target.closest('[data-vocal-jouer]'), onde = e.target.closest('.vocal-onde');
+    if (!bouton && !onde) return;
+    var v = (bouton || onde).closest('[data-vocal]'), a = $('audio', v);
+    if (!a.dataset.pret) {
+      a.dataset.pret = '1';
+      a.addEventListener('timeupdate', function () { dessiner(v, a); });
+      a.addEventListener('ended', function () { v.classList.remove('joue'); a.currentTime = 0; dessiner(v, a); });
+      a.addEventListener('pause', function () { v.classList.remove('joue'); });
+      a.addEventListener('play', function () { v.classList.add('joue'); });
+    }
+    if (onde) {
+      var total = a.duration && isFinite(a.duration) ? a.duration : parseFloat($('[data-vocal-duree]', v).dataset.total) || 0;
+      var rect = onde.getBoundingClientRect();
+      if (total && a.readyState > 0) a.currentTime = Math.max(0, Math.min(total, (e.clientX - rect.left) / rect.width * total));
+      if (!a.paused) return;
+    }
+    if (enCours && enCours !== a) enCours.pause();
+    enCours = a;
+    if (a.paused) a.play().catch(function () {}); else a.pause();
+  });
+
+  // ---------- Visionneuse de photos ----------
+  var vis = $('[data-visionneuse-cadre]');
+  document.addEventListener('click', function (e) {
+    var l = e.target.closest('[data-messagerie] [data-visionneuse]');
+    if (l && vis) { e.preventDefault(); $('img', vis).src = l.href; $('img', vis).alt = ($('img', l) || {}).alt || ''; $('.visionneuse-ouvrir', vis).href = l.href; vis.hidden = false; $('[data-visionneuse-fermer]', vis).focus(); return; }
+    if (vis && !vis.hidden && (e.target === vis || e.target.closest('[data-visionneuse-fermer]'))) vis.hidden = true;
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && vis && !vis.hidden) vis.hidden = true; });
+
+  // Écran tactile : toucher un message affiche ses actions (réactions, supprimer)
+  if (tactile) document.addEventListener('click', function (e) {
+    if (e.target.closest('a, button, input, label, audio, .msg-actions')) return;
+    var m = e.target.closest('[data-messagerie] .msg, [data-messagerie] .reponse, [data-messagerie] .annonce-tete');
+    $$('.actions-ouvertes').forEach(function (x) { if (x !== m) x.classList.remove('actions-ouvertes'); });
+    if (m) m.classList.toggle('actions-ouvertes');
+  });
+
+  // ---------- Panneau « Nouveau sondage » : ajouter / retirer des réponses ----------
+  var opts = $('[data-options-sondage]');
+  if (opts) {
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-option-ajouter]')) {
+        var lignes = $$('.option-ligne', opts);
+        if (lignes.length >= 10) return;
+        var n = lignes[lignes.length - 1].cloneNode(true), champ = $('input', n);
+        champ.value = ''; champ.required = false; champ.placeholder = 'Réponse ' + (lignes.length + 1); champ.setAttribute('aria-label', champ.placeholder);
+        opts.appendChild(n); champ.focus();
+      }
+      var r = e.target.closest('[data-option-retirer]');
+      if (r && $$('.option-ligne', opts).length > 2) r.closest('.option-ligne').remove();
+    });
+  }
+
+  // ---------- Mise à jour en direct : toutes les 8 s, si quelque chose a changé dans le fil ----------
+  setInterval(function () {
+    if (document.hidden || rec) return;
+    fetch(fil.dataset.etat, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.version === version) return;
+        if (occupe()) { enAttente = true; if (basBouton) basBouton.hidden = false; return; }
+        enAttente = false;
+        actualiser({ nouveau: true });
+      }).catch(function () {});
+  }, 8000);
 })();

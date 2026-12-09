@@ -1,4 +1,4 @@
-{{-- Messagerie interne : liste des conversations à gauche, fil ouvert à droite. MessagerieController::afficher. --}}
+{{-- Messagerie interne : liste des conversations à gauche, fil ouvert à droite (mis à jour en direct). MessagerieController::afficher. --}}
 @extends('layouts.app')
 @section('titre', 'Messagerie')
 @php
@@ -7,117 +7,116 @@
   $titre = $conversation->titrePour($moi);
   $autre = $conversation->interlocuteur($moi);
   $nouveauxDes = $dernierLu > 0 ? $messages->first(fn ($m) => $m->id > $dernierLu && $m->user_id !== $moi->id)?->id : null;
+  $totalNonLus = $conversations->sum('non_lus');
 @endphp
 @section('contenu')
-<div class="entete">
-  <div>
-    <h1>Messagerie</h1>
-    <p>Les annonces de la direction pour toute l'équipe, vos conversations privées et vos groupes.</p>
-  </div>
-  <div class="actions">
-    <button type="button" class="btn" data-ouvrir="nouveau-prive"><x-icone nom="plus" taille="16" /> Nouveau message</button>
-    @if ($direction)<button type="button" class="btn clair" data-ouvrir="nouveau-groupe"><x-icone nom="personnes" taille="16" /> Nouveau groupe</button>@endif
-  </div>
-</div>
-
-<div class="messagerie">
-  <nav class="carte liste-conversations" aria-label="Conversations">
-    @foreach ($conversations as $c)
-      @php $actif = $c->id === $conversation->id; @endphp
-      <a href="/messagerie/{{ $c->id }}" class="conv {{ $actif ? 'actif' : '' }} {{ $c->non_lus ? 'non-lu' : '' }}" @if ($actif) aria-current="page" @endif>
-        @if ($c->estAnnonces())
-          <span class="initiales petit conv-annonces" aria-hidden="true"><x-icone nom="cloche" taille="16" /></span>
-        @elseif ($c->type === 'groupe')
-          <span class="initiales petit conv-groupe" aria-hidden="true"><x-icone nom="personnes" taille="16" /></span>
-        @else
-          <x-initiales :nom="$c->titrePour($moi)" taille="petit" />
-        @endif
-        <span class="conv-texte">
-          <span class="conv-nom">{{ $c->titrePour($moi) }}</span>
-          <span class="conv-apercu">
-            @if ($c->dernier){{ $c->dernier->user_id === $moi->id ? 'Vous : ' : ($c->type !== 'prive' ? \Illuminate\Support\Str::before($c->dernier->user?->name ?? '', ' ').' : ' : '') }}{{ $c->dernier->apercu() }}
-            @else{{ $c->estAnnonces() ? 'Aucune annonce pour l\'instant' : 'Aucun message' }}@endif
-          </span>
-        </span>
-        <span class="conv-meta">
-          @if ($c->dernier)<time>{{ $c->dernier->created_at->isToday() ? $c->dernier->created_at->format('H:i') : $c->dernier->created_at->format('d/m') }}</time>@endif
-          @if ($c->non_lus)<span class="pastille" aria-label="{{ pluriel($c->non_lus, 'message(s) non lu(s)') }}">{{ $c->non_lus }}</span>@endif
-        </span>
-      </a>
-    @endforeach
+<div class="messagerie {{ request()->is('messagerie/*') ? 'sur-fil' : '' }}" data-messagerie>
+  <aside class="carte panneau-conv" aria-label="Conversations">
+    <div class="panneau-conv-tete">
+      <h1>Messagerie</h1>
+      <div class="panneau-conv-actions">
+        @if ($direction)<button type="button" class="saisie-btn" data-ouvrir="nouveau-groupe" aria-label="Nouveau groupe" title="Nouveau groupe"><x-icone nom="personnes" taille="18" /></button>@endif
+        <button type="button" class="btn petit" data-ouvrir="nouveau-prive"><x-icone nom="crayon" taille="16" /> Nouveau</button>
+      </div>
+    </div>
+    <label class="recherche-conv">
+      <x-icone nom="recherche" taille="16" />
+      <span class="visuellement-cache">Rechercher une conversation</span>
+      <input type="search" placeholder="Rechercher une conversation" data-filtre-conv autocomplete="off">
+    </label>
+    <nav class="liste-conversations" data-liste-conv aria-label="Conversations{{ $totalNonLus ? ', '.pluriel($totalNonLus, 'message(s) non lu(s)') : '' }}">
+      @include('messagerie._liste')
+    </nav>
     @if ($conversations->count() === 1)
-      <p class="note" style="padding:12px 16px;margin:0">Pour écrire à un collègue, touchez « Nouveau message ».</p>
+      <p class="conv-astuce">Pour écrire à un collègue, touchez « Nouveau ».</p>
     @endif
-  </nav>
+  </aside>
 
-  <section class="carte fil-conv" aria-labelledby="fil-titre" data-etat="/messagerie/{{ $conversation->id }}/etat" data-dernier="{{ $dernierId }}">
+  <section class="carte fil-conv {{ $annonces ? 'fil-annonces' : '' }}" aria-labelledby="fil-titre" data-etat="/messagerie/{{ $conversation->id }}/etat" data-version="{{ $version }}">
     <header class="fil-conv-tete">
-      <div>
+      <a href="/messagerie?liste=1" class="fil-retour saisie-btn" data-retour-liste aria-label="Toutes les conversations"><x-icone nom="retour" taille="20" /></a>
+      @if ($annonces)
+        @include('messagerie._avatar', ['nom' => 'Annonces', 'icone' => 'cloche', 'classe' => 'av-annonces', 'taille' => 44])
+      @elseif ($conversation->type === 'groupe')
+        @include('messagerie._avatar', ['nom' => $titre, 'icone' => 'personnes', 'classe' => 'av-groupe', 'taille' => 44])
+      @else
+        @include('messagerie._avatar', ['nom' => $titre, 'taille' => 44])
+      @endif
+      <div class="fil-conv-titre">
         <h2 id="fil-titre">{{ $titre }}</h2>
-        <p class="note">
+        <p>
           @if ($annonces)
-            {{ $direction ? 'Ce que vous publiez ici est envoyé à toute l\'équipe. Chacun peut répondre sous une annonce.' : 'Les messages de la direction à toute l\'équipe. Vous pouvez répondre sous une annonce.' }}
+            Toute l'équipe · {{ $direction ? 'ce que vous publiez est envoyé à chacun' : 'publié par la direction, chacun peut répondre' }}
           @elseif ($conversation->type === 'groupe')
-            {{ pluriel($conversation->membres->count(), 'membre(s)') }} : {{ $conversation->membres->pluck('name')->sort()->implode(', ') }}
+            {{ pluriel($conversation->membres->count(), 'membre(s)') }} · {{ $conversation->membres->pluck('name')->map(fn ($n) => \Illuminate\Support\Str::before($n, ' ') ?: $n)->sort()->implode(', ') }}
           @else
-            Conversation privée{{ $autre ? ' avec '.$autre->name.' ('.(\App\Models\User::ROLES[$autre->role] ?? $autre->role).')' : '' }} : vous seuls la voyez.
+            {{ $autre ? (\App\Models\User::ROLES[$autre->role] ?? $autre->role) : '' }} · <x-icone nom="cadenas" taille="12" /> conversation privée
           @endif
         </p>
       </div>
-      @if ($conversation->type === 'groupe' && $direction)
-        <button type="button" class="btn clair petit" data-ouvrir="modifier-groupe"><x-icone nom="crayon" taille="16" /> Membres</button>
-      @endif
+      <div class="fil-conv-outils">
+        @if (! $annonces || $direction)
+          <button type="button" class="saisie-btn" data-ouvrir="nouveau-sondage" aria-label="Nouveau sondage" title="Nouveau sondage"><x-icone nom="sondage" taille="19" /></button>
+        @endif
+        @if ($conversation->type === 'groupe' && $direction)
+          <button type="button" class="saisie-btn" data-ouvrir="modifier-groupe" aria-label="Membres du groupe" title="Membres du groupe"><x-icone nom="reglages" taille="19" /></button>
+        @endif
+      </div>
     </header>
 
-    <div class="fil-conv-messages" data-defiler-bas>
-      <div class="nouveaux-messages" role="status" hidden><span>De nouveaux messages sont arrivés.</span> <a href="/messagerie/{{ $conversation->id }}">Actualiser</a></div>
-      @forelse ($messages as $m)
-        @if ($nouveauxDes === $m->id)<div class="separateur-nouveaux"><span>Nouveaux messages</span></div>@endif
-        @if ($annonces)
-          <div class="annonce">
-            @include('messagerie._message', ['m' => $m, 'bulle' => false])
-            @if ($m->reponses->isNotEmpty())
-              <div class="reponses">
-                @foreach ($m->reponses as $rep)
-                  @include('messagerie._message', ['m' => $rep, 'bulle' => false])
-                @endforeach
-              </div>
-            @endif
-            @unless ($m->estSupprime())
-              <details class="repondre" @if (old('_panneau') === 'saisie' && (string) old('parent_id') === (string) $m->id) open @endif>
-                <summary>Répondre{{ $m->reponses->count() ? ' ('.pluriel($m->reponses->count(), 'réponse(s)').')' : '' }}</summary>
-                @include('messagerie._saisie', ['parent' => $m->id, 'invite' => 'Votre réponse, visible de toute l\'équipe…', 'bouton' => 'Répondre'])
-              </details>
-            @endunless
-          </div>
-        @else
-          @include('messagerie._message', ['m' => $m, 'bulle' => true])
-        @endif
-      @empty
-        <x-vide icone="message" :titre="$annonces ? 'Aucune annonce pour l\'instant' : 'Aucun message'" :texte="$annonces ? ($direction ? 'Publiez une consigne, une orientation ou une information pour toute l\'équipe.' : 'Les annonces de la direction s\'afficheront ici.') : 'Écrivez le premier message ci-dessous.'" />
-      @endforelse
+    <div class="fil-conv-messages" data-fil data-defiler-bas>
+      @include('messagerie._fil')
     </div>
+    <button type="button" class="nouveaux-messages" data-aller-bas hidden><x-icone nom="chevron" taille="16" /> <span>Nouveaux messages</span></button>
 
     @if (! $annonces || $direction)
       <div class="fil-conv-saisie">
-        @include('messagerie._saisie', ['parent' => null, 'invite' => $annonces ? 'Annonce pour toute l\'équipe : consigne, orientation, information…' : 'Votre message…', 'bouton' => $annonces ? 'Publier l\'annonce' : 'Envoyer'])
+        @include('messagerie._saisie', ['parent' => null, 'invite' => $annonces ? 'Écrire une annonce pour toute l\'équipe…' : 'Écrire un message…', 'complet' => true])
       </div>
+    @else
+      <p class="fil-conv-info"><x-icone nom="info" taille="16" /> Seule la direction publie ici. Répondez sous une annonce, ou écrivez en privé avec « Nouveau ».</p>
     @endif
   </section>
 </div>
 
-<x-panneau id="nouveau-prive" titre="Nouveau message privé">
+<div class="visionneuse" data-visionneuse-cadre hidden role="dialog" aria-modal="true" aria-label="Photo">
+  <button type="button" class="visionneuse-fermer" data-visionneuse-fermer aria-label="Fermer"><x-icone nom="croix" taille="22" /></button>
+  <img alt="">
+  <a class="visionneuse-ouvrir" href="#" target="_blank" rel="noopener"><x-icone nom="telecharger" taille="16" /> Ouvrir l'original</a>
+</div>
+
+<x-panneau id="nouveau-prive" titre="Nouvelle conversation">
   <form method="post" action="/messagerie/prive">
     @csrf <input type="hidden" name="_panneau" value="nouveau-prive">
     <p class="note" style="margin-top:0">Choisissez la personne : la conversation reste entre vous deux.</p>
+    <label class="recherche-conv dans-panneau"><x-icone nom="recherche" taille="16" /><span class="visuellement-cache">Filtrer</span><input type="search" placeholder="Rechercher un collègue" data-filtre-personnes autocomplete="off"></label>
     <div class="liste-choix" role="radiogroup" aria-label="Collègue">
       @foreach ($collegues as $p)
-        <label class="choix-personne"><input type="radio" name="user_id" value="{{ $p->id }}" required> <x-initiales :nom="$p->name" taille="petit" /> <span><b>{{ $p->name }}</b><small>{{ \App\Models\User::ROLES[$p->role] ?? $p->role }}</small></span></label>
+        <label class="choix-personne" data-nom="{{ mb_strtolower($p->name) }}"><input type="radio" name="user_id" value="{{ $p->id }}" required> @include('messagerie._avatar', ['nom' => $p->name, 'taille' => 36]) <span><b>{{ $p->name }}</b><small>{{ \App\Models\User::ROLES[$p->role] ?? $p->role }}</small></span></label>
       @endforeach
     </div>
     <div class="actions"><button class="btn" type="submit">Ouvrir la conversation</button></div>
   </form>
 </x-panneau>
+
+@if (! $annonces || $direction)
+  <x-panneau id="nouveau-sondage" titre="Nouveau sondage">
+    <form method="post" action="/messagerie/{{ $conversation->id }}/messages" data-sondage-form>
+      @csrf <input type="hidden" name="_panneau" value="nouveau-sondage">
+      <p class="note" style="margin-top:0">Envoyé dans « {{ $titre }} ». Chacun vote d'un clic ; vous voyez les résultats en direct.</p>
+      <label>Question<input name="sondage[question]" required maxlength="300" placeholder="ex. Quelle date pour la réunion trimestrielle ?" value="{{ old('sondage.question') }}"></label>
+      <fieldset class="options-sondage" data-options-sondage>
+        <legend>Réponses proposées</legend>
+        @foreach (old('sondage.options', ['', '', '']) as $i => $o)
+          <div class="option-ligne"><input name="sondage[options][]" maxlength="150" placeholder="Réponse {{ $i + 1 }}" value="{{ $o }}" @if ($i < 2) required @endif aria-label="Réponse {{ $i + 1 }}"><button type="button" class="saisie-btn" data-option-retirer aria-label="Retirer cette réponse"><x-icone nom="croix" taille="16" /></button></div>
+        @endforeach
+      </fieldset>
+      <button type="button" class="btn clair petit" data-option-ajouter><x-icone nom="plus" taille="16" /> Ajouter une réponse</button>
+      <label class="case"><input type="checkbox" name="sondage[multiple]" value="1" @checked(old('sondage.multiple'))> Autoriser plusieurs réponses par personne</label>
+      <div class="actions"><button class="btn" type="submit"><x-icone nom="sondage" taille="16" /> Lancer le sondage</button></div>
+    </form>
+  </x-panneau>
+@endif
 
 @if ($direction)
   <x-panneau id="nouveau-groupe" titre="Nouveau groupe">

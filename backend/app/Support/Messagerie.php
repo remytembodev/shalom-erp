@@ -6,6 +6,8 @@ use App\Http\Controllers\RechercheController;
 use App\Mail\MessageErp;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageReaction;
+use App\Models\Sondage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -23,6 +25,15 @@ class Messagerie
 {
     /** Pièces jointes acceptées : photos et documents de bureau, 10 Mo au plus. */
     public const FICHIERS = 'mimes:jpg,jpeg,png,webp,heic,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv|max:10240';
+
+    /** Messages vocaux : enregistrés par le navigateur (webm, ogg) ou le téléphone (m4a, aac, 3gp), 10 Mo au plus. */
+    public const VOCAUX = 'mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/m4a,audio/aac,audio/x-aac,audio/aacp,audio/mpeg,audio/wav,audio/x-wav,audio/3gpp,video/3gpp|max:10240';
+
+    /** Relations chargées avec chaque message affiché. */
+    public const AVEC = ['user:id,name,role', 'sondage.options.votes.user:id,name', 'reactions.user:id,name'];
+
+    /** Réactions rapides proposées sous un message. */
+    public const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
 
     /** Peut publier une annonce et gérer les groupes : la direction et l'administrateur. */
     public static function estDirection(User $u): bool
@@ -166,6 +177,24 @@ class Messagerie
             'lien' => ['nullable', 'string', 'max:190', 'regex:#^/[A-Za-z0-9][A-Za-z0-9/_\-]*$#'],
             'lien_titre' => 'nullable|string|max:190',
             'parent_id' => 'nullable|integer',
+            'vocal' => 'nullable|file|'.self::VOCAUX,
+            'duree' => 'nullable|integer|min:0|max:3600',
+            'sondage' => 'nullable|array',
+            'sondage.question' => 'required_with:sondage|nullable|string|max:300',
+            'sondage.options' => 'required_with:sondage|array|max:10',
+            'sondage.options.*' => 'nullable|string|max:150',
+            'sondage.multiple' => 'nullable|boolean',
+        ];
+    }
+
+    /** Messages d'erreur en clair, communs au web et au mobile. */
+    public static function messagesErreur(): array
+    {
+        return [
+            'fichier.mimes' => 'Joignez une photo ou un document (PDF, Word, Excel, PowerPoint, texte).',
+            'fichier.max' => 'Le fichier dépasse 10 Mo.', 'lien.regex' => 'Choisissez la fiche dans la liste proposée.',
+            'vocal.mimetypes' => 'Ce message vocal n\'a pas pu être lu. Réessayez l\'enregistrement.', 'vocal.max' => 'Le message vocal dépasse 10 Mo.',
+            'sondage.question.required_with' => 'Écrivez la question du sondage.', 'sondage.options.max' => '10 réponses au plus.',
         ];
     }
 
@@ -173,13 +202,20 @@ class Messagerie
      * Enregistre un message et prévient les destinataires.
      * Annonces : un message sans parent est une annonce (direction seulement) ; avec parent, une réponse sous l'annonce.
      */
-    public static function envoyer(User $u, Conversation $c, array $d, ?UploadedFile $fichier = null): Message
+    public static function envoyer(User $u, Conversation $c, array $d, ?UploadedFile $fichier = null, ?UploadedFile $vocal = null): Message
     {
         abort_unless(self::peutVoir($u, $c), 403);
         $texte = trim((string) ($d['texte'] ?? ''));
         $lien = $d['lien'] ?? null;
-        if ($texte === '' && ! $fichier && ! $lien) {
+        $sondage = self::sondageSaisi($d['sondage'] ?? null);
+        if ($vocal) {
+            $fichier = $vocal;   // le vocal occupe la place de la pièce jointe
+        }
+        if ($texte === '' && ! $fichier && ! $lien && ! $sondage) {
             throw ValidationException::withMessages(['texte' => 'Écrivez un message, joignez un fichier ou une fiche.']);
+        }
+        if ($sondage && ! empty($d['parent_id'])) {
+            throw ValidationException::withMessages(['sondage.question' => 'Un sondage ne peut pas être une réponse : publiez-le dans la conversation.']);
         }
         $parent = null;
         if ($c->estAnnonces()) {
@@ -193,14 +229,23 @@ class Messagerie
             }
         }
 
-        $m = DB::transaction(function () use ($u, $c, $texte, $lien, $d, $fichier, $parent) {
+        $m = DB::transaction(function () use ($u, $c, $texte, $lien, $d, $fichier, $parent, $vocal, $sondage) {
+            $nom = $vocal ? 'Message vocal.'.($vocal->guessExtension() ?: 'webm') : $fichier?->getClientOriginalName();
             $m = Message::create([
                 'conversation_id' => $c->id, 'user_id' => $u->id, 'parent_id' => $parent?->id,
+                'genre' => $sondage ? 'sondage' : ($vocal ? 'vocal' : 'texte'),
+                'duree' => $vocal ? min(3600, max(0, (int) ($d['duree'] ?? 0))) : null,
                 'texte' => $texte !== '' ? $texte : null,
                 'lien' => $lien, 'lien_titre' => $lien ? (trim((string) ($d['lien_titre'] ?? '')) ?: $lien) : null,
-                'fichier' => $fichier?->store('messagerie'), 'fichier_nom' => $fichier ? mb_strimwidth($fichier->getClientOriginalName(), 0, 190) : null,
+                'fichier' => $fichier?->store('messagerie'), 'fichier_nom' => $fichier ? mb_strimwidth((string) $nom, 0, 190) : null,
                 'fichier_type' => $fichier?->getMimeType(), 'fichier_taille' => $fichier?->getSize(),
             ]);
+            if ($sondage) {
+                $so = $m->sondage()->create(['question' => $sondage['question'], 'multiple' => $sondage['multiple']]);
+                foreach ($sondage['options'] as $i => $libelle) {
+                    $so->options()->create(['libelle' => $libelle, 'ordre' => $i]);
+                }
+            }
             $c->update(['dernier_message_le' => now()]);
             DB::table('conversation_membres')->where('conversation_id', $c->id)->where('user_id', $u->id)->update(['dernier_lu_id' => $m->id, 'updated_at' => now()]);
 
@@ -218,7 +263,9 @@ class Messagerie
         if ($m->fichier) {
             Storage::delete($m->fichier);
         }
-        $m->update(['texte' => null, 'lien' => null, 'lien_titre' => null, 'fichier' => null, 'fichier_nom' => null, 'fichier_type' => null, 'fichier_taille' => null, 'supprime_le' => now()]);
+        $m->sondage()?->delete();
+        $m->reactions()->delete();
+        $m->update(['texte' => null, 'lien' => null, 'lien_titre' => null, 'fichier' => null, 'fichier_nom' => null, 'fichier_type' => null, 'fichier_taille' => null, 'duree' => null, 'supprime_le' => now()]);
         Erp::journal('Message supprimé', 'message', $m->id);
     }
 
@@ -252,6 +299,169 @@ class Messagerie
         foreach ($destinataires as $dest) {
             Push::envoyer($dest, $titre, $m->apercu(), $lien, $mobile);
         }
+    }
+
+    /** Question et réponses d'un sondage saisi, nettoyées (réponses vides et doublons retirés), ou null s'il n'y a pas de sondage. */
+    private static function sondageSaisi(?array $s): ?array
+    {
+        if (! $s || trim((string) ($s['question'] ?? '')) === '') {
+            return null;
+        }
+        $options = collect($s['options'] ?? [])->map(fn ($o) => trim((string) $o))->filter()->unique(fn ($o) => mb_strtolower($o))->values()->all();
+        if (count($options) < 2) {
+            throw ValidationException::withMessages(['sondage.options' => 'Proposez au moins deux réponses.']);
+        }
+
+        return ['question' => trim($s['question']), 'options' => array_slice($options, 0, 10), 'multiple' => ! empty($s['multiple'])];
+    }
+
+    /** Vote (ou change son vote) : une seule réponse, ou plusieurs si le sondage le permet ; aucune réponse retire le vote. */
+    public static function voter(User $u, Sondage $s, array $optionIds): void
+    {
+        $m = $s->message;
+        abort_unless($m && ! $m->estSupprime() && self::peutVoir($u, $m->conversation), 403);
+        if ($s->estClos()) {
+            throw ValidationException::withMessages(['options' => 'Ce sondage est clos.']);
+        }
+        $ids = $s->options()->whereIn('id', array_map('intval', $optionIds))->pluck('id');
+        if (! $s->multiple && $ids->count() > 1) {
+            throw ValidationException::withMessages(['options' => 'Une seule réponse possible.']);
+        }
+        DB::transaction(function () use ($u, $s, $ids) {
+            $s->votes()->where('user_id', $u->id)->delete();
+            foreach ($ids as $id) {
+                $s->votes()->create(['option_id' => $id, 'user_id' => $u->id]);
+            }
+        });
+    }
+
+    /** Clôt (ou rouvre) un sondage : son auteur ou l'administrateur. */
+    public static function clore(User $u, Sondage $s, bool $clore = true): void
+    {
+        abort_unless($s->message && ($s->message->user_id === $u->id || $u->estAdmin()), 403);
+        $s->update(['clos_le' => $clore ? now() : null]);
+    }
+
+    /** Résultats d'un sondage pour l'affichage (web et mobile) : nombre de voix, pourcentage, votants, ce que j'ai choisi. */
+    public static function resultats(Sondage $s, User $moi): array
+    {
+        $s->loadMissing('options.votes.user:id,name');
+        $votants = $s->options->flatMap(fn ($o) => $o->votes->pluck('user_id'))->unique();
+        $total = max(1, $votants->count());
+
+        return [
+            'id' => $s->id, 'question' => $s->question, 'multiple' => $s->multiple, 'clos' => $s->estClos(),
+            'votants' => $votants->count(), 'a_vote' => $votants->contains($moi->id),
+            'peut_clore' => $s->message && ($s->message->user_id === $moi->id || $moi->estAdmin()),
+            'options' => $s->options->map(fn ($o) => [
+                'id' => $o->id, 'libelle' => $o->libelle, 'voix' => $o->votes->count(),
+                'pourcentage' => (int) round($o->votes->count() * 100 / $total),
+                'mien' => $o->votes->contains('user_id', $moi->id),
+                'noms' => $o->votes->map(fn ($v) => $v->user?->name)->filter()->values()->all(),
+            ])->values()->all(),
+        ];
+    }
+
+    /** Ajoute ou retire une réaction de l'utilisateur sur un message. */
+    public static function reagir(User $u, Message $m, string $emoji): void
+    {
+        abort_unless(! $m->estSupprime() && self::peutVoir($u, $m->conversation), 403);
+        if (! in_array($emoji, self::REACTIONS, true)) {
+            throw ValidationException::withMessages(['emoji' => 'Réaction inconnue.']);
+        }
+        $deja = MessageReaction::where(['message_id' => $m->id, 'user_id' => $u->id, 'emoji' => $emoji])->first();
+        $deja ? $deja->delete() : MessageReaction::create(['message_id' => $m->id, 'user_id' => $u->id, 'emoji' => $emoji]);
+    }
+
+    /** Réactions regroupées : [['emoji' => '👍', 'nombre' => 3, 'mien' => true, 'noms' => [...]]]. */
+    public static function reactions(Message $m, User $moi): array
+    {
+        return $m->reactions->groupBy('emoji')->map(fn ($l, $e) => [
+            'emoji' => $e, 'nombre' => $l->count(), 'mien' => $l->contains('user_id', $moi->id),
+            'noms' => $l->map(fn ($r) => $r->user_id === $moi->id ? 'Vous' : $r->user?->name)->filter()->values()->all(),
+        ])->values()->all();
+    }
+
+    /**
+     * Qui a lu jusqu'où : [user_id => [nom, dernier_lu_id]] des membres actifs.
+     * Les annonces comptent tous les comptes actifs (ceux qui n'ont jamais ouvert la messagerie n'ont rien lu).
+     */
+    public static function lecteurs(Conversation $c): Collection
+    {
+        $lus = DB::table('conversation_membres')->where('conversation_id', $c->id)->pluck('dernier_lu_id', 'user_id');
+        $gens = User::where('actif', true)->when(! $c->estAnnonces(), fn ($q) => $q->whereIn('id', $lus->keys()))->get(['id', 'name']);
+
+        return $gens->mapWithKeys(fn ($p) => [$p->id => ['nom' => $p->name, 'lu' => (int) ($lus[$p->id] ?? 0)]]);
+    }
+
+    /** Pour un message : ['lus' => n, 'total' => n, 'noms' => [...]] (hors auteur). */
+    public static function lecture(Message $m, Collection $lecteurs): array
+    {
+        $autres = $lecteurs->except($m->user_id);
+        $lus = $autres->filter(fn ($l) => $l['lu'] >= $m->id);
+
+        return ['lus' => $lus->count(), 'total' => $autres->count(), 'noms' => $lus->pluck('nom')->sort()->values()->all()];
+    }
+
+    /**
+     * Renvoie la pièce jointe (affichée, ou téléchargée). Fichier local : la lecture par morceaux (Range) est possible,
+     * ce qui permet d'avancer dans un message vocal, y compris sur iPhone.
+     */
+    public static function servirFichier(Message $m, bool $telecharger = false)
+    {
+        abort_unless($m->fichier && Storage::exists($m->fichier), 404);
+        $entetes = ['Content-Type' => $m->fichier_type ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'];
+        $disque = Storage::disk();
+        if (method_exists($disque, 'path') && is_file($chemin = $disque->path($m->fichier))) {
+            $r = response()->file($chemin, $entetes);
+            $nom = str_replace(['/', '\\', '%'], '-', (string) $m->fichier_nom) ?: 'fichier';
+            $r->setContentDisposition($telecharger ? 'attachment' : 'inline', $nom, preg_replace('/[^\x20-\x7E]/', '_', \Illuminate\Support\Str::ascii($nom)));
+
+            return $r;
+        }
+
+        return $telecharger ? Storage::download($m->fichier, $m->fichier_nom) : Storage::response($m->fichier, $m->fichier_nom);
+    }
+
+    /**
+     * Empreinte de l'état d'un fil : change quand un message arrive ou est supprimé, quand quelqu'un lit,
+     * réagit ou vote. La page web se met à jour dès qu'elle change.
+     */
+    public static function version(Conversation $c): string
+    {
+        $ids = Message::where('conversation_id', $c->id)->select('id');
+        $parts = [
+            Message::where('conversation_id', $c->id)->max('id'),
+            Message::where('conversation_id', $c->id)->whereNotNull('supprime_le')->count(),
+            DB::table('conversation_membres')->where('conversation_id', $c->id)->sum('dernier_lu_id'),
+            DB::table('message_reactions')->whereIn('message_id', $ids)->selectRaw('count(*) as n, max(id) as m')->first(),
+            DB::table('sondage_votes')->join('sondages', 'sondages.id', '=', 'sondage_votes.sondage_id')->whereIn('sondages.message_id', $ids)->selectRaw('count(*) as n, max(sondage_votes.id) as m')->first(),
+            DB::table('sondages')->whereIn('message_id', $ids)->whereNotNull('clos_le')->count(),
+        ];
+
+        return substr(md5(json_encode($parts)), 0, 12);
+    }
+
+    /** « Aujourd'hui », « Hier », « mardi 8 décembre » (et l'année si ce n'est pas l'année en cours). */
+    public static function jourLisible(\DateTimeInterface $d): string
+    {
+        $d = \Illuminate\Support\Carbon::instance($d);
+        if ($d->isToday()) {
+            return 'Aujourd\'hui';
+        }
+        if ($d->isYesterday()) {
+            return 'Hier';
+        }
+        $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+        $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+        return $jours[$d->dayOfWeek].' '.$d->day.' '.$mois[$d->month - 1].($d->year !== now()->year ? ' '.$d->year : '');
+    }
+
+    /** Teinte stable d'un avatar (0 à 5) d'après le nom. */
+    public static function teinte(?string $nom): int
+    {
+        return crc32((string) $nom) % 6;
     }
 
     /** Fiches que l'utilisateur peut joindre à un message (mêmes résultats et mêmes droits que la recherche). */

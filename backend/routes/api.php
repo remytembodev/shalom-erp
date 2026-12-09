@@ -56,6 +56,9 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::get('/messagerie/fiches', [MessagerieApiController::class, 'fiches'])->middleware('throttle:60,1');
     Route::post('/messagerie/prive', [MessagerieApiController::class, 'prive']);
     Route::post('/messagerie/messages/{message}/supprimer', [MessagerieApiController::class, 'supprimer']);
+    Route::post('/messagerie/messages/{message}/reagir', [MessagerieApiController::class, 'reagir'])->middleware('throttle:60,1');
+    Route::post('/messagerie/sondages/{sondage}/voter', [MessagerieApiController::class, 'voter'])->middleware('throttle:30,1');
+    Route::post('/messagerie/sondages/{sondage}/clore', [MessagerieApiController::class, 'clore']);
     Route::get('/messagerie/messages/{message}/fichier', [MessagerieApiController::class, 'fichier']);
     Route::get('/messagerie/{conversation}', [MessagerieApiController::class, 'show']);
     Route::post('/messagerie/{conversation}/messages', [MessagerieApiController::class, 'envoyer'])->middleware('throttle:30,1');

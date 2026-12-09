@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Sondage;
 use App\Models\User;
 use App\Support\Messagerie;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 /** Messagerie interne : annonces de la direction, conversations privées et groupes d'équipe. */
 class MessagerieController extends Controller
@@ -31,8 +31,8 @@ class MessagerieController extends Controller
         $u = $r->user();
         $c->load('membres:id,name,role,actif');
         // Le fil : les 200 derniers messages ; pour les annonces, chaque annonce avec ses réponses
-        $messages = Message::with('user:id,name,role')->where('conversation_id', $c->id)
-            ->when($c->estAnnonces(), fn ($q) => $q->whereNull('parent_id')->with('reponses.user:id,name,role'))
+        $messages = Message::with(Messagerie::AVEC)->where('conversation_id', $c->id)
+            ->when($c->estAnnonces(), fn ($q) => $q->whereNull('parent_id')->with(array_map(fn ($r) => 'reponses.'.$r, Messagerie::AVEC)))
             ->orderByDesc('id')->limit(200)->get()->reverse()->values();
         $dernierLu = (int) ($c->membres->firstWhere('id', $u->id)?->pivot->dernier_lu_id ?? 0);
         Messagerie::marquerLu($u, $c);
@@ -43,17 +43,17 @@ class MessagerieController extends Controller
             'collegues' => Messagerie::collegues($u),
             'direction' => Messagerie::estDirection($u),
             'dernierId' => (int) Message::where('conversation_id', $c->id)->max('id'),
+            'version' => Messagerie::version($c),
+            'lecteurs' => Messagerie::lecteurs($c),
+            'reactionsPossibles' => Messagerie::REACTIONS,
         ]);
     }
 
     /** POST /messagerie/{conversation}/messages */
     public function envoyer(Request $r, Conversation $conversation)
     {
-        $d = $r->validate(Messagerie::regles(), [
-            'fichier.mimes' => 'Joignez une photo ou un document (PDF, Word, Excel, PowerPoint, texte).',
-            'fichier.max' => 'Le fichier dépasse 10 Mo.', 'lien.regex' => 'Choisissez la fiche dans la liste proposée.',
-        ]);
-        $m = Messagerie::envoyer($r->user(), $conversation, $d, $r->file('fichier'));
+        $d = $r->validate(Messagerie::regles(), Messagerie::messagesErreur());
+        $m = Messagerie::envoyer($r->user(), $conversation, $d, $r->file('fichier'), $r->file('vocal'));
 
         return redirect('/messagerie/'.$conversation->id.'#m-'.($m->parent_id ?? $m->id));
     }
@@ -98,7 +98,32 @@ class MessagerieController extends Controller
     {
         abort_unless($message->fichier && Messagerie::peutVoir($r->user(), $message->conversation), 404);
 
-        return $r->boolean('voir') ? Storage::response($message->fichier, $message->fichier_nom) : Storage::download($message->fichier, $message->fichier_nom);
+        return Messagerie::servirFichier($message, ! $r->boolean('voir'));
+    }
+
+    /** POST /messagerie/sondages/{sondage}/voter (options[]) */
+    public function voter(Request $r, Sondage $sondage)
+    {
+        $d = $r->validate(['options' => 'nullable|array', 'options.*' => 'integer']);
+        Messagerie::voter($r->user(), $sondage, $d['options'] ?? []);
+
+        return redirect('/messagerie/'.$sondage->message->conversation_id.'#m-'.($sondage->message->parent_id ?? $sondage->message_id));
+    }
+
+    /** POST /messagerie/sondages/{sondage}/clore (rouvrir=1 pour rouvrir) */
+    public function clore(Request $r, Sondage $sondage)
+    {
+        Messagerie::clore($r->user(), $sondage, ! $r->boolean('rouvrir'));
+
+        return redirect('/messagerie/'.$sondage->message->conversation_id.'#m-'.$sondage->message_id);
+    }
+
+    /** POST /messagerie/messages/{message}/reagir (emoji) */
+    public function reagir(Request $r, Message $message)
+    {
+        Messagerie::reagir($r->user(), $message, (string) $r->input('emoji'));
+
+        return redirect('/messagerie/'.$message->conversation_id.'#m-'.$message->id);
     }
 
     /** GET /messagerie/fiches?q= : fiches à joindre (JSON). */
@@ -112,6 +137,10 @@ class MessagerieController extends Controller
     {
         abort_unless(Messagerie::peutVoir($r->user(), $conversation), 403);
 
-        return response()->json(['dernier' => (int) Message::where('conversation_id', $conversation->id)->max('id'), 'non_lus' => Messagerie::nonLus($r->user())]);
+        return response()->json([
+            'dernier' => (int) Message::where('conversation_id', $conversation->id)->max('id'),
+            'version' => Messagerie::version($conversation),
+            'non_lus' => Messagerie::nonLus($r->user()),
+        ]);
     }
 }

@@ -1,41 +1,23 @@
-// Messagerie : la liste des conversations (annonces, privé, groupes) et le fil d'une conversation, avec photo et fiche jointes.
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Image, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+// Messagerie : la liste des conversations (annonces, privé, groupes) et le fil d'une conversation,
+// avec photos, documents, fiches, messages vocaux, sondages et réactions.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, FlatList, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, envoyerOuDifferer, Fichier, imageProtegee, pluriel } from '../api';
+import * as DocumentPicker from 'expo-document-picker';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { api, envoyerOuDifferer, Fichier, pluriel } from '../api';
 import { Liste } from '../cadre';
 import { useDonnees } from '../hooks';
-import { Aller, Ecran } from '../nav';
+import { Aller } from '../nav';
 import { choisirPhoto } from '../photo';
-import { Badge, BarreRecherche, Bouton, C, Chargement, FeuilleChoix, Icone, Message, Note, P, T, s } from '../ui';
-import { ConversationResume, FicheJointe, FilConversation, ListeConversations, MessageErp } from '../types';
+import { BarreRecherche, Bouton, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, Note, P, T, s, vibrer } from '../ui';
+import { FicheJointe, FilConversation, ListeConversations, MessageErp } from '../types';
+import { Avatar, Bulle, CarteAnnonce, duree, FeuilleActions, jourLisible, quand, SeparateurJour } from './messagerie/elements';
 
-const ECRANS_FICHE = ['tache', 'projet', 'prospect', 'courrier', 'intervention', 'article', 'facture'];
-
-const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join('') || '?';
-
-/** « 14:05 » aujourd'hui, « Hier », sinon « 03/12 ». */
-function quand(iso: string, avecHeure = false): string {
-  const d = new Date(iso);
-  const auj = new Date();
-  const heure = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  if (d.toDateString() === auj.toDateString()) return heure;
-  const hier = new Date(auj); hier.setDate(auj.getDate() - 1);
-  const date = d.toDateString() === hier.toDateString() ? 'Hier' : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-  return avecHeure ? `${date} ${heure}` : date;
-}
-
-function Pastille({ type, titre }: { type: ConversationResume['type']; titre: string }) {
-  const fond = type === 'annonces' ? C.orClair : type === 'groupe' ? C.bleuClair : C.traitFin;
-  return (
-    <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: fond, alignItems: 'center', justifyContent: 'center' }}>
-      {type === 'prive'
-        ? <T style={{ fontFamily: P.titre, fontSize: 14, color: C.bleu }}>{initiales(titre)}</T>
-        : <Icone nom={type === 'annonces' ? 'bell' : 'users'} taille={20} couleur={type === 'annonces' ? C.orTexte : C.bleu} />}
-    </View>
-  );
-}
+const ICONE_APERCU: Record<string, NomIcone> = { vocal: 'mic', sondage: 'bar-chart-2', photo: 'image' };
+const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
+type Source = 'camera' | 'galerie' | 'document' | 'fiche' | 'sondage';
 
 /** Liste des conversations : annonces en tête, puis les plus récentes ; « Nouveau message » pour écrire à un collègue. */
 export function ListeMessagerie({ aller, version }: { aller: Aller; version: number }) {
@@ -43,9 +25,10 @@ export function ListeMessagerie({ aller, version }: { aller: Aller; version: num
   const [choix, setChoix] = useState(false);
   const [contacts, setContacts] = useState<{ id: number; nom: string; role: string }[]>([]);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  const [q, setQ] = useState('');
 
-  // Rafraîchit la liste toutes les 30 s tant que l'écran est ouvert
-  useEffect(() => { const t = setInterval(() => { recharger(); }, 30000); return () => clearInterval(t); }, [recharger]);
+  // Rafraîchit la liste toutes les 20 s tant que l'écran est ouvert
+  useEffect(() => { const t = setInterval(() => { recharger(); }, 20000); return () => clearInterval(t); }, [recharger]);
 
   async function nouveau() {
     setErreurAction(null);
@@ -60,106 +43,107 @@ export function ListeMessagerie({ aller, version }: { aller: Aller; version: num
     catch (e) { setErreurAction(e instanceof Error ? e.message : 'Conversation impossible à ouvrir.'); }
   }
 
+  const filtrees = useMemo(() => (d?.conversations ?? []).filter((c) => !q.trim() || c.titre.toLowerCase().includes(q.trim().toLowerCase())), [d, q]);
+
   return (
     <>
-      <Liste donnees={d?.conversations} charge={charge} recharger={recharger}
-        entete={<View style={{ marginBottom: 12, gap: 10 }}>
+      <Liste donnees={d ? filtrees : undefined} charge={charge} recharger={recharger}
+        entete={<View style={{ marginBottom: 8, gap: 10 }}>
           <Message texte={erreur ?? erreurAction} />
-          <Bouton titre="Nouveau message" icone="edit-3" onPress={nouveau} />
-          {d?.direction && <Note>Les groupes d'équipe se créent sur le web (Messagerie → Nouveau groupe).</Note>}
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}><BarreRecherche valeur={q} onChange={setQ} onLancer={setQ} placeholder="Rechercher une conversation" libelle="Rechercher une conversation" /></View>
+            <Pressable onPress={nouveau} accessibilityRole="button" accessibilityLabel="Nouveau message"
+              style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: pressed ? C.orSurvol : C.or, alignItems: 'center', justifyContent: 'center' })}>
+              <Icone nom="edit-3" taille={20} couleur="#fff" />
+            </Pressable>
+          </View>
+          {d?.direction && <Note>Les groupes d'équipe se créent sur le web (Messagerie → icône des personnes).</Note>}
         </View>}
-        rendu={(c) => (
-          <Pressable key={c.id} onPress={() => aller({ nom: 'conversation', id: c.id })} accessibilityRole="button"
-            accessibilityLabel={`${c.titre}${c.non_lus ? `, ${pluriel(c.non_lus, 'message(s) non lu(s)')}` : ''}`}
-            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: pressed ? C.traitFin : '#fff', borderWidth: 1, borderColor: C.trait, marginBottom: 8 }]}>
-            <Pastille type={c.type} titre={c.titre} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <T style={[s.gras, { fontSize: 15 }]} numberOfLines={1}>{c.titre}</T>
-              <T style={{ color: c.non_lus ? C.texte : C.doux, fontFamily: c.non_lus ? P.texteGras : P.texte, fontSize: 13 }} numberOfLines={1}>
-                {c.dernier ? `${c.type !== 'prive' || c.dernier.auteur === 'Vous' ? `${(c.dernier.auteur ?? '').split(' ')[0]} : ` : ''}${c.dernier.apercu}` : c.type === 'annonces' ? 'Aucune annonce pour l\'instant' : 'Aucun message'}
-              </T>
-            </View>
-            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-              {c.dernier && <T style={{ fontSize: 12, color: C.doux }}>{quand(c.dernier.date)}</T>}
-              {c.non_lus > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.or, alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ fontSize: 12, fontFamily: P.texteGras, color: C.bleu }}>{c.non_lus}</T>
-              </View>}
-            </View>
-          </Pressable>
-        )} />
+        rendu={(c) => {
+          const icone = c.dernier?.genre ? ICONE_APERCU[c.dernier.genre] : undefined;
+          return (
+            <Pressable key={c.id} onPress={() => aller({ nom: 'conversation', id: c.id })} accessibilityRole="button"
+              accessibilityLabel={`${c.titre}${c.non_lus ? `, ${pluriel(c.non_lus, 'message(s) non lu(s)')}` : ''}`}
+              style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: pressed ? C.traitFin : 'transparent' }]}>
+              {c.type === 'annonces' ? <Avatar nom="Annonces" taille={50} icone="bell" fond="annonces" />
+                : c.type === 'groupe' ? <Avatar nom={c.titre} taille={50} icone="users" fond="groupe" /> : <Avatar nom={c.titre} taille={50} />}
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <T style={{ flex: 1, fontFamily: c.non_lus ? P.texteGras : P.texteMoyen, fontSize: 16 }} numberOfLines={1}>{c.titre}</T>
+                  {c.dernier && <T style={{ fontSize: 12, color: c.non_lus ? C.orTexte : C.doux, fontFamily: c.non_lus ? P.texteGras : P.texte }}>{quand(c.dernier.date)}</T>}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                    {c.dernier && (c.type !== 'prive' || c.dernier.auteur === 'Vous') && <T style={{ color: C.doux, fontSize: 14 }}>{(c.dernier.auteur ?? '').split(' ')[0]} :</T>}
+                    {icone && <Icone nom={icone} taille={14} couleur={C.doux} />}
+                    <T style={{ flex: 1, color: c.non_lus ? C.texte : C.doux, fontFamily: c.non_lus ? P.texteMoyen : P.texte, fontSize: 14 }} numberOfLines={1}>
+                      {c.dernier ? c.dernier.apercu : c.type === 'annonces' ? 'Aucune annonce pour l\'instant' : 'Aucun message'}
+                    </T>
+                  </View>
+                  {c.non_lus > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.or, alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={{ fontSize: 12, fontFamily: P.texteGras, color: '#fff' }}>{c.non_lus > 99 ? '99+' : c.non_lus}</T>
+                  </View>}
+                </View>
+              </View>
+            </Pressable>
+          );
+        }} />
       <FeuilleChoix visible={choix} titre="Écrire à" valeur={null as number | null} onFermer={() => setChoix(false)} onChoisir={ouvrir}
         options={contacts.map((p) => ({ valeur: p.id, texte: p.nom, detail: p.role }))} />
     </>
   );
 }
 
-/** Un message : bulle (privé, groupe) ou bloc (annonce). */
-function Bulle({ m, bulle, aller, onSupprimer }: { m: MessageErp; bulle: boolean; aller: Aller; onSupprimer: (m: MessageErp) => void }) {
-  const [vue, setVue] = useState(false);
-  const droite = bulle && m.mien;
-  const ouvrirFiche = () => {
-    const c = m.lien?.cible;
-    if (c && ECRANS_FICHE.includes(c.nom) && c.id) aller({ nom: c.nom, id: c.id } as Ecran);
-    else if (c?.nom === 'prospection') aller({ nom: 'prospection' });
-    else if (m.lien) Linking.openURL(m.lien.web);
-  };
-  return (
-    <Pressable onLongPress={m.peut_supprimer ? () => onSupprimer(m) : undefined} delayLongPress={450}
-      accessibilityHint={m.peut_supprimer ? 'Appui long pour supprimer' : undefined}
-      style={{ flexDirection: 'row', gap: 8, justifyContent: droite ? 'flex-end' : 'flex-start', marginVertical: 4 }}>
-      {!droite && <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: m.direction ? C.orClair : C.bleuClair, alignItems: 'center', justifyContent: 'center' }}>
-        <T style={{ fontFamily: P.titre, fontSize: 11, color: C.bleu }}>{initiales(m.auteur)}</T>
-      </View>}
-      <View style={[{ maxWidth: bulle ? '82%' : undefined, flexShrink: 1 }, bulle && { backgroundColor: droite ? C.bleuClair : '#fff', borderRadius: 14, borderTopLeftRadius: droite ? 14 : 4, borderTopRightRadius: droite ? 4 : 14, paddingVertical: 8, paddingHorizontal: 12, borderWidth: droite ? 0 : 1, borderColor: C.trait }, !bulle && { flex: 1 }]}>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          {!droite && <T style={[s.gras, { fontSize: 13 }]}>{m.mien ? 'Vous' : m.auteur}</T>}
-          {m.direction && !m.mien && <Badge ton="marque" texte="Direction" />}
-          <T style={{ fontSize: 11, color: C.doux }}>{quand(m.date, true)}</T>
-        </View>
-        {m.supprime ? <T style={{ color: C.doux, fontStyle: 'italic', marginTop: 2 }}>Message supprimé</T> : <>
-          {!!m.texte && <T selectable style={{ marginTop: 2, fontSize: 15, lineHeight: 21 }}>{m.texte}</T>}
-          {m.lien && (
-            <Pressable onPress={ouvrirFiche} accessibilityRole="link" accessibilityLabel={`Ouvrir la fiche ${m.lien.titre}`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: C.trait, backgroundColor: '#fff', alignSelf: 'flex-start' }}>
-              <Icone nom="arrow-right" taille={16} couleur={C.bleu} /><T style={[s.gras, { color: C.bleu, flexShrink: 1 }]} numberOfLines={1}>{m.lien.titre}</T>
-            </Pressable>
-          )}
-          {m.fichier && (m.fichier.image ? (
-            <Pressable onPress={() => setVue(!vue)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${m.fichier.nom}`}>
-              <Image source={imageProtegee(m.fichier.chemin) ?? undefined} style={{ marginTop: 6, width: vue ? 280 : 200, height: vue ? 280 : 150, borderRadius: 10, backgroundColor: C.traitFin }} resizeMode={vue ? 'contain' : 'cover'} />
-            </Pressable>
-          ) : (
-            <Pressable onPress={() => Linking.openURL(m.fichier!.url)} accessibilityRole="link" accessibilityLabel={`Ouvrir le fichier ${m.fichier.nom}`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: C.trait, backgroundColor: '#fff', alignSelf: 'flex-start' }}>
-              <Icone nom="file-text" taille={16} couleur={C.bleu} /><T style={[s.gras, { flexShrink: 1 }]} numberOfLines={1}>{m.fichier.nom}</T>
-            </Pressable>
-          ))}
-        </>}
-      </View>
-    </Pressable>
-  );
-}
+type Element = { cle: string; jour?: string; m?: MessageErp; suite?: boolean };
 
 /** Fil d'une conversation : messages (les plus récents en bas), réponses sous les annonces, zone d'écriture. */
 export function Conversation({ id, aller, onMessage }: { id: number; aller: Aller; onMessage: (m: string) => void }) {
   const marges = useSafeAreaInsets();
   const { donnees: d, erreur, recharger } = useDonnees<FilConversation>(() => api.get(`/messagerie/${id}`), [id]);
   const [texte, setTexte] = useState('');
-  const [photo, setPhoto] = useState<Fichier | null>(null);
+  const [piece, setPiece] = useState<(Fichier & { image: boolean }) | null>(null);
   const [fiche, setFiche] = useState<FicheJointe | null>(null);
   const [reponseA, setReponseA] = useState<MessageErp | null>(null);
   const [chercheFiche, setChercheFiche] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [sondage, setSondage] = useState(false);
+  const [actions, setActions] = useState<MessageErp | null>(null);
   const [q, setQ] = useState('');
   const [fiches, setFiches] = useState<FicheJointe[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
+  // Enregistrement d'un message vocal
+  const enregistreur = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [enreg, setEnreg] = useState<number | null>(null); // heure de début
+  const [secondes, setSecondes] = useState(0);
+  const saisie = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  // Nouveaux messages des collègues : relecture toutes les 15 s
-  useEffect(() => { const t = setInterval(() => { recharger(); }, 15000); return () => clearInterval(t); }, [recharger]);
+  // Nouveaux messages, lectures, réactions et votes des collègues : relecture toutes les 10 s (pas pendant un enregistrement)
+  useEffect(() => { const t = setInterval(() => { if (enreg === null) recharger(); }, 10000); return () => clearInterval(t); }, [recharger, enreg]);
+  useEffect(() => {
+    if (enreg === null) return;
+    const t = setInterval(() => { const s2 = (Date.now() - enreg) / 1000; setSecondes(s2); if (s2 >= 300) arreter(true); }, 250);
+    return () => clearInterval(t);
+  }, [enreg]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const annonces = d?.conversation.type === 'annonces';
-  const inverse = useMemo(() => [...(d?.messages ?? [])].reverse(), [d]);
+  const type = d?.conversation.type;
+  const annonces = type === 'annonces';
   const peutEcrire = !!d && (d.conversation.peut_ecrire || !!reponseA);
+  const contenu = !!texte.trim() || !!piece || !!fiche;
+
+  // Liste inversée (le plus récent en bas) avec les séparateurs de jour et les messages regroupés par auteur
+  const elements = useMemo<Element[]>(() => {
+    const ms = d?.messages ?? [];
+    const res: Element[] = [];
+    ms.forEach((m, i) => {
+      const prec = ms[i - 1];
+      const nouveauJour = !prec || new Date(prec.date).toDateString() !== new Date(m.date).toDateString();
+      if (nouveauJour) res.push({ cle: `j-${m.id}`, jour: jourLisible(m.date) });
+      const suite = !annonces && !nouveauJour && !!prec && !prec.supprime && prec.auteur_id === m.auteur_id && (new Date(m.date).getTime() - new Date(prec.date).getTime()) < 300000;
+      res.push({ cle: `m-${m.id}`, m, suite });
+    });
+    return res.reverse();
+  }, [d, annonces]);
 
   async function chercher(v: string) {
     setQ(v);
@@ -167,24 +151,84 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
     try { setFiches(await api.get(`/messagerie/fiches?q=${encodeURIComponent(v.trim())}`)); } catch { setFiches([]); }
   }
 
-  async function joindrePhoto(source: 'camera' | 'galerie') {
-    try { const p = await choisirPhoto(source, 'photo-message'); if (p) setPhoto(p); }
-    catch (e) { setErreurEnvoi(e instanceof Error ? e.message : 'Photo indisponible.'); }
+  async function joindre(source: Source) {
+    setMenu(false); setErreurEnvoi(null);
+    if (source === 'fiche') { setChercheFiche(true); return; }
+    if (source === 'sondage') { setSondage(true); return; }
+    try {
+      if (source === 'document') {
+        const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false,
+          type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'text/csv', 'image/*'] });
+        if (r.canceled || !r.assets?.length) return;
+        const a = r.assets[0]!;
+        if ((a.size ?? 0) > 10 * 1048576) { setErreurEnvoi('Le fichier dépasse 10 Mo.'); return; }
+        const t = a.mimeType ?? 'application/octet-stream';
+        setPiece({ uri: a.uri, nom: a.name, type: t, image: t.startsWith('image/') });
+        return;
+      }
+      const p = await choisirPhoto(source, 'photo-message');
+      if (p) setPiece({ ...p, image: true });
+    } catch (e) { setErreurEnvoi(e instanceof Error ? e.message : 'Pièce jointe indisponible.'); }
   }
 
-  async function envoyer() {
-    if (!texte.trim() && !photo && !fiche) return;
+  async function poster(corps: Record<string, unknown>, fichier: Fichier | undefined, libelle: string) {
     setEnvoi(true); setErreurEnvoi(null);
     try {
-      const corps = { texte: texte.trim(), parent_id: reponseA?.id, lien: fiche?.lien, lien_titre: fiche?.titre };
-      const r = await envoyerOuDifferer(`/messagerie/${id}/messages`, corps, `Message : ${texte.trim().slice(0, 40) || 'pièce jointe'}`, photo ?? undefined);
+      const r = await envoyerOuDifferer(`/messagerie/${id}/messages`, { ...corps, parent_id: reponseA?.id }, libelle, fichier);
       if (r.differe) onMessage('Pas de réseau : le message partira à la prochaine connexion.');
-      setTexte(''); setPhoto(null); setFiche(null); setReponseA(null);
+      vibrer('succes');
       await recharger();
-    } catch (e) { setErreurEnvoi(e instanceof Error ? e.message : 'Envoi impossible.'); }
+      return true;
+    } catch (e) { setErreurEnvoi(e instanceof Error ? e.message : 'Envoi impossible.'); return false; }
     finally { setEnvoi(false); }
   }
 
+  async function envoyer() {
+    if (!contenu || envoi) return;
+    const ok = await poster({ texte: texte.trim(), lien: fiche?.lien, lien_titre: fiche?.titre }, piece ?? undefined, `Message : ${texte.trim().slice(0, 40) || 'pièce jointe'}`);
+    if (ok) { setTexte(''); setPiece(null); setFiche(null); setReponseA(null); }
+  }
+
+  async function demarrer() {
+    setErreurEnvoi(null);
+    try {
+      const droit = await requestRecordingPermissionsAsync();
+      if (!droit.granted) { setErreurEnvoi('Le micro a été refusé. Autorisez-le dans les réglages du téléphone pour envoyer un message vocal.'); return; }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await enregistreur.prepareToRecordAsync();
+      enregistreur.record();
+      vibrer('leger');
+      setSecondes(0); setEnreg(Date.now());
+    } catch (e) { setErreurEnvoi(e instanceof Error ? e.message : 'Enregistrement impossible.'); }
+  }
+
+  async function arreter(envoyerVocal: boolean) {
+    if (enreg === null) return;
+    const s2 = Math.round((Date.now() - enreg) / 1000);
+    setEnreg(null);
+    try { await enregistreur.stop(); } catch { /* déjà arrêté */ }
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    const uri = enregistreur.uri;
+    if (!envoyerVocal) return;
+    if (!uri || s2 < 1) { setErreurEnvoi('Message vocal trop court : maintenez l\'enregistrement au moins une seconde.'); return; }
+    const web = Platform.OS === 'web';
+    const ok = await poster({ genre: 'vocal', duree: s2 }, { uri, nom: `vocal.${web ? 'webm' : 'm4a'}`, type: web ? 'audio/webm' : 'audio/mp4' }, `Message vocal (${duree(s2)})`);
+    if (ok) setReponseA(null);
+  }
+
+  async function reagir(m: MessageErp, e: string) {
+    try { await api.post(`/messagerie/messages/${m.id}/reagir`, { emoji: e }); await recharger(); }
+    catch (err) { setErreurEnvoi(err instanceof Error ? err.message : 'Réaction impossible.'); }
+  }
+  async function voter(sondageId: number, ids: number[]) {
+    try { await api.post(`/messagerie/sondages/${sondageId}/voter`, { options: ids }); vibrer('succes'); await recharger(); }
+    catch (err) { setErreurEnvoi(err instanceof Error ? err.message : 'Vote impossible.'); }
+  }
+  async function clore(sondageId: number, rouvrir: boolean) {
+    try { await api.post(`/messagerie/sondages/${sondageId}/clore`, rouvrir ? { rouvrir: 1 } : {}); await recharger(); }
+    catch (err) { setErreurEnvoi(err instanceof Error ? err.message : 'Action impossible.'); }
+  }
   function supprimer(m: MessageErp) {
     const faire = async () => {
       try { await api.post(`/messagerie/messages/${m.id}/supprimer`); onMessage('Message supprimé.'); await recharger(); }
@@ -196,39 +240,56 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
 
   if (!d) return <View style={s.page}>{erreur ? <Message texte={erreur} /> : <Chargement />}</View>;
 
+  const options: { cle: Source; icone: NomIcone; texte: string; couleur: string }[] = [
+    { cle: 'camera', icone: 'camera', texte: 'Appareil photo', couleur: '#D2541C' },
+    { cle: 'galerie', icone: 'image', texte: 'Galerie', couleur: '#7A4BD3' },
+    { cle: 'document', icone: 'file-text', texte: 'Document', couleur: '#2B5DB8' },
+    { cle: 'fiche', icone: 'link', texte: 'Fiche', couleur: C.or },
+    ...(!reponseA && d.conversation.peut_ecrire ? [{ cle: 'sondage' as const, icone: 'bar-chart-2' as NomIcone, texte: 'Sondage', couleur: '#1E7E45' }] : []),
+  ];
+
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
-      <View style={{ paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.trait }}>
-        <T style={[s.gras, { fontSize: 16 }]} numberOfLines={1}>{d.conversation.titre}</T>
-        <T style={{ color: C.doux, fontSize: 12 }} numberOfLines={2}>{d.conversation.sous_titre}</T>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#F3F5F9' }} keyboardVerticalOffset={0}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.trait }}>
+        {annonces ? <Avatar nom="Annonces" taille={38} icone="bell" fond="annonces" /> : type === 'groupe' ? <Avatar nom={d.conversation.titre} taille={38} icone="users" fond="groupe" /> : <Avatar nom={d.conversation.titre} taille={38} />}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T style={[s.gras, { fontSize: 16 }]} numberOfLines={1}>{d.conversation.titre}</T>
+          <T style={{ color: C.doux, fontSize: 12 }} numberOfLines={1}>{d.conversation.sous_titre}</T>
+        </View>
       </View>
       <FlatList
-        inverted data={inverse} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, flexGrow: 1 }}
-        ListEmptyComponent={<View style={{ transform: [{ scaleY: -1 }], paddingVertical: 24 }}><Note>{annonces ? (d.conversation.peut_ecrire ? 'Publiez une consigne ou une information pour toute l\'équipe.' : 'Les annonces de la direction s\'afficheront ici.') : 'Écrivez le premier message ci-dessous.'}</Note></View>}
-        renderItem={({ item: m }) => annonces ? (
-          <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.trait, borderLeftWidth: 4, borderLeftColor: C.or, padding: 12, marginBottom: 10 }}>
-            <Bulle m={m} bulle={false} aller={aller} onSupprimer={supprimer} />
-            {m.reponses.length > 0 && <View style={{ marginLeft: 20, marginTop: 6, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: C.traitFin }}>
-              {m.reponses.map((r) => <Bulle key={r.id} m={r} bulle={false} aller={aller} onSupprimer={supprimer} />)}
-            </View>}
-            {!m.supprime && <Pressable onPress={() => setReponseA(m)} accessibilityRole="button" accessibilityLabel={`Répondre à l'annonce de ${m.auteur}`} hitSlop={8} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-              <T style={[s.gras, { color: C.bleu, fontSize: 13 }]}>Répondre{m.reponses.length ? ` (${pluriel(m.reponses.length, 'réponse(s)')})` : ''}</T>
-            </Pressable>}
-          </View>
-        ) : <Bulle m={m} bulle aller={aller} onSupprimer={supprimer} />}
+        inverted={elements.length > 0} data={elements} keyExtractor={(e) => e.cle} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: annonces ? 12 : 10, paddingVertical: 12, flexGrow: 1 }}
+        ListEmptyComponent={<View style={{ flex: 1, paddingVertical: 40, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icone nom={annonces ? 'bell' : 'message-circle'} taille={28} couleur={C.or} /></View>
+          <T style={[s.gras, { fontSize: 16 }]}>{annonces ? 'Aucune annonce pour l\'instant' : 'Aucun message'}</T>
+          <Note>{annonces ? (d.conversation.peut_ecrire ? 'Publiez une consigne, une information ou un sondage pour toute l\'équipe.' : 'Les annonces de la direction s\'afficheront ici.') : 'Écrivez, envoyez une photo, un vocal ou lancez un sondage.'}</Note>
+        </View>}
+        renderItem={({ item: e }) => {
+          if (e.jour) return <SeparateurJour texte={e.jour} />;
+          const m = e.m!;
+          return annonces
+            ? <CarteAnnonce m={m} aller={aller} onActions={setActions} onReagir={reagir} onVoter={voter} onClore={clore} onRepondre={(x) => { setReponseA(x); setTimeout(() => saisie.current?.focus(), 50); }} />
+            : <Bulle m={m} groupe={type === 'groupe'} suite={!!e.suite} aller={aller} onActions={setActions} onReagir={reagir} onVoter={voter} onClore={clore} />;
+        }}
       />
-      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 + marges.bottom }}>
+      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 8 + marges.bottom }}>
         <Message texte={erreurEnvoi} />
         {!peutEcrire ? (
-          <Note>Seule la direction publie des annonces. Touchez « Répondre » sous une annonce, ou écrivez en privé.</Note>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 6, paddingVertical: 4 }}>
+            <Icone nom="info" taille={16} couleur={C.doux} />
+            <T style={{ flex: 1, fontSize: 13, color: C.texte2 }}>Seule la direction publie ici. Touchez « Répondre » sous une annonce, ou écrivez en privé.</T>
+          </View>
         ) : <>
-          {reponseA && <Etiquette icone="corner-up-left" texte={`Réponse à l'annonce de ${reponseA.auteur}`} onRetirer={() => setReponseA(null)} />}
-          {photo && <Etiquette icone="image" texte={photo.nom} onRetirer={() => setPhoto(null)} />}
+          {reponseA && <Etiquette icone="corner-up-left" texte={`Réponse à ${reponseA.mien ? 'votre annonce' : reponseA.auteur}`} onRetirer={() => setReponseA(null)} />}
+          {piece && <Etiquette icone={piece.image ? 'image' : 'file-text'} texte={piece.nom} onRetirer={() => setPiece(null)} />}
           {fiche && <Etiquette icone="link" texte={fiche.titre} onRetirer={() => setFiche(null)} />}
           {chercheFiche && (
             <View style={{ marginBottom: 8 }}>
-              <BarreRecherche valeur={q} onChange={chercher} onLancer={chercher} placeholder="Client, projet, facture…" libelle="Chercher une fiche à joindre" autoFocus />
+              <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                <View style={{ flex: 1 }}><BarreRecherche valeur={q} onChange={chercher} onLancer={chercher} placeholder="Client, projet, facture…" libelle="Chercher une fiche à joindre" autoFocus /></View>
+                <BoutonIcone icone="x" libelle="Fermer la recherche de fiche" onPress={() => { setChercheFiche(false); setQ(''); setFiches([]); }} />
+              </View>
               {fiches.slice(0, 6).map((f) => (
                 <Pressable key={f.lien} onPress={() => { setFiche(f); setChercheFiche(false); setQ(''); setFiches([]); }} accessibilityRole="button" accessibilityLabel={`Joindre ${f.titre}`}
                   style={({ pressed }) => [{ paddingVertical: 8, paddingHorizontal: 6, borderRadius: 8 }, pressed && { backgroundColor: C.traitFin }]}>
@@ -238,34 +299,124 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
               {q.trim().length >= 2 && fiches.length === 0 && <Note>Aucune fiche trouvée.</Note>}
             </View>
           )}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-            <BoutonIcone icone="camera" libelle="Prendre une photo" onPress={() => joindrePhoto('camera')} />
-            <BoutonIcone icone="image" libelle="Joindre une photo" onPress={() => joindrePhoto('galerie')} />
-            <BoutonIcone icone="link" libelle="Joindre une fiche" actif={chercheFiche} onPress={() => setChercheFiche(!chercheFiche)} />
-            <TextInput value={texte} onChangeText={setTexte} multiline maxLength={5000} placeholderTextColor="#8A96A8" accessibilityLabel="Message"
-              placeholder={reponseA ? 'Votre réponse…' : annonces ? 'Annonce pour toute l\'équipe…' : 'Votre message…'}
-              style={{ flex: 1, minHeight: 42, maxHeight: 120, borderWidth: 1, borderColor: C.champ, borderRadius: 21, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontFamily: P.texte, fontSize: 15, color: C.texte, backgroundColor: '#fff' }} />
-            <Pressable onPress={envoyer} disabled={envoi || (!texte.trim() && !photo && !fiche)} accessibilityRole="button" accessibilityLabel={annonces && !reponseA ? 'Publier l\'annonce' : 'Envoyer'}
-              style={({ pressed }) => [{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: (!texte.trim() && !photo && !fiche) ? C.desactive : pressed ? C.orSurvol : C.or }]}>
-              <Icone nom="send" taille={18} couleur={C.bleu} />
-            </Pressable>
-          </View>
+          {enreg !== null ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 }}>
+              <BoutonIcone icone="trash-2" libelle="Annuler l'enregistrement" onPress={() => arreter(false)} />
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#E5383B' }} />
+              <T style={{ fontFamily: P.texteGras, fontSize: 15, fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">{duree(secondes)}</T>
+              <T style={{ flex: 1, color: C.doux, fontSize: 13 }}>Enregistrement…</T>
+              <Pressable onPress={() => arreter(true)} accessibilityRole="button" accessibilityLabel="Envoyer le message vocal"
+                style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.orSurvol : C.or })}>
+                <Icone nom="send" taille={19} couleur="#fff" />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: C.fond, borderRadius: 23, paddingHorizontal: 4 }}>
+                <BoutonIcone icone="paperclip" libelle="Joindre : photo, document, fiche ou sondage" onPress={() => setMenu(true)} />
+                <TextInput ref={saisie} value={texte} onChangeText={setTexte} multiline maxLength={5000} placeholderTextColor="#8A96A8" accessibilityLabel="Message"
+                  placeholder={reponseA ? 'Votre réponse…' : annonces ? 'Annonce pour toute l\'équipe…' : 'Message'}
+                  style={{ flex: 1, minHeight: 46, maxHeight: 130, paddingHorizontal: 6, paddingTop: 12, paddingBottom: 12, fontFamily: P.texte, fontSize: 16, color: C.texte }} />
+                {!texte && !piece && <BoutonIcone icone="camera" libelle="Prendre une photo" onPress={() => joindre('camera')} />}
+              </View>
+              {contenu ? (
+                <Pressable onPress={envoyer} disabled={envoi} accessibilityRole="button" accessibilityLabel={annonces && !reponseA ? 'Publier l\'annonce' : 'Envoyer'}
+                  style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: envoi ? C.desactive : pressed ? C.orSurvol : C.or })}>
+                  <Icone nom="send" taille={19} couleur="#fff" />
+                </Pressable>
+              ) : (
+                <Pressable onPress={demarrer} disabled={envoi} accessibilityRole="button" accessibilityLabel="Enregistrer un message vocal"
+                  style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.bleu2 : C.bleu })}>
+                  <Icone nom="mic" taille={20} couleur="#fff" />
+                </Pressable>
+              )}
+            </View>
+          )}
         </>}
       </View>
+
+      {/* Menu « Joindre » */}
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)} statusBarTranslucent>
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => setMenu(false)} accessibilityRole="button" accessibilityLabel="Fermer" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,31,58,.4)' }} />
+          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16 + marges.bottom }}>
+            <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 14 }} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 }}>
+              {options.map((o) => (
+                <Pressable key={o.cle} onPress={() => joindre(o.cle)} accessibilityRole="button" accessibilityLabel={o.texte} style={({ pressed }) => ({ width: '33.33%', alignItems: 'center', gap: 6, opacity: pressed ? 0.75 : 1 })}>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: o.couleur, alignItems: 'center', justifyContent: 'center' }}><Icone nom={o.icone} taille={24} couleur="#fff" /></View>
+                  <T style={{ fontSize: 13, textAlign: 'center', color: C.texte }}>{o.texte}</T>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <NouveauSondage visible={sondage} onFermer={() => setSondage(false)}
+        onCreer={async (so) => { const ok = await poster({ sondage: so }, undefined, `Sondage : ${so.question.slice(0, 40)}`); if (ok) setSondage(false); }} />
+      <FeuilleActions m={actions} reactions={d.reactions?.length ? d.reactions : REACTIONS} onFermer={() => setActions(null)} onReagir={reagir} onSupprimer={supprimer} />
     </KeyboardAvoidingView>
   );
 }
 
-function BoutonIcone({ icone, libelle, onPress, actif }: { icone: React.ComponentProps<typeof Icone>['nom']; libelle: string; onPress: () => void; actif?: boolean }) {
+/** Création d'un sondage : question, 2 à 10 réponses, un ou plusieurs choix. */
+function NouveauSondage({ visible, onFermer, onCreer }: { visible: boolean; onFermer: () => void; onCreer: (s: { question: string; options: string[]; multiple: boolean }) => Promise<void> }) {
+  const marges = useSafeAreaInsets();
+  const [question, setQuestion] = useState('');
+  const [reponses, setReponses] = useState(['', '', '']);
+  const [multiple, setMultiple] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { if (visible) { setQuestion(''); setReponses(['', '', '']); setMultiple(false); } }, [visible]);
+  const remplies = reponses.map((r) => r.trim()).filter(Boolean);
+  const pret = !!question.trim() && remplies.length >= 2;
+  const champ = { borderWidth: 1, borderColor: C.champ, borderRadius: 12, paddingHorizontal: 12, height: 48, fontFamily: P.texte, fontSize: 16, color: C.texte, backgroundColor: '#fff' } as const;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,31,58,.45)' }} />
+        <View style={{ maxHeight: '88%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16 + marges.bottom }}>
+          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
+          <View style={[s.ligne, { marginBottom: 12 }]}>
+            <T accessibilityRole="header" style={{ fontFamily: P.titre, fontSize: 18 }}>Nouveau sondage</T>
+            <BoutonIcone icone="x" libelle="Fermer" onPress={onFermer} />
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+            <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Question</T>
+            <TextInput value={question} onChangeText={setQuestion} maxLength={300} placeholder="ex. Quelle date pour la réunion ?" placeholderTextColor="#8A96A8" accessibilityLabel="Question du sondage" style={champ} />
+            <T style={{ fontFamily: P.texteMoyen, fontSize: 14, marginTop: 6 }}>Réponses</T>
+            {reponses.map((r, i) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                <TextInput value={r} onChangeText={(v) => setReponses((l) => l.map((x, j) => (j === i ? v : x)))} maxLength={150} placeholder={`Réponse ${i + 1}`} placeholderTextColor="#8A96A8" accessibilityLabel={`Réponse ${i + 1}`} style={[champ, { flex: 1 }]} />
+                {reponses.length > 2 && <BoutonIcone icone="x" libelle={`Retirer la réponse ${i + 1}`} onPress={() => setReponses((l) => l.filter((_, j) => j !== i))} />}
+              </View>
+            ))}
+            {reponses.length < 10 && <Pressable onPress={() => setReponses((l) => [...l, ''])} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 8 }}>
+              <Icone nom="plus" taille={18} couleur={C.bleu} /><T style={[s.gras, { color: C.bleu }]}>Ajouter une réponse</T>
+            </Pressable>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+              <T style={{ flex: 1, fontSize: 15 }}>Plusieurs réponses par personne</T>
+              <Switch value={multiple} onValueChange={setMultiple} trackColor={{ true: C.or, false: C.champ }} thumbColor="#fff" accessibilityLabel="Autoriser plusieurs réponses par personne" />
+            </View>
+            <Bouton titre="Lancer le sondage" icone="bar-chart-2" charge={envoi} desactive={!pret}
+              onPress={async () => { setEnvoi(true); try { await onCreer({ question: question.trim(), options: remplies, multiple }); } finally { setEnvoi(false); } }} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function BoutonIcone({ icone, libelle, onPress }: { icone: NomIcone; libelle: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} hitSlop={4}
-      style={({ pressed }) => [{ width: 38, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, (pressed || actif) && { backgroundColor: C.bleuClair }]}>
-      <Icone nom={icone} taille={20} couleur={C.bleu} />
+      style={({ pressed }) => [{ width: 40, height: 46, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }, pressed && { backgroundColor: C.bleuClair }]}>
+      <Icone nom={icone} taille={21} couleur={C.texte2} />
     </Pressable>
   );
 }
 
-function Etiquette({ icone, texte, onRetirer }: { icone: React.ComponentProps<typeof Icone>['nom']; texte: string; onRetirer: () => void }) {
+function Etiquette({ icone, texte, onRetirer }: { icone: NomIcone; texte: string; onRetirer: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: C.bleuClair, borderRadius: 99, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, marginBottom: 6 }}>
       <Icone nom={icone} taille={14} couleur={C.bleu} />

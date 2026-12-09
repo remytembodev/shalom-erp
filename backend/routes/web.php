@@ -72,6 +72,9 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::post('/messagerie/groupes', [MessagerieController::class, 'creerGroupe']);
     Route::post('/messagerie/groupes/{conversation}', [MessagerieController::class, 'modifierGroupe']);
     Route::post('/messagerie/messages/{message}/supprimer', [MessagerieController::class, 'supprimer']);
+    Route::post('/messagerie/messages/{message}/reagir', [MessagerieController::class, 'reagir'])->middleware('throttle:60,1');
+    Route::post('/messagerie/sondages/{sondage}/voter', [MessagerieController::class, 'voter'])->middleware('throttle:30,1');
+    Route::post('/messagerie/sondages/{sondage}/clore', [MessagerieController::class, 'clore']);
     Route::get('/messagerie/messages/{message}/fichier', [MessagerieController::class, 'fichier']);
     Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
     Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
