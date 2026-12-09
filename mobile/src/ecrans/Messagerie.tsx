@@ -1,7 +1,7 @@
 // Messagerie : la liste des conversations (annonces, privé, groupes) et le fil d'une conversation,
 // avec photos, documents, fiches, messages vocaux, sondages et réactions.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
@@ -195,7 +195,14 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
     setErreurEnvoi(null);
     try {
       const droit = await requestRecordingPermissionsAsync();
-      if (!droit.granted) { setErreurEnvoi('Le micro a été refusé. Autorisez-le dans les réglages du téléphone pour envoyer un message vocal.'); return; }
+      if (!droit.granted) {
+        // Refus définitif (« Ne plus demander ») : Android n'affiche plus la demande, on propose d'ouvrir les réglages
+        Alert.alert('Micro non autorisé', 'Pour envoyer un message vocal, autorisez le micro pour Ekenge Pilote dans les réglages du téléphone (Autorisations › Micro).', [
+          { text: 'Annuler', style: 'cancel' },
+          { text: 'Ouvrir les réglages', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ]);
+        return;
+      }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await enregistreur.prepareToRecordAsync();
       enregistreur.record();
