@@ -583,14 +583,6 @@ dialog.palette form { margin: 0; }
 .fil-activite .puce.statut { background: var(--ok-fond); color: var(--ok); }
 .fil-activite .puce.annotation { background: var(--bleu); color: #fff; }
 
-/* Matrice des droits */
-.matrice-droits th small { display: block; font-size: .66rem; font-weight: 600; color: var(--doux); text-transform: none; letter-spacing: 0; margin-top: 2px; }
-.matrice-droits td { vertical-align: top; min-width: 150px; }
-.matrice-droits td select { margin: 0 0 6px; min-height: 36px; padding: 4px 8px; font-size: .82rem; }
-.matrice-droits td.modifie { background: #FFFBF3; }
-.matrice-droits td .note { font-size: .7rem; }
-.matrice-droits select.niveau-aucun { color: var(--doux); background: #F7F8FA; }
-.matrice-droits select.niveau-ecriture, .matrice-droits select.niveau-oui { border-color: var(--bleu); font-weight: 600; }
 /* Documents imprimables (facture, reçu, rapport) sur téléphone : en-tête empilé, tableaux défilants */
 @media (max-width: 700px) {
   .papier { padding: 20px 16px; }
@@ -750,7 +742,9 @@ input.invalide { border-color: var(--danger) !important; }
 .equipe-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 20px 20px 16px; }
 .equipe-tete h2 { margin: 0; }
 .equipe-tete .note { margin: 4px 0 0; max-width: 72ch; }
-.equipe-outils { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 0 20px 16px; }
+.equipe-tete > div > h2.visuellement-cache + .note { margin-top: 0; font-size: .9rem; color: var(--texte-2); }
+.equipe-outils { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 20px; }
+.equipe-outils .filtres-etat { margin-right: auto; }
 .recherche-liste { position: relative; flex: 1 1 280px; max-width: 420px; margin: 0; color: var(--doux); }
 .recherche-liste svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .recherche-liste input { margin: 0; min-height: 40px; padding-left: 40px; border-radius: 10px; }
@@ -843,7 +837,7 @@ label small.note { display: block; font-weight: 400; margin-top: 6px; }
 .reglages { display: grid; }
 .reglage { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 16px 40px; padding: 28px 0; border-top: 1px solid var(--trait); scroll-margin-top: 80px; }
 .reglage:first-child { border-top: 0; padding-top: 0; }
-.reglage-intro h2 { margin: 2px 0 6px; font-size: 1.06rem; }
+.reglage-intro h2, .reglage-intro h3 { margin: 2px 0 6px; font-size: 1.06rem; }
 .reglage-intro p { margin: 0; color: var(--texte-2); font-size: .88rem; line-height: 1.55; }
 .reglage-carte { min-width: 0; margin: 0; background: var(--carte); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre-1); overflow: hidden; }
 .reglage-carte > ol, .reglage-corps { padding: 24px; }
@@ -1242,3 +1236,102 @@ form.pile { display: flex; flex-direction: column; gap: 10px; }
 .actu-equipe p { margin: 0 0 8px; }
 .actu-photos { display: flex; gap: 6px; flex-wrap: wrap; }
 .actu-photos img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; display: block; }
+
+/* ---------- Barre d'enregistrement : reste visible en bas de l'écran, signale les changements non enregistrés ---------- */
+.barre-enregistrement { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 20px; background: rgba(255,255,255,.96); border-top: 1px solid var(--trait); font-size: .85rem; color: var(--doux); }
+form.parametres > .barre-enregistrement { margin-top: 8px; border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: 0 -6px 20px rgba(11,31,58,.06); }
+form.a-enregistrer .barre-enregistrement { color: var(--alerte); font-weight: 600; }
+form.a-enregistrer .barre-enregistrement [data-etat-modifs]::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--or); margin-right: 8px; vertical-align: 1px; }
+@media (max-width: 600px) { .barre-enregistrement { padding: 10px 14px; } .barre-enregistrement .btn { width: 100%; } }
+
+/* ---------- Paramètres de l'entreprise ---------- */
+form.parametres { margin: 32px 0 24px; }
+.titre-bloc { margin-bottom: 20px; }
+.titre-bloc h2 { margin: 0; font-size: 1.3rem; }
+.titre-bloc .note { margin: 4px 0 0; }
+form.parametres .reglage:first-child { border-top: 1px solid var(--trait); padding-top: 28px; }
+.champ-unite { display: flex; align-items: stretch; margin-top: 5px; border: 1px solid var(--champ); border-radius: 12px; background: #fff; overflow: hidden; }
+.champ-unite:focus-within { border-color: var(--bleu); box-shadow: 0 0 0 3px rgba(242,135,5,.4); }
+.champ-unite input { margin: 0; border: 0; border-radius: 0; min-width: 0; flex: 1; font-variant-numeric: tabular-nums; }
+.champ-unite input:focus { box-shadow: none; }
+.champ-unite > span { display: flex; align-items: center; padding: 0 12px; background: #F8F9FB; color: var(--doux); font-weight: 600; font-size: .82rem; white-space: nowrap; border-left: 1px solid var(--trait-fin); }
+.champ-unite > span.avant { order: -1; border-left: 0; border-right: 1px solid var(--trait-fin); }
+.champ-court { max-width: 300px; }
+.reglage-carte > .interrupteurs { border-top: 1px solid var(--trait-fin); }
+.interrupteurs > .option:first-child, .interrupteurs > .option-groupe:first-child { border-top: 0; }
+
+.ajout-ligne { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 16px 20px 20px; border-top: 1px solid var(--trait-fin); background: #FAFBFC; }
+.ajout-ligne label { flex: 1 1 110px; margin: 0; }
+.ajout-ligne label.large { flex: 3 1 200px; }
+.categories { display: grid; gap: 14px; padding: 0 20px 18px; }
+.categories h3 { margin: 0 0 6px; font-size: .8rem; color: var(--doux); font-family: inherit; font-weight: 600; }
+.categories p { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Droits d'accès : matrice colorée par niveau ---------- */
+.legende-droits { display: grid; gap: 10px; margin-bottom: 20px; padding: 14px 18px; background: var(--carte); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.legende-droits ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.legende-droits li { display: inline-flex; align-items: center; gap: 8px; }
+.legende-droits small { color: var(--doux); font-size: .8rem; }
+.legende-droits p { margin: 0; font-size: .84rem; color: var(--texte-2); max-width: 110ch; }
+.pastille-niveau { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; font-size: .8rem; font-weight: 600; }
+.point-modifie { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--or); box-shadow: 0 0 0 3px var(--or-pastille); }
+
+.carte-droits { overflow: visible; }
+.carte-droits .defile { border-radius: var(--rayon) var(--rayon) 0 0; }
+.carte-droits .barre-enregistrement { border-radius: 0 0 var(--rayon) var(--rayon); }
+table.matrice-droits { min-width: 1020px; }
+.matrice-droits th { text-transform: none; letter-spacing: 0; white-space: normal; }
+.matrice-droits thead th { padding: 14px 10px 12px; background: #F8F9FB; color: var(--texte); font-size: .8rem; vertical-align: bottom; white-space: normal; }
+.matrice-droits thead th small { display: block; font-size: .72rem; font-weight: 400; color: var(--doux); margin-top: 2px; }
+.matrice-droits .col-module { position: sticky; left: 0; z-index: 1; width: 230px; min-width: 210px; background: #fff; text-align: left; box-shadow: 1px 0 0 var(--trait-fin); }
+.matrice-droits thead .col-module { background: #F8F9FB; z-index: 2; }
+.matrice-droits tbody th.col-module { color: var(--texte); font-size: .88rem; font-weight: 400; padding: 12px 16px 12px 20px; vertical-align: top; }
+.matrice-droits tbody th.col-module b { display: block; font-weight: 600; font-size: .88rem; }
+.matrice-droits tbody th.col-module .note { display: block; font-size: .76rem; line-height: 1.45; margin-top: 2px; }
+.matrice-droits tr.groupe th { position: sticky; left: 0; padding: 18px 20px 8px; background: #fff; border-bottom: 1px solid var(--trait); font-family: var(--titres); font-size: .82rem; font-weight: 700; color: var(--bleu); text-align: left; }
+.matrice-droits tbody:first-of-type tr.groupe th { padding-top: 12px; }
+.matrice-droits td { position: relative; vertical-align: top; min-width: 136px; padding: 12px 6px; }
+.matrice-droits td.modifie { background: #FFFBF3; }
+.matrice-droits td .point-modifie { position: absolute; top: 7px; right: 5px; }
+.matrice-droits tbody tr:hover td, .matrice-droits tbody tr:hover th.col-module { background-color: #FAFBFC; }
+.matrice-droits tbody tr:hover td.modifie { background-color: #FFF7EA; }
+
+/* Sélecteur de niveau : la couleur dit l'accès sans avoir à lire */
+select.niveau { margin: 0; min-height: 34px; padding: 4px 20px 4px 8px; background-position: right 4px center; border-radius: 8px; font-size: .8rem; font-weight: 600; cursor: pointer; }
+select.niveau option, select.portee option { color: var(--texte); background: #fff; font-weight: 400; }
+.niveau-aucun { background-color: transparent; border: 1px solid transparent; color: var(--desactive-texte); font-weight: 400 !important; }
+.niveau-lecture { background-color: #F0F4FA; border: 1px solid #DCE4F0; color: #2E4A73; }
+.niveau-ecriture { background-color: #C9D8EE; border: 1px solid #C9D8EE; color: var(--bleu); font-weight: 700; }
+.niveau-oui { background-color: var(--ok-fond); border: 1px solid var(--ok-fond); color: var(--ok); }
+.pastille-niveau.niveau-aucun { border: 1px dashed var(--champ); }
+/* La flèche du sélecteur n'apparaît qu'au survol ou au clavier : le tableau se lit comme des données, pas comme un formulaire */
+.matrice-droits select.niveau { appearance: none; -webkit-appearance: none; background-image: none; padding-right: 10px; }
+.matrice-droits select.niveau:hover, .matrice-droits select.niveau:focus { border-color: var(--champ); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235D6B7E' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 24px; }
+.matrice-droits select.niveau-aucun:hover, .matrice-droits select.niveau-aucun:focus { background-color: #fff; }
+select.portee { margin: 4px 0 0; min-height: 28px; padding: 2px 22px 2px 10px; border: 1px solid transparent; border-radius: 8px; background-color: transparent; color: var(--texte-2); font-size: .78rem; cursor: pointer; }
+select.portee:hover { border-color: var(--champ); background-color: #fff; }
+@media (max-width: 700px) {
+  .matrice-droits .col-module { width: 160px; min-width: 160px; }
+  .matrice-droits tbody th.col-module { padding: 10px 10px 10px 14px; }
+  .matrice-droits tbody th.col-module .note { display: none; }
+  .legende-droits ul { gap: 8px 14px; }
+}
+
+/* ---------- Administration : onglets, onglet Système ---------- */
+.onglets-admin { margin: 0 0 24px; }
+.onglets-admin a { font-size: .9rem; padding: 12px 16px; }
+.onglets-admin a .badge { background: var(--piste); color: var(--texte-2); font-weight: 600; }
+.onglets-admin a[aria-current] .badge { background: var(--bleu); color: #fff; }
+.point-alerte { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 3px var(--danger-fond); }
+.rappel-systeme { margin-bottom: 18px; }
+[data-onglet] > .equipe-tete:first-child, form.parametres[data-onglet] { margin-top: 0; }
+.rangee-icone.danger { background: var(--danger-fond); color: var(--danger); }
+.rangee form { margin: 0; }
+.rangee .btn { flex-shrink: 0; }
+@media (max-width: 600px) { .rangee { flex-wrap: wrap; } .rangee .rangee-texte { flex-basis: calc(100% - 60px); } .rangee > .btn, .rangee > form { margin-left: 54px; } }
+
+/* Listes de l'administration : titres de colonnes en minuscules, plus calmes que le reste des tableaux */
+table.equipe thead th, .matrice-droits thead th { text-transform: none; letter-spacing: 0; font-size: .8rem; font-weight: 600; color: var(--doux); }
+
+.matrice-droits select.portee { appearance: none; -webkit-appearance: none; background-image: none; }
+.matrice-droits select.portee:hover, .matrice-droits select.portee:focus { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235D6B7E' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }

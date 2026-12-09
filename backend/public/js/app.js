@@ -243,6 +243,35 @@ window.lireNombre = function (v, strict) {
     fermerFlottants();
   }, true);
 
+  // ---------- Onglets sur une seule page (Administration) ----------
+  // Liens [data-onglet-lien="x"] et blocs [data-onglet="x"] : un seul bloc visible. Le dernier onglet ouvert est retenu,
+  // pour y revenir après un enregistrement (le serveur renvoie sur la même page, sans l'ancre).
+  (function () {
+    var liens = $$('[data-onglet-lien]'), blocs = $$('[data-onglet]');
+    if (!liens.length) return;
+    var cle = 'onglet:' + location.pathname;
+    var existe = function (o) { return blocs.some(function (b) { return b.dataset.onglet === o; }); };
+    var montrer = function (o) {
+      if (!existe(o)) o = liens[0].dataset.ongletLien;
+      blocs.forEach(function (b) { b.hidden = b.dataset.onglet !== o; });
+      $$('[data-masque-sur-onglet]').forEach(function (m) { m.hidden = m.dataset.masqueSurOnglet === o; });
+      liens.forEach(function (a) { if (a.dataset.ongletLien === o) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+      try { sessionStorage.setItem(cle, o); } catch (e) {}
+    };
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-onglet-lien], [data-aller-onglet]');
+      if (!a) return;
+      e.preventDefault();
+      var o = a.dataset.ongletLien || a.dataset.allerOnglet;
+      montrer(o);
+      history.replaceState(null, '', '#' + o);
+      if (a.dataset.allerOnglet) { var nav = liens[0].parentNode; nav.scrollIntoView({ block: 'start' }); }
+    });
+    var depart = location.hash.slice(1);
+    if (!existe(depart)) { try { depart = sessionStorage.getItem(cle); } catch (e) { depart = null; } }
+    montrer(depart);
+  })();
+
   // ---------- Liste filtrable sur la page (utilisateurs) : recherche au fil de la saisie et filtre d'état ----------
   // <tr data-texte="…" data-etats="actif a-faire">, <input data-filtre-texte>, <button data-filtre-etat="a-faire" aria-pressed>
   $$('[data-liste-filtrable]').forEach(function (zone) {
@@ -266,6 +295,32 @@ window.lireNombre = function (v, strict) {
         appliquer();
       });
     });
+  });
+
+  // ---------- Formulaires longs (paramètres, droits) : nombre de changements non enregistrés dans la barre du bas ----------
+  $$('form[data-suivi-modifs]').forEach(function (f) {
+    var etat = $('[data-etat-modifs]', f), envoi = false;
+    var champs = $$('input:not([type=hidden]), select, textarea', f);
+    var initial = function (c) {
+      if (c.type === 'checkbox' || c.type === 'radio') return c.defaultChecked;
+      if (c.tagName === 'SELECT') {
+        var o = Array.prototype.filter.call(c.options, function (x) { return x.defaultSelected; })[0] || c.options[0];
+        return o ? o.value : '';
+      }
+      return c.defaultValue;
+    };
+    var actuel = function (c) { return c.type === 'checkbox' || c.type === 'radio' ? c.checked : c.value; };
+    var compter = function () { return champs.filter(function (c) { return actuel(c) !== initial(c); }).length; };
+    var maj = function () {
+      var n = compter();
+      f.classList.toggle('a-enregistrer', n > 0);
+      if (etat) etat.textContent = n ? (n === 1 ? '1 modification non enregistrée' : n + ' modifications non enregistrées') : etat.dataset.repos;
+    };
+    f.addEventListener('input', maj);
+    f.addEventListener('change', maj);
+    f.addEventListener('submit', function () { envoi = true; });
+    // Quitter la page avec des changements non enregistrés : le navigateur demande confirmation
+    window.addEventListener('beforeunload', function (e) { if (!envoi && compter()) { e.preventDefault(); e.returnValue = ''; } });
   });
 
   // ---------- Copier un texte (clé de double authentification, codes de secours) ----------

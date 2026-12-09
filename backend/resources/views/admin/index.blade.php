@@ -2,13 +2,7 @@
 @extends('layouts.app')
 @section('titre', 'Administration')
 @section('contenu')
-<div class="entete"><div><h1>Administration</h1><p>WhatsApp : @if (\App\Support\WhatsApp::configure())<span class="badge ok">branché</span>@else<span class="badge alerte">non branché (mode journal)</span>@endif · {{ pluriel($utilisateurs->where('notifications_whatsapp', true)->count(), 'utilisateur(s)') }} abonné(s)</p></div>
-  <div class="actions">
-    <form method="post" action="/admin/email-test">@csrf<button class="btn clair">Envoyer un e-mail de test</button></form>
-    <a class="btn clair" href="/admin/sauvegardes">Sauvegardes</a>
-  </div></div>
-{{-- Version de PHP du serveur : alerte si des correctifs de sécurité manquent --}}
-@if ($alertePhp = \App\Support\VersionPhp::alerte())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $alertePhp }}</span></div>@endif
+@php $alertePhp = \App\Support\VersionPhp::alerte(); @endphp
 @php
   // État de chaque compte : sert aux filtres de la liste et à la colonne « À la prochaine connexion »
   $actifs = $utilisateurs->where('actif', true);
@@ -19,14 +13,21 @@
   $nbAFaire = $afaire->filter()->count();
   $nbInactifs = $utilisateurs->count() - $actifs->count();
 @endphp
-<section class="carte liste equipe-carte" aria-labelledby="titre-utilisateurs" data-liste-filtrable>
-  <div class="equipe-tete">
-    <div>
-      <h2 id="titre-utilisateurs">Utilisateurs</h2>
-      <p class="note">{{ pluriel($actifs->count(), 'compte(s) actif(s)') }}@if ($nbInactifs), {{ pluriel($nbInactifs, 'désactivé(s)') }}@endif</p>
-    </div>
-    <button type="button" class="btn" data-ouvrir="nouvel-utilisateur"><x-icone nom="plus" taille="17" />Ajouter un utilisateur</button>
-  </div>
+<div class="entete"><div><h1>Administration</h1><p>Comptes, organisation et réglages de {{ $params['entreprise'] ?: "l'entreprise" }}.</p></div></div>
+{{-- Version de PHP du serveur : un rappel discret ici, le détail dans l'onglet Système --}}
+@if ($alertePhp)<div class="message danger rappel-systeme" role="alert" data-masque-sur-onglet="systeme"><x-icone nom="alerte" taille="18" /><span>Le serveur utilise une version de PHP qui a des failles de sécurité connues. <a href="#systeme" data-aller-onglet="systeme">Voir le détail</a></span></div>@endif
+
+{{-- Onglets : une seule page, chaque sujet affiché à part ; le dernier onglet ouvert est rouvert après un enregistrement --}}
+<nav class="onglets onglets-admin" aria-label="Sections de l'administration">
+  <a href="#utilisateurs" data-onglet-lien="utilisateurs">Utilisateurs <span class="badge">{{ $utilisateurs->count() }}</span></a>
+  <a href="#services" data-onglet-lien="services">Services internes <span class="badge">{{ $departements->count() }}</span></a>
+  <a href="#entreprise" data-onglet-lien="entreprise">Entreprise</a>
+  <a href="#catalogue" data-onglet-lien="catalogue">Catalogue et catégories</a>
+  <a href="#systeme" data-onglet-lien="systeme">Système @if ($alertePhp)<span class="point-alerte"><span class="visuellement-cache">(un point à corriger)</span></span>@endif</a>
+</nav>
+
+<section class="carte liste equipe-carte" aria-labelledby="titre-utilisateurs" data-liste-filtrable data-onglet="utilisateurs">
+  <h2 id="titre-utilisateurs" class="visuellement-cache">Utilisateurs</h2>
   <div class="equipe-outils">
     <label class="recherche-liste"><x-icone nom="recherche" taille="17" /><span class="visuellement-cache">Rechercher un utilisateur</span>
       <input type="search" data-filtre-texte placeholder="Rechercher par nom, e-mail, profil ou service" autocomplete="off"></label>
@@ -35,6 +36,7 @@
       @if ($nbAFaire)<button type="button" data-filtre-etat="a-faire" aria-pressed="false">À compléter <span>{{ $nbAFaire }}</span></button>@endif
       @if ($nbInactifs)<button type="button" data-filtre-etat="inactif" aria-pressed="false">Désactivés <span>{{ $nbInactifs }}</span></button>@endif
     </div>
+    <button type="button" class="btn" data-ouvrir="nouvel-utilisateur"><x-icone nom="plus" taille="17" />Ajouter un utilisateur</button>
   </div>
   <div class="defile">
     <table class="en-cartes equipe">
@@ -126,11 +128,11 @@
   </form>
 </x-panneau>
 {{-- Services internes (organigramme) : liste lisible, modification et création dans un panneau --}}
-<section class="carte liste equipe-carte" aria-labelledby="titre-services">
+<section class="carte liste equipe-carte" aria-labelledby="titre-services" data-onglet="services">
   <div class="equipe-tete">
     <div>
       <h2 id="titre-services">Services de l'entreprise</h2>
-      <p class="note">Un courrier transmis à un service revient à son chef, qui l'annote et le confie à un membre. À ne pas confondre avec le catalogue des services vendus, plus bas.</p>
+      <p class="note">Un courrier transmis à un service revient à son chef, qui l'annote et le confie à un membre. Les services vendus aux clients sont dans l'onglet Catalogue.</p>
     </div>
     <button type="button" class="btn clair" data-ouvrir="nouveau-service"><x-icone nom="plus" taille="17" />Nouveau service</button>
   </div>
@@ -183,54 +185,118 @@
   </form>
 </x-panneau>
 
-<div class="deux">
-  <div class="carte">
-    <h2>Paramètres de l'entreprise</h2>
-    <form method="post" action="/admin/parametres">@csrf
-      <div class="champs">
+{{-- Paramètres de l'entreprise : un seul formulaire, présenté en sections (explication à gauche, champs à droite) --}}
+<form method="post" action="/admin/parametres" class="parametres" data-suivi-modifs aria-labelledby="titre-parametres" data-onglet="entreprise">@csrf
+  <div class="titre-bloc"><h2 id="titre-parametres">Paramètres de l'entreprise</h2><p class="note">Valables pour toute l'équipe, sur le web et dans l'application mobile.</p></div>
+  <div class="reglages">
+    <section class="reglage" aria-labelledby="titre-identite">
+      <div class="reglage-intro"><h3 id="titre-identite">Identité</h3><p>Coordonnées imprimées en tête et en pied des devis, factures et reçus.</p></div>
+      <div class="reglage-carte"><div class="reglage-corps champs">
         <label class="large">Nom de l'entreprise<input name="entreprise" value="{{ $params['entreprise'] }}" required placeholder="Ex. : Shalom Ekenge Services"></label>
         <label class="large">Adresse<input name="adresse" value="{{ $params['adresse'] }}" placeholder="Avenue, numéro, quartier, ville"></label>
-        <label>Téléphone<input name="telephone" value="{{ $params['telephone'] }}" placeholder="+243 81 000 0000"></label>
-        <label>E-mail<input type="email" name="email" value="{{ $params['email'] }}" placeholder="prenom.nom@exemple.cd"></label>
-        <label>Seuil de validation des dépenses (USD)<input name="seuil_validation_usd" value="{{ $params['seuil_validation_usd'] }}" required></label>
-        <label>Taux par défaut (1 USD en CDF)<input name="taux_defaut" value="{{ $params['taux_defaut'] }}" required></label>
-        <label>Délai de paiement des factures (jours)<input type="number" name="delai_paiement_jours" value="{{ $params['delai_paiement_jours'] }}" min="0" max="365" required></label>
-        <label>Acompte facturé à la commande (%)<input type="number" name="acompte_pct" value="{{ $params['acompte_pct'] }}" min="0" max="100" step="any" required>
-          <small class="note">Échéancier créé quand une affaire est gagnée : acompte, puis solde à la livraison. 0 = tout à la livraison. Modifiable client par client.</small></label>
-        <label>Validité des devis (jours)<input type="number" name="validite_devis_jours" value="{{ $params['validite_devis_jours'] }}" min="1" max="365" required></label>
-        <label>Catégorie des paiements de factures<select name="categorie_encaissement">
+        <label>Téléphone<input name="telephone" value="{{ $params['telephone'] }}" inputmode="tel" placeholder="+243 81 000 0000"></label>
+        <label>E-mail<input type="email" name="email" value="{{ $params['email'] }}" placeholder="contact@exemple.cd"></label>
+        <label class="large">Mentions légales<textarea name="mentions" rows="3" placeholder="RCCM, numéro d'impôt, coordonnées bancaires">{{ $params['mentions'] }}</textarea><small class="note">En bas de chaque devis et facture.</small></label>
+      </div></div>
+    </section>
+
+    <section class="reglage" aria-labelledby="titre-facturation">
+      <div class="reglage-intro"><h3 id="titre-facturation">Devis et factures</h3><p>Valeurs proposées à la création d'un document. Le délai et l'acompte se changent aussi client par client.</p></div>
+      <div class="reglage-carte"><div class="reglage-corps champs">
+        <label>Délai de paiement<span class="champ-unite"><input type="number" name="delai_paiement_jours" value="{{ $params['delai_paiement_jours'] }}" min="0" max="365" required><span>jours</span></span></label>
+        <label>Validité des devis<span class="champ-unite"><input type="number" name="validite_devis_jours" value="{{ $params['validite_devis_jours'] }}" min="1" max="365" required><span>jours</span></span></label>
+        <label>Acompte à la commande<span class="champ-unite"><input type="number" name="acompte_pct" value="{{ $params['acompte_pct'] }}" min="0" max="100" step="any" required><span>%</span></span>
+          <small class="note">Facturé quand une affaire est gagnée, le solde à la livraison. 0 : tout à la livraison.</small></label>
+        <label>Taux de change par défaut<span class="champ-unite"><span class="avant">1 USD =</span><input name="taux_defaut" value="{{ $params['taux_defaut'] }}" required><span>CDF</span></span></label>
+        <label class="large">Catégorie des paiements de factures<select name="categorie_encaissement">
           @foreach ($categories->where('sens', 'recette') as $c)<option value="{{ $c->id }}" @selected((int) $params['categorie_encaissement'] === $c->id || (! $params['categorie_encaissement'] && $c->id === \App\Support\Caisse::categorieEncaissement()))>{{ $c->nom }}</option>@endforeach
         </select><small class="note">Classe dans les rapports les encaissements enregistrés depuis une facture.</small></label>
-        <label class="large">Mentions légales en bas des devis et factures (RCCM, numéro d'impôt, coordonnées bancaires)<textarea name="mentions" rows="3">{{ $params['mentions'] }}</textarea></label>
+      </div></div>
+    </section>
+
+    <section class="reglage" aria-labelledby="titre-depenses">
+      <div class="reglage-intro"><h3 id="titre-depenses">Dépenses</h3><p>Par défaut, celui qui demande une dépense ne la valide pas et ne la décaisse pas ; celui qui l'approuve ne la décaisse pas. N'assouplissez que si l'équipe est trop petite.</p></div>
+      <div class="reglage-carte">
+        <div class="reglage-corps"><label class="champ-court">Seuil de validation<span class="champ-unite"><input name="seuil_validation_usd" value="{{ $params['seuil_validation_usd'] }}" required><span>USD</span></span>
+          <small class="note">Au-delà de ce montant, une demande de dépense doit être approuvée.</small></label></div>
+        <div class="interrupteurs">
+          <label class="option"><span class="option-texte"><b>Le caissier peut décaisser sa propre demande</b><small>Une fois approuvée par quelqu'un d'autre. Pour une entreprise à un seul caissier.</small></span>
+            <input type="checkbox" class="interrupteur" name="caissier_decaisse_sa_demande" value="1" @checked($params['caissier_decaisse_sa_demande'] === '1')></label>
+          <label class="option"><span class="option-texte"><b>Celui qui approuve peut aussi décaisser</b><small>La même personne valide puis paie la dépense.</small></span>
+            <input type="checkbox" class="interrupteur" name="valideur_peut_decaisser" value="1" @checked($params['valideur_peut_decaisser'] === '1')></label>
+          <label class="option"><span class="option-texte"><b>Justificatif obligatoire pour les décaissements directs</b><small>Facture, reçu ou photo pour toute sortie saisie en trésorerie hors demande. Ces sorties figurent chaque matin dans le récapitulatif de la direction.</small></span>
+            <input type="checkbox" class="interrupteur" name="justificatif_sorties_directes" value="1" @checked($params['justificatif_sorties_directes'] === '1')></label>
+        </div>
       </div>
-      <h3>Séparation des tâches sur les dépenses</h3>
-      <p class="note" style="margin-top:0">Règle appliquée : celui qui demande une dépense ne la valide pas et ne la décaisse pas ; celui qui l'approuve ne la décaisse pas. Ne cochez ces assouplissements que si l'équipe est trop petite pour l'appliquer.</p>
-      <label style="display:flex;align-items:flex-start;font-weight:400;margin-bottom:8px"><input type="checkbox" name="caissier_decaisse_sa_demande" value="1" @checked($params['caissier_decaisse_sa_demande'] === '1') style="margin-top:4px">Un caissier peut décaisser sa propre demande, une fois qu'elle a été approuvée par quelqu'un d'autre (entreprise à un seul caissier)</label>
-      <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="valideur_peut_decaisser" value="1" @checked($params['valideur_peut_decaisser'] === '1') style="margin-top:4px">La personne qui a approuvé une demande peut aussi la décaisser</label>
-      <h3>Contrôle des décaissements directs</h3>
-      <p class="note" style="margin-top:0">Les décaissements saisis directement en trésorerie (hors demande de dépense) sont listés chaque matin dans le récapitulatif de la direction.</p>
-      <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="justificatif_sorties_directes" value="1" @checked($params['justificatif_sorties_directes'] === '1') style="margin-top:4px">Exiger une pièce justificative (facture, reçu, photo) pour tout décaissement direct</label>
-      <h3>Sécurité des comptes</h3>
-      <label style="max-width:360px">Déconnexion automatique après (minutes sans activité, web et mobile)<input type="number" name="inactivite_minutes" min="5" max="480" value="{{ $params['inactivite_minutes'] }}" required></label>
-      <label style="display:flex;align-items:flex-start;font-weight:400"><input type="checkbox" name="deux_facteurs_tous" value="1" @checked($params['deux_facteurs_tous'] === '1') style="margin-top:4px">Double authentification obligatoire pour tous les profils (sinon : direction, caisse et administration seulement)</label>
-      <p><button class="btn">Enregistrer les paramètres</button></p>
+    </section>
+
+    <section class="reglage" aria-labelledby="titre-comptes">
+      <div class="reglage-intro"><h3 id="titre-comptes">Sécurité des comptes</h3><p>S'applique à tous les utilisateurs, sur le web et dans l'application mobile.</p></div>
+      <div class="reglage-carte">
+        <div class="reglage-corps"><label class="champ-court">Déconnexion après inactivité<span class="champ-unite"><input type="number" name="inactivite_minutes" min="5" max="480" value="{{ $params['inactivite_minutes'] }}" required><span>minutes</span></span></label></div>
+        <div class="interrupteurs">
+          <label class="option"><span class="option-texte"><b>Double authentification pour tous les profils</b><small>Sinon, elle n'est obligatoire que pour la direction, la caisse et l'administration.</small></span>
+            <input type="checkbox" class="interrupteur" name="deux_facteurs_tous" value="1" @checked($params['deux_facteurs_tous'] === '1')></label>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="barre-enregistrement">
+    <span data-etat-modifs data-repos="Les paramètres s'appliquent dès l'enregistrement.">Les paramètres s'appliquent dès l'enregistrement.</span>
+    <button class="btn">Enregistrer les paramètres</button>
+  </div>
+</form>
+
+<div class="deux" data-onglet="catalogue">
+  <section class="carte liste equipe-carte" aria-labelledby="titre-catalogue">
+    <div class="equipe-tete"><div><h2 id="titre-catalogue">Catalogue de services</h2><p class="note">Proposés sur les devis et factures, avec leur prix habituel.</p></div></div>
+    <table class="equipe">
+      <tbody>@forelse ($services as $s)<tr><td>{{ $s->nom }}</td><td class="n">{{ fmt($s->prix, $s->devise) }}</td></tr>@empty <tr><td><span class="note">Catalogue vide : ajoutez votre premier service ci-dessous.</span></td></tr>@endforelse</tbody>
+    </table>
+    <form class="ajout-ligne" method="post" action="/admin/services">@csrf
+      <label class="large">Service<input name="nom" required placeholder="Ex. : Installation réseau"></label>
+      <label>Prix<input name="prix" inputmode="decimal" required placeholder="0,00"></label>
+      <label>Devise<select name="devise"><option>USD</option><option>CDF</option></select></label>
+      <button class="btn clair"><x-icone nom="plus" taille="17" />Ajouter</button>
     </form>
-  </div>
-  <div>
-    <div class="carte">
-      <h2>Catalogue de services</h2>
-      <table>@forelse ($services as $s)<tr><td>{{ $s->nom }}</td><td class="n">{{ fmt($s->prix, $s->devise) }}</td></tr>@empty <tr><td class="note">Catalogue vide.</td></tr>@endforelse</table>
-      <form class="ligne" method="post" action="/admin/services" style="margin-top:10px">@csrf
-        <label>Service<input name="nom" required></label><label class="etroit">Prix<input name="prix" inputmode="decimal" required placeholder="0,00"></label><label class="etroit">Devise<select name="devise"><option>USD</option><option>CDF</option></select></label><button class="btn clair">Ajouter</button></form>
+  </section>
+  <section class="carte liste equipe-carte" aria-labelledby="titre-categories">
+    <div class="equipe-tete"><div><h2 id="titre-categories">Catégories de recettes et de dépenses</h2><p class="note">Classent les opérations de trésorerie dans les rapports.</p></div></div>
+    <div class="categories">
+      <div><h3>Recettes</h3><p>@foreach ($categories->where('sens', 'recette') as $c)<span class="badge ok">{{ $c->nom }}</span> @endforeach</p></div>
+      <div><h3>Dépenses</h3><p>@foreach ($categories->where('sens', '!=', 'recette') as $c)<span class="badge">{{ $c->nom }}</span> @endforeach</p></div>
     </div>
-    <div class="carte">
-      <h2>Catégories de recettes et de dépenses</h2>
-      <p>@foreach ($categories as $c)<span class="badge {{ $c->sens === 'recette' ? 'ok' : '' }}">{{ $c->nom }}</span> @endforeach</p>
-      <form class="ligne" method="post" action="/admin/categories">@csrf
-        <label>Nom<input name="nom" required></label><label class="etroit">Sens<select name="sens"><option value="depense">Dépense</option><option value="recette">Recette</option></select></label><button class="btn clair">Ajouter</button></form>
-    </div>
-  </div>
+    <form class="ajout-ligne" method="post" action="/admin/categories">@csrf
+      <label class="large">Nouvelle catégorie<input name="nom" required placeholder="Ex. : Carburant"></label>
+      <label>Sens<select name="sens"><option value="depense">Dépense</option><option value="recette">Recette</option></select></label>
+      <button class="btn clair"><x-icone nom="plus" taille="17" />Ajouter</button>
+    </form>
+  </section>
 </div>
+{{-- Système : état du serveur et des envois --}}
+<section class="carte liste equipe-carte" aria-labelledby="titre-systeme" data-onglet="systeme">
+  <div class="equipe-tete"><div><h2 id="titre-systeme" class="visuellement-cache">Système</h2><p class="note">État du serveur et des envois. À vérifier après chaque changement chez l'hébergeur.</p></div></div>
+  <div class="rangee">
+    <span @class(['rangee-icone', 'danger' => $alertePhp, 'ok' => ! $alertePhp])><x-icone nom="{{ $alertePhp ? 'alerte' : 'bouclier' }}" taille="20" /></span>
+    <div class="rangee-texte"><b>Version de PHP</b><small>{{ $alertePhp ?? 'PHP '.PHP_VERSION.' : aucune faille de sécurité connue.' }}</small></div>
+    @if ($alertePhp)<span class="badge danger">À mettre à jour</span>@else<span class="badge ok">À jour</span>@endif
+  </div>
+  <div class="rangee">
+    <span @class(['rangee-icone', 'ok' => \App\Support\WhatsApp::configure()])><x-icone nom="message" taille="20" /></span>
+    <div class="rangee-texte"><b>WhatsApp</b><small>@if (\App\Support\WhatsApp::configure())Branché : les notifications partent sur WhatsApp.@else Pas encore branché : les messages sont seulement écrits dans le journal du serveur.@endif {{ pluriel($utilisateurs->where('notifications_whatsapp', true)->count(), 'utilisateur(s) abonné(s)') }}.</small></div>
+    @if (\App\Support\WhatsApp::configure())<span class="badge ok">Branché</span>@else<span class="badge alerte">Mode journal</span>@endif
+  </div>
+  <div class="rangee">
+    <span class="rangee-icone"><x-icone nom="courriel" taille="20" /></span>
+    <div class="rangee-texte"><b>E-mails</b><small>Un message d'essai part vers votre adresse, pour vérifier que les e-mails sortent bien du serveur.</small></div>
+    <form method="post" action="/admin/email-test">@csrf<button class="btn clair petit">Envoyer un e-mail de test</button></form>
+  </div>
+  <div class="rangee">
+    <span class="rangee-icone"><x-icone nom="telecharger" taille="20" /></span>
+    <div class="rangee-texte"><b>Sauvegardes</b><small>Copies de la base de données et des pièces jointes, à télécharger et à garder hors du serveur.</small></div>
+    <a class="btn clair petit" href="/admin/sauvegardes">Gérer les sauvegardes</a>
+  </div>
+</section>
 {{-- Confirmation par mot de passe : activer, désactiver, créer ou modifier un compte administrateur --}}
 <dialog class="dialogue" id="confirmer-mdp" aria-labelledby="confirmer-mdp-titre">
   <form method="dialog">
