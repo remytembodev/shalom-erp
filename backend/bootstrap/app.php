@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['droit' => Droit::class, 'deux_facteurs' => ExigeDeuxFacteurs::class, 'compte_actif' => CompteActif::class, 'confidentialite' => ExigeConfidentialite::class, 'idempotence' => Idempotence::class, 'inactivite' => DeconnexionInactivite::class, 'personnel' => Personnel::class, 'espace_client' => EspaceClient::class]);
-        $middleware->redirectGuestsTo(fn (Request $r) => $r->is('espace-client', 'espace-client/*') ? '/espace-client/connexion' : '/connexion');
+        $middleware->redirectGuestsTo('/connexion');
         $middleware->append(EnTetesSecurite::class);
         // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée
         $middleware->trustProxies(at: '*');

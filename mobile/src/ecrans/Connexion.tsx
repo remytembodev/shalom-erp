@@ -126,6 +126,14 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
               </Pressable>
             )}
 
+            {/* Clients : la réinitialisation se fait par e-mail, la page s'ouvre sur le site */}
+            {!codeRequis && (!compte || avecMotDePasse) && (
+              <Pressable onPress={() => Linking.openURL(`${SERVEUR}/espace-client/mot-de-passe-oublie`)} accessibilityRole="link"
+                style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+                <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Client : mot de passe oublié ?</T>
+              </Pressable>
+            )}
+
             {/* La politique est publique : elle s'ouvre sur le site, avant même la connexion */}
             <Pressable onPress={() => Linking.openURL(`${SERVEUR}/confidentialite`)} accessibilityRole="link"
               style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>

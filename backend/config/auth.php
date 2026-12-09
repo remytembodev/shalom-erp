@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\CompteClient;
 use App\Models\User;
 
 return [
@@ -43,12 +42,6 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
-
-        // Espace client : session séparée de celle du personnel
-        'client' => [
-            'driver' => 'session',
-            'provider' => 'comptes_clients',
-        ],
     ],
 
     /*
@@ -72,11 +65,6 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
-        ],
-
-        'comptes_clients' => [
-            'driver' => 'eloquent',
-            'model' => CompteClient::class,
         ],
 
         // 'users' => [

@@ -13,6 +13,7 @@ use App\Models\Projet;
 use App\Models\Tache;
 use App\Models\Tiers;
 use App\Models\User;
+use App\Support\Erp;
 use App\Support\EspaceClient;
 use App\Support\Push;
 use Database\Seeders\ReferenceSeeder;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Espace client : invitation, connexion séparée du personnel, isolation entre clients, étapes, actualités, documents, échanges. */
+/** Espace client : invitation, connexion dans l'application seulement, isolation entre clients, étapes, actualités, documents, échanges. */
 class EspaceClientTest extends TestCase
 {
     use RefreshDatabase;
@@ -108,27 +109,30 @@ class EspaceClientTest extends TestCase
         auth()->guard('web')->logout();
         $this->get($chemin)->assertOk()->assertSee('Activer mon espace');
         $this->post($chemin, ['password' => 'nouveau-mdp1', 'password_confirmation' => 'nouveau-mdp1'])->assertSessionHasErrors('accepte');
+        // L'activation ne connecte pas sur le web : la page renvoie vers l'application
         $this->post($chemin, ['password' => 'nouveau-mdp1', 'password_confirmation' => 'nouveau-mdp1', 'accepte' => '1'])->assertRedirect('/espace-client');
-        $this->assertAuthenticatedAs($c->fresh(), 'client');
+        $this->assertGuest();
         $this->assertSame('Actif', $c->fresh()->etat());
+        $this->get('/espace-client')->assertOk()->assertSee('application');
         // Le lien ne sert qu'une fois
         $this->get($chemin)->assertOk()->assertSee('Lien expiré');
 
-        // Un seul projet : on arrive directement dessus, avec les étapes
-        $this->get('/espace-client')->assertRedirect("/espace-client/projets/{$p->id}");
-        $this->get("/espace-client/projets/{$p->id}")->assertOk()->assertSee('Wifi hôtel')->assertSee('Chef de projet');
+        // Plus de portail web : les anciennes adresses mènent à la page de l'application
+        $this->get('/espace-client/connexion')->assertRedirect('/espace-client');
+        $this->get("/espace-client/projets/{$p->id}")->assertRedirect('/espace-client');
 
-        // Déconnexion puis connexion par la page client (et par la page du personnel, qui redirige vers l'espace client)
-        $this->post('/espace-client/deconnexion')->assertRedirect('/espace-client/connexion');
-        $this->post('/espace-client/connexion', ['email' => 'jean@hotel.cd', 'password' => 'mauvais'])->assertSessionHasErrors();
-        $this->post('/espace-client/connexion', ['email' => 'jean@hotel.cd', 'password' => 'nouveau-mdp1'])->assertRedirect('/espace-client');
-        $this->post('/espace-client/deconnexion');
-        $this->post('/connexion', ['email' => 'jean@hotel.cd', 'password' => 'nouveau-mdp1'])->assertRedirect('/espace-client');
+        // La page de connexion du personnel refuse le client et l'envoie vers l'application
+        $this->post('/connexion', ['email' => 'jean@hotel.cd', 'password' => 'nouveau-mdp1'])->assertSessionHasErrors('email');
+        $this->assertGuest();
 
-        // Un compte du personnel n'ouvre pas l'espace client
-        $this->post('/espace-client/deconnexion');
-        $this->post('/espace-client/connexion', ['email' => 'remy@test.cd', 'password' => 'motdepasse1'])->assertSessionHasErrors('email');
-        $this->assertGuest('client');
+        // Connexion dans l'application : jeton client, un seul projet visible
+        $this->api()->postJson('/api/connexion', ['email' => 'jean@hotel.cd', 'password' => 'mauvais'])->assertStatus(422);
+        $jeton = $this->api()->postJson('/api/connexion', ['email' => 'jean@hotel.cd', 'password' => 'nouveau-mdp1'])->assertOk()->assertJsonPath('type', 'client')->json('token');
+        $this->getJson('/api/client/projets', ['Authorization' => "Bearer $jeton"])->assertOk()->assertJsonPath('projets.0.nom', 'Wifi hôtel');
+
+        // Le lien de téléchargement réglé par l'administration apparaît sur la page et dans l'invitation
+        Erp::definir('lien_application', 'https://exemple.cd/app.apk');
+        $this->get('/espace-client')->assertOk()->assertSee('https://exemple.cd/app.apk');
     }
 
     public function test_le_client_ne_voit_ni_les_ecrans_du_personnel_ni_les_projets_des_autres(): void
@@ -139,24 +143,25 @@ class EspaceClientTest extends TestCase
         Storage::put('documents/planb.pdf', 'pdf');
         $docInterne = Document::create(['projet_id' => $pA->id, 'nom' => 'Coûts internes.xlsx', 'fichier' => 'documents/couts.xlsx', 'visible_client' => false]);
 
-        // Session client (vraie connexion) : aucun écran du personnel
-        $this->post('/espace-client/connexion', ['email' => 'a@alpha.cd', 'password' => 'clientpass1'])->assertRedirect('/espace-client');
+        // Tentative de connexion sur le web : refusée, aucun écran du personnel
+        $this->post('/connexion', ['email' => 'a@alpha.cd', 'password' => 'clientpass1'])->assertSessionHasErrors('email');
         $this->get('/')->assertRedirect('/connexion');
         $this->get("/projets/{$pA->id}")->assertRedirect('/connexion');
-        $this->get("/espace-client/projets/{$pA->id}")->assertOk()->assertDontSee('Coffrage interne')->assertSee('Fondations');
-        $this->get("/espace-client/projets/{$pB->id}")->assertNotFound();
-        $this->get("/espace-client/documents/{$docB->id}")->assertNotFound();
-        $this->get("/espace-client/documents/{$docInterne->id}")->assertNotFound();
-        $this->get("/espace-client/projets/{$pA->id}/documents")->assertOk()->assertDontSee('Coûts internes');
-
-        // Un projet caché ou annulé disparaît
-        $pA->update(['visible_client' => false]);
-        $this->get("/espace-client/projets/{$pA->id}")->assertNotFound();
-        $pA->update(['visible_client' => true]);
 
         // Jeton mobile du client : refusé sur toute l'API du personnel
         $jeton = $this->api()->postJson('/api/connexion', ['email' => 'a@alpha.cd', 'password' => 'clientpass1'])->assertOk()->assertJsonPath('type', 'client')->json('token');
         $h = ['Authorization' => "Bearer $jeton"];
+        $r = $this->getJson("/api/client/projets/{$pA->id}", $h)->assertOk();
+        $this->assertStringNotContainsString('Coffrage interne', $r->getContent());
+        $this->assertStringNotContainsString('Coûts internes', $r->getContent());
+        $this->assertStringContainsString('Fondations', $r->getContent());
+        $this->get(EspaceClientApiController::signe('document', $docInterne->id, $cA))->assertNotFound();
+
+        // Un projet caché disparaît
+        $pA->update(['visible_client' => false]);
+        $this->getJson("/api/client/projets/{$pA->id}", $h)->assertNotFound();
+        $pA->update(['visible_client' => true]);
+
         $this->getJson('/api/moi', $h)->assertForbidden();
         $this->getJson('/api/projets', $h)->assertForbidden();
         $this->getJson('/api/messagerie', $h)->assertForbidden();
@@ -197,9 +202,7 @@ class EspaceClientTest extends TestCase
         // Un commercial sans droit sur le projet ne publie pas
         $this->actingAs($this->compte('commercial', 'Paul'), 'web')->post("/projets/{$p->id}/actualites", ['texte' => 'x'])->assertForbidden();
 
-        // Le client voit l'actualité et ses photos (web et mobile)
-        $this->actingAs($c, 'client')->get("/espace-client/projets/{$p->id}/actualites")->assertOk()->assertSee('La charpente est posée.');
-        $this->get('/espace-client/photos/'.$a->photos->first()->id)->assertOk();
+        // Le client voit l'actualité et ses photos dans l'application
         $jeton = $c->createToken('m', ['client'])->plainTextToken;
         $r = $this->api()->getJson("/api/client/projets/{$p->id}", ['Authorization' => "Bearer $jeton"])->assertOk()
             ->assertJsonPath('etape_actuelle.nom', 'Toiture')->assertJsonPath('actualites.0.texte', 'La charpente est posée.')
@@ -210,18 +213,20 @@ class EspaceClientTest extends TestCase
         // Le document devient visible du client quand l'équipe le décide
         $d = Document::create(['projet_id' => $p->id, 'nom' => 'PV de réception.pdf', 'fichier' => 'documents/pv.pdf']);
         Storage::put('documents/pv.pdf', 'pdf');
-        $this->actingAs($c, 'client')->get("/espace-client/documents/{$d->id}")->assertNotFound();
+        $this->get(EspaceClientApiController::signe('document', $d->id, $c))->assertNotFound();
         $this->actingAs($this->chef, 'web')->post("/documents/{$d->id}/visible-client", ['visible' => 1])->assertRedirect();
-        $this->actingAs($c, 'client')->get("/espace-client/documents/{$d->id}")->assertOk();
-        $this->get("/espace-client/projets/{$p->id}/documents")->assertOk()->assertSee('PV de réception.pdf')->assertSee('Reste à payer');
+        $this->get(EspaceClientApiController::signe('document', $d->id, $c))->assertOk();
+        $this->api()->getJson("/api/client/projets/{$p->id}", ['Authorization' => "Bearer $jeton"])->assertOk()->assertJsonPath('documents.0.nom', 'PV de réception.pdf');
     }
 
     public function test_echanges_entre_le_client_et_l_equipe(): void
     {
         [$t, $p, $c] = $this->clientAvecProjet('Delta', 'd@delta.cd');
 
-        // Le client écrit : le chef de projet et la direction sont prévenus
-        $this->actingAs($c, 'client')->post("/espace-client/projets/{$p->id}/echanges", ['texte' => 'Quand posez-vous les tuiles ?'])->assertRedirect();
+        // Le client écrit depuis l'application : le chef de projet et la direction sont prévenus
+        $jeton = $c->createToken('m', ['client'])->plainTextToken;
+        $h = ['Authorization' => "Bearer $jeton"];
+        $this->api()->postJson("/api/client/projets/{$p->id}/echanges", ['texte' => 'Quand posez-vous les tuiles ?'], $h)->assertOk();
         $m = Message::firstOrFail();
         $this->assertNull($m->user_id);
         $this->assertSame($c->id, $m->compte_client_id);
@@ -235,11 +240,9 @@ class EspaceClientTest extends TestCase
         Mail::assertSent(MessageErp::class, fn ($x) => $x->hasTo('d@delta.cd') && str_contains($x->sujet, 'Réponse de Chef'));
         $this->assertSame([$p->id => 1], EspaceClient::nonLus($c));
 
-        // Le client lit (web) puis répond depuis l'application avec une photo
-        $this->actingAs($c, 'client')->get("/espace-client/projets/{$p->id}/echanges")->assertOk()->assertSee('Lundi prochain.');
+        // Le client lit puis répond avec une photo
+        $this->api()->getJson("/api/client/projets/{$p->id}/echanges", $h)->assertOk()->assertSee('Lundi prochain.');
         $this->assertSame([], EspaceClient::nonLus($c));
-        $jeton = $c->createToken('m', ['client'])->plainTextToken;
-        $h = ['Authorization' => "Bearer $jeton"];
         $this->api()->post("/api/client/projets/{$p->id}/echanges", ['texte' => 'Merci', 'justificatif' => UploadedFile::fake()->image('mur.jpg')], $h + ['Accept' => 'application/json'])
             ->assertOk()->assertJsonPath('message.moi', true);
         $fil = $this->getJson("/api/client/projets/{$p->id}/echanges", $h)->assertOk()->assertJsonCount(3, 'messages');
@@ -260,13 +263,14 @@ class EspaceClientTest extends TestCase
         $this->post('/espace-client/mot-de-passe-oublie', ['email' => 'e@eps.cd'])->assertSessionHas('ok');
         $chemin = $this->lienInvitation('e@eps.cd');
         $this->get($chemin)->assertOk()->assertSee('Nouveau mot de passe')->assertDontSee('politique de confidentialité</a> et je');
-        $this->post($chemin, ['password' => 'autre-mdp-22', 'password_confirmation' => 'autre-mdp-22'])->assertRedirect('/espace-client');
-        $this->post('/espace-client/deconnexion');
-        $this->post('/espace-client/connexion', ['email' => 'e@eps.cd', 'password' => 'autre-mdp-22'])->assertRedirect('/espace-client');
+        $this->post($chemin, ['password' => 'autre-mdp-22', 'password_confirmation' => 'autre-mdp-22'])->assertRedirect('/espace-client')->assertSessionHas('ok');
+        $jeton = $this->api()->postJson('/api/connexion', ['email' => 'e@eps.cd', 'password' => 'autre-mdp-22'])->assertOk()->json('token');
 
-        // Changement depuis Mon compte
-        $this->post('/espace-client/compte/mot-de-passe', ['actuel' => 'faux', 'password' => 'troisieme-3', 'password_confirmation' => 'troisieme-3'])->assertSessionHasErrors('actuel');
-        $this->post('/espace-client/compte/mot-de-passe', ['actuel' => 'autre-mdp-22', 'password' => 'troisieme-3', 'password_confirmation' => 'troisieme-3'])->assertSessionHas('ok');
-        $this->get('/espace-client/compte')->assertOk()->assertSee('e@eps.cd');
+        // Changement depuis Mon compte dans l'application : nouveau jeton, l'ancien ne sert plus
+        $h = ['Authorization' => "Bearer $jeton"];
+        $this->postJson('/api/client/mot-de-passe', ['actuel' => 'faux', 'password' => 'troisieme-3', 'password_confirmation' => 'troisieme-3'], $h)->assertStatus(422);
+        $nouveau = $this->api()->postJson('/api/client/mot-de-passe', ['actuel' => 'autre-mdp-22', 'password' => 'troisieme-3', 'password_confirmation' => 'troisieme-3'], $h)->assertOk()->json('token');
+        $this->api()->getJson('/api/client/projets', $h)->assertUnauthorized();
+        $this->api()->getJson('/api/client/moi', ['Authorization' => "Bearer $nouveau"])->assertOk()->assertSee('e@eps.cd');
     }
 }

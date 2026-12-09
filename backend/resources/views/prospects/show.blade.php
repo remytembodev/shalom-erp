@@ -62,7 +62,7 @@
     @php $comptes = $t->comptes; @endphp
     <section class="carte" id="espace-client">
       <div class="carte-tete"><h2>Espace client</h2>@if ($comptes->where('actif', true)->count())<span class="badge ok">{{ pluriel($comptes->where('actif', true)->count(), 'accès actif(s)') }}</span>@endif</div>
-      <p class="note" style="margin-top:0">Les contacts invités suivent leurs projets (étapes, photos, documents, factures) et écrivent à l'équipe depuis <a href="/espace-client/connexion" target="_blank" rel="noopener">l'espace client</a> ou l'application.</p>
+      <p class="note" style="margin-top:0">Les contacts invités suivent leurs projets (étapes, photos, documents, factures) et écrivent à l'équipe dans l'application {{ \App\Support\Erp::APPLICATION }} sur leur téléphone.</p>
       @foreach ($comptes as $cc)
         <div class="compte-client">
           <div><b>{{ $cc->name }}</b> <span class="badge {{ ['Actif' => 'ok', 'Invité' => 'alerte', 'Désactivé' => ''][$cc->etat()] }}">{{ $cc->etat() }}</span>

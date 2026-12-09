@@ -200,6 +200,14 @@
       </div></div>
     </section>
 
+    <section class="reglage" aria-labelledby="titre-espace-client">
+      <div class="reglage-intro"><h3 id="titre-espace-client">Espace client</h3><p>Vos clients suivent leurs projets uniquement dans l'application mobile.</p></div>
+      <div class="reglage-carte"><div class="reglage-corps champs">
+        <label class="large">Lien de téléchargement de l'application<input type="url" name="lien_application" value="{{ $params['lien_application'] }}" placeholder="https://… (Play Store ou fichier APK)">
+          <small class="note">Donné aux clients dans l'e-mail d'invitation et sur la page « Espace client » du site.</small></label>
+      </div></div>
+    </section>
+
     <section class="reglage" aria-labelledby="titre-facturation">
       <div class="reglage-intro"><h3 id="titre-facturation">Devis et factures</h3><p>Valeurs proposées à la création d'un document. Le délai et l'acompte se changent aussi client par client.</p></div>
       <div class="reglage-carte"><div class="reglage-corps champs">

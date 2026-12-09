@@ -74,7 +74,9 @@ class EspaceClient
             'Votre espace client',
             "Bonjour {$c->name}, ".($par ? "{$par->name} vous invite" : $entreprise.' vous invite')." à suivre l'avancement de vos projets avec {$entreprise} : "
                 .'les étapes, les photos du chantier, les documents et les factures, et un espace pour écrire à l\'équipe. Choisissez votre mot de passe pour activer votre compte (lien valable '.self::JOURS_INVITATION.' jours).',
-            ['Votre identifiant' => [$c->email], 'Sur le téléphone' => ['Installez l\'application '.Erp::APPLICATION.' et connectez-vous avec la même adresse et le même mot de passe.']],
+            ['Votre identifiant' => [$c->email], 'Ensuite, sur votre téléphone' => array_filter([
+                'Installez l\'application '.Erp::APPLICATION.' et connectez-vous avec cette adresse et votre mot de passe : c\'est là que vous suivez vos projets.',
+                Erp::param('lien_application') ? 'Télécharger l\'application : '.Erp::param('lien_application') : null])],
             Notifier::url('/espace-client/invitation/'.$jeton), 'Activer mon espace client',
         ));
     }
@@ -345,7 +347,8 @@ class EspaceClient
     {
         foreach (CompteClient::where('tiers_id', $p->tiers_id)->where('actif', true)->whereNotNull('active_le')->get() as $cc) {
             if ($cc->notifications_email) {
-                Notifier::envoyer($cc->email, new MessageErp($sujet, "Bonjour {$cc->name}, ".$texte, [], Notifier::url($chemin), $bouton));
+                // Pas de lien vers un site : le client suit ses projets dans l'application
+                Notifier::envoyer($cc->email, new MessageErp($sujet, "Bonjour {$cc->name}, ".$texte, ['Pour voir le détail' => ['Ouvrez l\'application '.Erp::APPLICATION.' sur votre téléphone.']]));
             }
             if ($cc->notifications_push) {
                 Push::envoyer($cc, $sujet, $texte, $chemin, $mobile);

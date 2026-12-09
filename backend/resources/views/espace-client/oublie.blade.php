@@ -16,5 +16,5 @@
     <span class="champ-icone"><x-icone nom="courriel" taille="18" /><input type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"></span></label>
   <button class="btn" type="submit">Recevoir le lien <x-icone nom="envoyer" taille="18" /></button>
 </form>
-<p class="pied"><a href="/espace-client/connexion">Retour à la connexion</a></p>
+<p class="pied">Ensuite, connectez-vous dans l'application {{ \App\Support\Erp::APPLICATION }} sur votre téléphone.</p>
 @endsection

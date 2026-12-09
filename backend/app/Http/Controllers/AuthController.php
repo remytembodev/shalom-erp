@@ -63,13 +63,9 @@ class AuthController extends Controller
         if (! $u) {
             return back()->withErrors(['email' => $erreur])->onlyInput('email');
         }
-        // Un client qui se connecte ici est envoyé vers son espace (session séparée de celle du personnel)
+        // Un client suit ses projets dans l'application mobile : pas de session web
         if ($u instanceof CompteClient) {
-            Auth::guard('client')->login($u);
-            $r->session()->regenerate();
-            Erp::journal('Connexion (espace client)', 'compte_client', $u->id);
-
-            return redirect('/espace-client');
+            return back()->withErrors(['email' => 'Votre espace client est dans l\'application '.Erp::APPLICATION.' : connectez-vous depuis votre téléphone.'])->onlyInput('email');
         }
         if (DeuxFacteurs::actif($u)) {
             // Mot de passe correct : on demande maintenant le code, sans ouvrir la session

@@ -46,30 +46,17 @@ Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 // Pièce jointe de la messagerie ouverte depuis le téléphone : lien signé et limité dans le temps
 Route::get('/messagerie/fichier-signe/{message}', [MessagerieApiController::class, 'fichierSigne'])->middleware('signed')->name('messagerie.fichier');
 
-// --- Espace client : connexion et pages des clients (session « client », séparée de celle du personnel) ---
+// --- Espace client : les clients suivent leurs projets dans l'application mobile uniquement.
+// Restent sur le web : l'activation du compte et le mot de passe oublié (liens reçus par e-mail),
+// et les fichiers ouverts depuis l'application (liens signés, limités dans le temps).
 Route::prefix('espace-client')->group(function () {
-    Route::get('/connexion', [EspaceClientController::class, 'formulaire']);
-    Route::post('/connexion', [EspaceClientController::class, 'connecter'])->middleware('throttle:10,1');
+    Route::get('/', [EspaceClientController::class, 'application']);
     Route::get('/invitation/{jeton}', [EspaceClientController::class, 'invitation'])->where('jeton', '[A-Za-z0-9]{48}');
     Route::post('/invitation/{jeton}', [EspaceClientController::class, 'activer'])->where('jeton', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
     Route::match(['get', 'post'], '/mot-de-passe-oublie', [EspaceClientController::class, 'oublie'])->middleware('throttle:10,1');
-    // Fichier ouvert depuis l'application : lien signé, limité dans le temps
     Route::get('/s/{type}/{id}/{compte}', [EspaceClientController::class, 'fichierSigne'])->whereNumber('id')->middleware('signed')->name('client.fichier');
-
-    Route::middleware('espace_client')->group(function () {
-        Route::get('/', [EspaceClientController::class, 'accueil']);
-        Route::post('/deconnexion', [EspaceClientController::class, 'deconnecter']);
-        Route::get('/compte', [EspaceClientController::class, 'compte']);
-        Route::post('/compte/mot-de-passe', [EspaceClientController::class, 'motDePasse'])->middleware('throttle:10,1');
-        Route::post('/compte/notifications', [EspaceClientController::class, 'notifications']);
-        Route::get('/projets/{projet}/{onglet?}', [EspaceClientController::class, 'projet'])->whereNumber('projet');
-        Route::post('/projets/{projet}/echanges', [EspaceClientController::class, 'ecrire'])->whereNumber('projet')->middleware('throttle:20,1');
-        Route::get('/photos/{photo}', [EspaceClientController::class, 'photo']);
-        Route::get('/documents/{document}', [EspaceClientController::class, 'document']);
-        Route::get('/factures/{facture}/pdf', [EspaceClientController::class, 'facture']);
-        Route::get('/devis/{devis}/pdf', [EspaceClientController::class, 'devis']);
-        Route::get('/messages/{message}/fichier', [EspaceClientController::class, 'fichierMessage']);
-    });
+    // Anciennes adresses (connexion, pages de projet) : la page qui renvoie vers l'application
+    Route::get('/{reste}', fn () => redirect('/espace-client'))->where('reste', '.*');
 });
 
 Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
