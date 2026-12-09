@@ -73,7 +73,7 @@ export function ListeDemandes({ aller, version, onMessage }: { aller: Aller; ver
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <View style={{ flex: 1 }}><Bouton titre="Approuver" variante="clair" charge={occupe === d.id} onPress={() => decider(d.id, 'Approuvée')} /></View>
+              <View style={{ flex: 1 }}><Bouton titre="Approuver" variante="plein" charge={occupe === d.id} onPress={() => decider(d.id, 'Approuvée')} /></View>
               <View style={{ flex: 1 }}><Bouton titre="Rejeter" variante="danger" desactive={occupe === d.id} onPress={() => setRejet(d.id)} /></View>
             </View>
           ))}

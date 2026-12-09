@@ -133,6 +133,9 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
                 <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Client : mot de passe oublié ?</T>
               </Pressable>
             )}
+            {!codeRequis && (!compte || avecMotDePasse) && (
+              <T style={{ fontSize: 12, color: C.doux, textAlign: 'center' }}>Équipe : en cas d'oubli, adressez-vous à l'administrateur.</T>
+            )}
 
             {/* La politique est publique : elle s'ouvre sur le site, avant même la connexion */}
             <Pressable onPress={() => Linking.openURL(`${SERVEUR}/confidentialite`)} accessibilityRole="link"

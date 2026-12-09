@@ -212,9 +212,13 @@ export function ListeFactures({ aller, version }: { aller: Aller; version: numbe
       </>}
       rendu={(f) => (
         <Carte onPress={() => aller({ nom: 'facture', id: f.id })} accessibilityLabel={`Facture ${f.numero}, ${f.client}`}>
-          <View style={s.ligne}><T style={s.gras}>{f.numero}</T><Badge ton={f.retard ? 'danger' : TON_FACTURE[f.statut] ?? 'neutre'} texte={f.retard ? 'En retard' : f.statut} /></View>
-          <T>{f.client}</T>
-          <Note>Reste {fmt(f.reste, f.devise)} sur {fmt(f.total, f.devise)}{f.echeance ? ` · échéance ${jour(f.echeance)}` : ''}</Note>
+          {/* Même présentation que les factures fournisseur : client en titre, montant restant bien visible */}
+          <View style={s.ligne}>
+            <T style={[s.gras, { flex: 1 }]} numberOfLines={1}>{f.client}</T>
+            <T style={{ fontFamily: P.titre, fontSize: 15, fontVariant: ['tabular-nums'] }}>{fmt(f.reste, f.devise)}</T>
+          </View>
+          <Note>{f.numero} · total {fmt(f.total, f.devise)}{f.echeance ? ` · échéance ${jour(f.echeance)}` : ''}</Note>
+          <View style={{ flexDirection: 'row', marginTop: 6 }}><Badge ton={f.retard ? 'danger' : TON_FACTURE[f.statut] ?? 'neutre'} texte={f.retard ? 'En retard' : f.statut} /></View>
         </Carte>
       )} />
   );
