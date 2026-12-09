@@ -143,7 +143,7 @@
     <label class="visuellement-cache" for="texte">Votre message</label>
     <textarea id="texte" name="texte" rows="3" maxlength="5000" placeholder="Écrire à l'équipe…">{{ old('texte') }}</textarea>
     <div class="ec-ligne">
-      <label class="btn clair petit ec-joindre"><x-icone nom="trombone" taille="16" /> <span data-ec-nom-fichier>Joindre une photo ou un fichier</span><input type="file" name="fichier" class="visuellement-cache" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" data-ec-fichier></label>
+      <label class="btn clair petit ec-joindre"><x-icone nom="trombone" taille="16" /> <span data-ec-nom-fichier>Joindre une photo ou un fichier</span><input type="file" name="fichier" class="visuellement-cache" data-brut accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" data-ec-fichier></label>
       <button class="btn" type="submit"><x-icone nom="envoyer" taille="18" /> Envoyer</button>
     </div>
   </form>

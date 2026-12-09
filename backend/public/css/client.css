@@ -35,7 +35,7 @@ a.ec-projet:hover { border-color: var(--champ); box-shadow: 0 6px 18px rgba(11,3
 .ec-entete { display: flex; flex-direction: column; gap: 14px; }
 .ec-entete h1 { margin: 0; }
 .ec-avancement { display: flex; align-items: center; gap: 18px; }
-.ec-avancement .note { margin: 2px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ec-avancement .note { margin: 2px 0; } .ec-avancement .note svg { vertical-align: -2px; }
 .ec-anneau { --v: 0; width: 96px; height: 96px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
   background: radial-gradient(closest-side, var(--carte) 78%, transparent 79% 100%), conic-gradient(var(--or) calc(var(--v) * 1%), var(--piste) 0); }
 .ec-anneau b { font-family: var(--titres); font-size: 1.5rem; color: var(--bleu); } .ec-anneau small { font-size: .8rem; margin-left: 1px; }
@@ -98,7 +98,7 @@ a.ec-projet:hover { border-color: var(--champ); box-shadow: 0 6px 18px rgba(11,3
 .ec-bulle audio { max-width: 240px; }
 .ec-bulle.supprime { font-style: italic; color: var(--doux); }
 .ec-pj { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.ec-ecrire { display: flex; flex-direction: column; gap: 10px; position: sticky; bottom: 8px; box-shadow: 0 8px 24px rgba(11,31,58,.08); }
+.ec-ecrire { display: flex; flex-direction: column; gap: 10px; }
 .ec-ecrire textarea { width: 100%; margin: 0; resize: vertical; }
 .ec-ecrire .ec-ligne { justify-content: space-between; }
 .ec-joindre { cursor: pointer; max-width: 100%; overflow: hidden; }
@@ -114,7 +114,9 @@ a.ec-projet:hover { border-color: var(--champ); box-shadow: 0 6px 18px rgba(11,3
   .ec-page h1 { font-size: 1.25rem; }
   .ec-anneau { width: 80px; height: 80px; } .ec-anneau b { font-size: 1.25rem; }
   .ec-vignette { width: 64px; height: 64px; }
-  .ec-onglets a { font-size: .82rem; padding: 8px 10px; }
+  .ec-onglets { overflow: visible; }
+  .ec-onglets a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; font-size: .72rem; padding: 7px 2px; position: relative; }
+  .ec-onglets .pastille { position: absolute; top: 2px; right: 6px; }
   .ec-fichiers li { flex-wrap: wrap; } .ec-fichiers li .btn { margin-left: 32px; }
   .ec-msg { max-width: 92%; }
 }

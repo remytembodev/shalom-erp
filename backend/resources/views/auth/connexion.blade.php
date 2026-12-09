@@ -14,5 +14,5 @@
       <button type="button" class="voir-mdp" data-voir-mdp aria-label="Afficher le mot de passe" aria-pressed="false"><x-icone nom="oeil" taille="18" /></button></span></label>
   <button class="btn" type="submit">Se connecter <x-icone nom="fleche" taille="18" trait="2" /></button>
 </form>
-<p class="pied">Mot de passe oublié : adressez-vous à l'administrateur.</p>
+<p class="pied">Mot de passe oublié : adressez-vous à l'administrateur.<br>Vous êtes client ? <a href="/espace-client/connexion">Accéder à votre espace client</a></p>
 @endsection

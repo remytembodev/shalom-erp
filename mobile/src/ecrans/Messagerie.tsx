@@ -66,7 +66,8 @@ export function ListeMessagerie({ aller, version }: { aller: Aller; version: num
               accessibilityLabel={`${c.titre}${c.non_lus ? `, ${pluriel(c.non_lus, 'message(s) non lu(s)')}` : ''}`}
               style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: pressed ? C.traitFin : 'transparent' }]}>
               {c.type === 'annonces' ? <Avatar nom="Annonces" taille={50} icone="bell" fond="annonces" />
-                : c.type === 'groupe' ? <Avatar nom={c.titre} taille={50} icone="users" fond="groupe" /> : <Avatar nom={c.titre} taille={50} />}
+                : c.type === 'groupe' ? <Avatar nom={c.titre} taille={50} icone="users" fond="groupe" />
+                : c.type === 'client' ? <Avatar nom={c.titre} taille={50} icone="briefcase" fond="client" /> : <Avatar nom={c.titre} taille={50} />}
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <T style={{ flex: 1, fontFamily: c.non_lus ? P.texteGras : P.texteMoyen, fontSize: 16 }} numberOfLines={1}>{c.titre}</T>
@@ -244,14 +245,15 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
     { cle: 'camera', icone: 'camera', texte: 'Appareil photo', couleur: '#D2541C' },
     { cle: 'galerie', icone: 'image', texte: 'Galerie', couleur: '#7A4BD3' },
     { cle: 'document', icone: 'file-text', texte: 'Document', couleur: '#2B5DB8' },
-    { cle: 'fiche', icone: 'link', texte: 'Fiche', couleur: C.or },
-    ...(!reponseA && d.conversation.peut_ecrire ? [{ cle: 'sondage' as const, icone: 'bar-chart-2' as NomIcone, texte: 'Sondage', couleur: '#1E7E45' }] : []),
+    // Fil d'un client (espace client) : ni fiche interne ni sondage
+    ...(type !== 'client' ? [{ cle: 'fiche' as const, icone: 'link' as NomIcone, texte: 'Fiche', couleur: C.or }] : []),
+    ...(!reponseA && type !== 'client' && d.conversation.peut_ecrire ? [{ cle: 'sondage' as const, icone: 'bar-chart-2' as NomIcone, texte: 'Sondage', couleur: '#1E7E45' }] : []),
   ];
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#F3F5F9' }} keyboardVerticalOffset={0}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.trait }}>
-        {annonces ? <Avatar nom="Annonces" taille={38} icone="bell" fond="annonces" /> : type === 'groupe' ? <Avatar nom={d.conversation.titre} taille={38} icone="users" fond="groupe" /> : <Avatar nom={d.conversation.titre} taille={38} />}
+        {annonces ? <Avatar nom="Annonces" taille={38} icone="bell" fond="annonces" /> : type === 'groupe' ? <Avatar nom={d.conversation.titre} taille={38} icone="users" fond="groupe" /> : type === 'client' ? <Avatar nom={d.conversation.titre} taille={38} icone="briefcase" fond="client" /> : <Avatar nom={d.conversation.titre} taille={38} />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <T style={[s.gras, { fontSize: 16 }]} numberOfLines={1}>{d.conversation.titre}</T>
           <T style={{ color: C.doux, fontSize: 12 }} numberOfLines={1}>{d.conversation.sous_titre}</T>

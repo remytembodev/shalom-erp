@@ -38,8 +38,8 @@ export function jourLisible(iso: string): string {
   return t[0]!.toUpperCase() + t.slice(1);
 }
 
-export function Avatar({ nom, taille = 40, icone, fond }: { nom: string; taille?: number; icone?: NomIcone; fond?: 'annonces' | 'groupe' }) {
-  const [bg, fg] = fond === 'annonces' ? [C.or, '#fff'] : fond === 'groupe' ? [C.bleu, '#fff'] : teinte(nom);
+export function Avatar({ nom, taille = 40, icone, fond }: { nom: string; taille?: number; icone?: NomIcone; fond?: 'annonces' | 'groupe' | 'client' }) {
+  const [bg, fg] = fond === 'annonces' ? [C.or, '#fff'] : fond === 'groupe' ? [C.bleu, '#fff'] : fond === 'client' ? [C.ok, '#fff'] : teinte(nom);
   return (
     <View style={{ width: taille, height: taille, borderRadius: taille / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       {icone ? <Icone nom={icone} taille={Math.round(taille * 0.45)} couleur={fg} /> : <T style={{ fontFamily: P.titre, fontSize: Math.round(taille * 0.36), color: fg }}>{initiales(nom)}</T>}

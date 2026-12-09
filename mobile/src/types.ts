@@ -239,7 +239,7 @@ export type SemaineProspection = {
 
 // --- Messagerie ---
 export type ConversationResume = {
-  id: number; type: 'annonces' | 'prive' | 'groupe'; titre: string; non_lus: number;
+  id: number; type: 'annonces' | 'prive' | 'groupe' | 'client'; titre: string; non_lus: number;
   dernier: { apercu: string; auteur: string | null; date: string; genre?: 'texte' | 'vocal' | 'sondage' | 'photo' } | null;
 };
 export type ListeConversations = { conversations: ConversationResume[]; non_lus: number; direction: boolean };

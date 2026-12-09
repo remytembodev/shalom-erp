@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { api } from './api';
+import { api, estClient } from './api';
 import type { Ecran } from './nav';
 
 const CLE_JETON = 'shalom_jeton_push';
@@ -59,7 +59,7 @@ async function enregistrerTelephone(): Promise<EtatNotifications> {
       return 'non_configuree';
     }
     try {
-      await api.post('/notifications/appareil', { jeton, appareil: `${Device.manufacturer ?? ''} ${Device.modelName ?? Platform.OS}`.trim() });
+      await api.post(estClient() ? '/client/notifications/appareil' : '/notifications/appareil', { jeton, appareil: `${Device.manufacturer ?? ''} ${Device.modelName ?? Platform.OS}`.trim() });
     } catch (e) {
       detailErreur = e instanceof Error ? e.message.slice(0, 200) : null;
       return 'hors_ligne';
@@ -76,7 +76,7 @@ async function enregistrerTelephone(): Promise<EtatNotifications> {
 export async function retirerNotifications(): Promise<void> {
   try {
     const jeton = await AsyncStorage.getItem(CLE_JETON);
-    if (jeton) await api.post('/notifications/appareil/retirer', { jeton });
+    if (jeton) await api.post(estClient() ? '/client/notifications/appareil/retirer' : '/notifications/appareil/retirer', { jeton });
     await AsyncStorage.removeItem(CLE_JETON);
   } catch {
     // le serveur oubliera de toute façon un jeton qui ne répond plus
@@ -99,6 +99,23 @@ export function surNotificationTouchee(ouvrir: (e: Ecran) => void): () => void {
     const derniere = Notifications.getLastNotificationResponse();
     if (derniere) ouvrir(ecranDeNotification(derniere));
     const abonnement = Notifications.addNotificationResponseReceivedListener((r) => ouvrir(ecranDeNotification(r)));
+    return () => abonnement.remove();
+  } catch {
+    return () => {};
+  }
+}
+
+/** Application du client : une notification touchée ouvre le projet concerné (cible « client_projet »). */
+export function surNotificationClient(ouvrir: (projet: number, onglet?: string) => void): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const traiter = (r: Notifications.NotificationResponse) => {
+    const cible = (r.notification.request.content.data as any)?.cible;
+    if (cible?.nom === 'client_projet' && Number.isInteger(cible.id)) ouvrir(cible.id, typeof cible.onglet === 'string' ? cible.onglet : undefined);
+  };
+  try {
+    const derniere = Notifications.getLastNotificationResponse();
+    if (derniere) traiter(derniere);
+    const abonnement = Notifications.addNotificationResponseReceivedListener(traiter);
     return () => abonnement.remove();
   } catch {
     return () => {};

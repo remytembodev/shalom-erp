@@ -27,6 +27,7 @@ import { Programme } from './src/ecrans/Prospection';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
+import EspaceClient from './src/ecrans/EspaceClient';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
 import { FicheIntervention, ListeInterventions } from './src/ecrans/Interventions';
@@ -112,6 +113,7 @@ export default function App() {
           : session && (aAccepter || session.utilisateur.confidentialite === false)
             ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
                 onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
+          : session?.client ? <EspaceClient session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : session ? <Application session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}

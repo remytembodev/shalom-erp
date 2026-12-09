@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=32">
-<link rel="stylesheet" href="/css/client.css?v=1">
+<link rel="stylesheet" href="/css/client.css?v=2">
 </head>
 <body class="espace-client">
 <header class="ec-haut">

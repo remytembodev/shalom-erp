@@ -44,7 +44,8 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
 
   /** Après une connexion par mot de passe : propose une fois d'activer l'empreinte sur ce téléphone. */
   async function proposerEmpreinte(s: Session) {
-    if (compte || !(await empreinteDisponible())) return onConnecte(s);
+    // Pas d'empreinte pour un compte client (espace client)
+    if (s.client || compte || !(await empreinteDisponible())) return onConnecte(s);
     Alert.alert('Connexion par empreinte', 'La prochaine fois, vous connecter avec votre empreinte plutôt qu\'avec votre mot de passe ?', [
       { text: 'Plus tard', style: 'cancel', onPress: () => onConnecte(s) },
       { text: 'Activer', onPress: async () => { await activerEmpreinte(s).catch(() => {}); onConnecte(s); } },
