@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\MessageErp;
 use App\Models\Budget;
 use App\Models\Document;
 use App\Models\Jalon;
@@ -306,15 +305,9 @@ class ProjetController extends Controller
             'phase_id' => ['nullable', Rule::exists('phases', 'id')->where('projet_id', $projet->id)],
             'responsable_id' => ['nullable', Rule::exists('users', 'id')->where('actif', true)],
             'debut' => 'nullable|date', 'echeance' => 'nullable|date|after_or_equal:debut', 'priorite' => 'required|in:'.implode(',', Tache::PRIORITES)]);
-        $t = $projet->taches()->create($d);
-        if ($t->responsable_id && $t->responsable_id !== $r->user()->id) {
-            Notifier::utilisateurs(User::whereKey($t->responsable_id)->get(), new MessageErp(
-                "Nouvelle tâche : {$t->titre}", "{$r->user()->name} vous a confié la tâche « {$t->titre} » du projet {$projet->nom}"
-                .($t->echeance ? ', à terminer pour le '.$t->echeance->format('d/m/Y') : '').'.',
-                [], Notifier::url("/taches/{$t->id}"), 'Voir la tâche'));
-        }
 
-        return $t;
+        // Le responsable est prévenu par Attributions (même règle depuis le site et l'application)
+        return $projet->taches()->create($d);
     }
 
     /** Le chef de projet et le responsable de la tâche peuvent en changer l'état. */

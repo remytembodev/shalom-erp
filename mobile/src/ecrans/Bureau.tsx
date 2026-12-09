@@ -8,7 +8,7 @@ import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Ch
 import { Liste } from '../cadre';
 import { FactureResume , FactureDetail, Notification, OpportuniteDetail, Pipeline as PipelineApi, ProspectDetail, CompteTresorerie } from '../types';
 
-const ICONE_GROUPE: Record<string, NomIcone> = { 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
+const ICONE_GROUPE: Record<string, NomIcone> = { 'Pour vous': 'bell', 'À valider': 'credit-card', Retards: 'alert-triangle', Relances: 'clock', Courrier: 'mail', Stock: 'package' };
 
 /** Onglets en pastilles (vues d'une liste). */
 function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string }[]; valeur: string; onChange: (v: string) => void }) {
@@ -17,9 +17,17 @@ function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string
 
 // --- Notifications ---
 
-/** Notifications : retards, validations, relances, courriers à traiter. */
+/** Notifications : ce qui vous est confié (« Pour vous »), retards, validations, relances, courriers à traiter. */
 export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirDemandes: () => void }) {
-  const { donnees, erreur, charge } = useDonnees<Notification[]>(() => api.get('/notifications'), []);
+  const { donnees, erreur, charge, recharger } = useDonnees<Notification[]>(() => api.get('/notifications'), []);
+  const [lus, setLus] = useState<number[]>([]);
+  // Un avis touché est marqué lu (sans attendre le serveur : il disparaît au prochain chargement)
+  const ouvrir = (n: Notification) => {
+    if (n.avis) { setLus((l) => [...l, n.avis as number]); api.post(`/avis/${n.avis}/lu`).catch(() => {}); }
+    if (n.cible?.nom === 'demandes') ouvrirDemandes();
+    else if (n.cible) aller(n.cible as Ecran);
+  };
+  const toutLu = async () => { try { await api.post('/avis/tout-lu'); await recharger(); } catch { /* réessayé au prochain chargement */ } };
   const groupes: [string, Notification[]][] = [];
   for (const n of donnees ?? []) {
     const g = groupes.find((x) => x[0] === n.groupe);
@@ -33,17 +41,24 @@ export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirD
         <Carte style={{ alignItems: 'center', paddingVertical: 32 }}>
           <Icone nom="bell" taille={28} couleur={C.texte2} />
           <T style={[s.gras, { marginTop: 10 }]}>Rien en attente</T>
-          <Note>Les validations, relances, retards et courriers à traiter apparaîtront ici.</Note>
+          <Note>Ce qui vous est confié, les validations, relances, retards et courriers à traiter apparaîtront ici.</Note>
         </Carte>
       )}
       {groupes.map(([groupe, items]) => (
         <View key={groupe} style={{ marginBottom: 6 }}>
-          <T style={{ fontSize: 12, fontFamily: P.texteGras, color: C.doux, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 8 }}>{groupe}</T>
-          {items.map((n, i) => (
-            <Carte key={i} onPress={n.cible ? () => (n.cible?.nom === 'demandes' ? ouvrirDemandes() : aller(n.cible as Ecran)) : undefined} accessibilityLabel={n.titre}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <T style={{ fontSize: 12, fontFamily: P.texteGras, color: C.doux, letterSpacing: 0.6, textTransform: 'uppercase' }}>{groupe}</T>
+            {groupe === 'Pour vous' && (
+              <Pressable onPress={toutLu} accessibilityRole="button" hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
+                <T style={{ fontSize: 13, color: C.bleu, textDecorationLine: 'underline' }}>Tout marquer comme lu</T>
+              </Pressable>
+            )}
+          </View>
+          {items.filter((n) => !n.avis || !lus.includes(n.avis)).map((n, i) => (
+            <Carte key={n.avis ? `a${n.avis}` : i} onPress={n.cible || n.avis ? () => ouvrir(n) : undefined} accessibilityLabel={n.titre}
               style={{ flexDirection: 'row', gap: 12, padding: 12, marginBottom: 8 }}>
-              <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n.ton === 'danger' ? C.dangerFond : C.alerteFond }}>
-                <Icone nom={ICONE_GROUPE[groupe] ?? 'bell'} taille={18} couleur={n.ton === 'danger' ? C.danger : C.alerte} />
+              <View style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n.ton === 'danger' ? C.dangerFond : n.ton === 'info' ? C.bleuClair : C.alerteFond }}>
+                <Icone nom={ICONE_GROUPE[groupe] ?? 'bell'} taille={18} couleur={n.ton === 'danger' ? C.danger : n.ton === 'info' ? C.bleu : C.alerte} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontSize: 15 }}>{n.titre}</T>

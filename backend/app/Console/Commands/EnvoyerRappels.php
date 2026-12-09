@@ -84,7 +84,7 @@ class EnvoyerRappels extends Command
                         $this->line("   - {$l}");
                     }
                 }
-            } elseif (Notifier::utilisateur($u, $message, self::resumeMobile($blocs))) {
+            } elseif (Notifier::utilisateur($u, $message, self::resumeMobile($blocs), historique: false)) {
                 $envoyes++;
             }
         }

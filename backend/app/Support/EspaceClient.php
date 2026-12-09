@@ -306,7 +306,7 @@ class EspaceClient
         $message = new MessageErp("Message du client : {$cc->name}", (string) ($m->texte ?? $m->apercu()),
             ['Projet' => [$p->nom], 'Client' => [$cc->tiers?->nom ?? '']], url('/messagerie/'.$c->id), 'Répondre');
         foreach ($c->membres()->where('users.actif', true)->get() as $dest) {
-            Notifier::utilisateur($dest, clone $message, 'Message d\'un client');
+            Notifier::utilisateur($dest, clone $message, 'Message d\'un client', historique: false);
         }
 
         return $m;

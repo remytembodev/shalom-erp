@@ -147,7 +147,7 @@
   <section class="reglage" id="notifications" aria-labelledby="titre-notif">
     <div class="reglage-intro">
       <h2 id="titre-notif">Notifications</h2>
-      <p>Récapitulatif quotidien, dépenses à valider, décisions sur vos demandes et commentaires sur vos tâches.</p>
+      <p>Ce qui vous est confié (tâche, projet, client, affaire, relance, courrier, intervention…), décisions sur vos demandes, paiements reçus, commentaires et récapitulatif quotidien. Tout reste aussi visible sous la cloche, rubrique « Pour vous ».</p>
     </div>
     <div class="reglage-carte">
       <form method="post" action="/securite/notifications">@csrf

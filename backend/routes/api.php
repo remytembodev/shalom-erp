@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\ProspectApiController;
 use App\Http\Controllers\Api\ProspectionApiController;
 use App\Http\Controllers\Api\SessionApiController;
 use App\Http\Controllers\Api\StockApiController as St;
+use App\Http\Controllers\AvisController;
 use App\Http\Controllers\BiometrieController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\DeploiementController;
@@ -65,6 +66,8 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
     Route::get('/calendrier', [OutilsApiController::class, 'calendrier']);
     Route::get('/recherche', [OutilsApiController::class, 'recherche']);
     Route::get('/notifications', [Bu::class, 'notifications']);
+    Route::post('/avis/tout-lu', [AvisController::class, 'toutLu']);
+    Route::post('/avis/{avis}/lu', [AvisController::class, 'lu']);
 
     // Messagerie interne : tout utilisateur connecté (règles dans App\Support\Messagerie)
     Route::get('/messagerie', [MessagerieApiController::class, 'index']);

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Mail\MessageErp;
+use App\Models\Avis;
 use App\Models\Demande;
 use App\Models\Jalon;
 use App\Models\User;
@@ -32,11 +33,18 @@ class Notifier
         return $n;
     }
 
-    /** Envoie à un utilisateur par e-mail, WhatsApp et notification push, selon ses préférences. Renvoie true si au moins un canal a réussi. */
-    public static function utilisateur(User $u, MessageErp $message, ?string $resumeMobile = null): bool
+    /**
+     * Envoie à un utilisateur par e-mail, WhatsApp et notification push, selon ses préférences. Renvoie true si au moins un canal a réussi.
+     * L'avis est aussi inscrit dans son historique « Pour vous » (cloche du site et de l'application), sauf $historique = false
+     * (récapitulatif quotidien, messages déjà signalés par la messagerie).
+     */
+    public static function utilisateur(User $u, MessageErp $message, ?string $resumeMobile = null, bool $historique = true): bool
     {
         if (! $u->actif) {
             return false;
+        }
+        if ($historique) {
+            self::historiser($u, $message);
         }
         $ok = false;
         if ($u->notifications_email && $u->email) {
@@ -50,6 +58,47 @@ class Notifier
         }
 
         return $ok;
+    }
+
+    /**
+     * Prévient les personnes concernées par un événement (attribution, décision, paiement…) : historique dans l'application,
+     * e-mail et notification du téléphone selon leurs préférences. La personne qui fait l'action n'est jamais prévenue
+     * de sa propre action ; chaque destinataire ne reçoit qu'un envoi. Renvoie le nombre de personnes prévenues.
+     *
+     * @param  iterable<User|null>|User|null  $qui
+     */
+    public static function prevenir(iterable|User|null $qui, string $sujet, string $texte, ?string $chemin = null, ?string $bouton = null,
+        array $blocs = [], ?string $resumeMobile = null, ?User $auteur = null): int
+    {
+        $auteur ??= auth()->user() instanceof User ? auth()->user() : null;
+        $deja = [];
+        $n = 0;
+        foreach ($qui instanceof User || $qui === null ? [$qui] : $qui as $u) {
+            if (! $u instanceof User || $u->id === $auteur?->id || isset($deja[$u->id])) {
+                continue;
+            }
+            $deja[$u->id] = true;
+            $message = new MessageErp($sujet, $texte, $blocs, $chemin ? self::url($chemin) : null, $chemin ? ($bouton ?? 'Ouvrir') : null);
+            $message->auteurId = $auteur?->id;
+            if (self::utilisateur($u, $message, $resumeMobile)) {
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
+    /** Inscrit l'avis dans l'historique de l'utilisateur ; une erreur n'empêche jamais l'envoi. */
+    private static function historiser(User $u, MessageErp $m): void
+    {
+        try {
+            $base = rtrim((string) config('app.url'), '/');
+            $lien = $m->lien && str_starts_with($m->lien, $base) ? (substr($m->lien, strlen($base)) ?: '/') : null;
+            Avis::create(['user_id' => $u->id, 'titre' => mb_strimwidth($m->sujet, 0, 190, '…'), 'texte' => mb_strimwidth($m->intro, 0, 500, '…'),
+                'lien' => $lien ? mb_substr($lien, 0, 250) : null, 'auteur_id' => $m->auteurId]);
+        } catch (\Throwable $e) {
+            Log::warning("Avis non enregistré pour l'utilisateur {$u->id} : ".$e->getMessage());
+        }
     }
 
     /** Version courte du message pour WhatsApp : introduction, sections à la suite, puis le lien. */

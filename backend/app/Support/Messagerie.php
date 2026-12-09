@@ -286,7 +286,7 @@ class Messagerie
         if ($c->estAnnonces() && ! $parent) {
             $message = new MessageErp('Annonce de '.$auteur->name, (string) ($m->texte ?? $m->apercu()), [], url($lien), 'Lire l\'annonce');
             foreach (User::where('actif', true)->where('id', '!=', $auteur->id)->get() as $dest) {
-                Notifier::utilisateur($dest, $message, 'Nouvelle annonce');
+                Notifier::utilisateur($dest, $message, 'Nouvelle annonce', historique: false);
             }
 
             return;

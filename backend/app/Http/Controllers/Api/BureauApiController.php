@@ -32,8 +32,10 @@ class BureauApiController extends Controller
     {
         return collect(Notifications::pour($r->user()))->map(function ($n) {
             $cible = null;
-            if (preg_match('#^/(prospects|taches|courriers|stock|factures)/(\d+)$#', $n['url'], $m)) {
-                $cible = ['nom' => ['prospects' => 'prospect', 'taches' => 'tache', 'courriers' => 'courrier', 'stock' => 'article', 'factures' => 'facture'][$m[1]], 'id' => (int) $m[2]];
+            $n['url'] = $n['lien'] ?? $n['url']; // un avis « Pour vous » mène à la page concernée
+            if (preg_match('#^/(prospects|taches|courriers|stock|factures|opportunites|projets|interventions)/(\d+)$#', (string) $n['url'], $m)) {
+                $cible = ['nom' => ['prospects' => 'prospect', 'taches' => 'tache', 'courriers' => 'courrier', 'stock' => 'article', 'factures' => 'facture',
+                    'opportunites' => 'opportunite', 'projets' => 'projet', 'interventions' => 'intervention'][$m[1]], 'id' => (int) $m[2]];
             } elseif ($n['url'] === '/demandes') {
                 $cible = ['nom' => 'demandes'];
             } elseif ($n['url'] === '/prospection') {
@@ -42,7 +44,7 @@ class BureauApiController extends Controller
                 $cible = ['nom' => 'conversation', 'id' => (int) $m[1]];
             }
 
-            return ['groupe' => $n['groupe'], 'titre' => $n['titre'], 'sous' => $n['sous'], 'ton' => $n['ton'], 'cible' => $cible];
+            return ['groupe' => $n['groupe'], 'titre' => $n['titre'], 'sous' => $n['sous'], 'ton' => $n['ton'], 'cible' => $cible, 'avis' => $n['avis'] ?? null];
         })->values();
     }
 

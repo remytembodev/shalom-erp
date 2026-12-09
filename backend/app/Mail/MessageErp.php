@@ -14,6 +14,9 @@ class MessageErp extends Mailable
     /**
      * @param  array<string, array<int, string>>  $blocs  titre de section => lignes
      */
+    /** Auteur de l'action (pour l'historique « Pour vous ») : rempli par Notifier::prevenir, jamais envoyé. */
+    public ?int $auteurId = null;
+
     public function __construct(
         public string $sujet,
         public string $intro,

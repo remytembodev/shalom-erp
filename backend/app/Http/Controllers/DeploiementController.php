@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Avis;
 use App\Support\Erp;
 use App\Support\Sauvegarde;
 use Database\Seeders\ReferenceSeeder;
@@ -91,6 +92,7 @@ class DeploiementController extends Controller
                 PersonalAccessToken::where('created_at', '<', now()->subMinutes($expiration + 24 * 60))->delete();
             }
             DB::table('requetes_traitees')->where('created_at', '<', now()->subDays(7))->delete();
+            Avis::where('created_at', '<', now()->subDays(Avis::CONSERVATION_JOURS))->delete();
             $fait[] = 'récapitulatif quotidien';
         }
 

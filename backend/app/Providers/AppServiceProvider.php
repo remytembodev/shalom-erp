@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Attributions;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Règle unique des mots de passe : 10 caractères au moins, avec des lettres et des chiffres
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
+
+        // Chacun est prévenu (historique, e-mail, téléphone) quand quelque chose lui est confié ou le concerne
+        Attributions::brancher();
 
         // Dans une vue : <script @nonce> … </script>
         Blade::directive('nonce', fn () => "<?php echo 'nonce=\"'.app('csp-nonce').'\"'; ?>");

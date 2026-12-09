@@ -158,7 +158,8 @@ export type Tache = {
 };
 
 // --- Bureau : notifications, pipeline, opportunité, facture (BureauApiController)
-export type Notification = { groupe: string; titre: string; sous: string | null; ton: string; cible: CibleNotification };
+/** `avis` : identifiant d'un avis « Pour vous » (marqué lu quand on le touche). */
+export type Notification = { groupe: string; titre: string; sous: string | null; ton: string; cible: CibleNotification; avis?: number | null };
 export type Opportunite = {
   id: number; titre: string; tiers: string | null; tiers_id: number; montant: Montant; devise: string; probabilite: number; etape: string;
   date_prevue: DateIso | null; commercial: string | null; motif_perte: string | null; service: string | null;

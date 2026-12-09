@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Article;
+use App\Models\Avis;
 use App\Models\Conversation;
 use App\Models\Courrier;
 use App\Models\Demande;
@@ -21,6 +22,16 @@ class Notifications
     public static function pour(User $u): array
     {
         $liste = [];
+
+        // Pour vous : ce qui vous a été confié ou vous concerne, jusqu'à ce que vous l'ouvriez
+        foreach (Avis::where('user_id', $u->id)->whereNull('lu_le')->where('created_at', '>=', now()->subDays(Avis::CONSERVATION_JOURS))
+            ->latest('id')->limit(8)->get() as $a) {
+            $liste[] = [
+                'groupe' => 'Pour vous', 'ton' => 'info', 'icone' => 'cloche', 'url' => '/avis/'.$a->id, 'lien' => $a->lien, 'avis' => $a->id,
+                'titre' => $a->titre,
+                'sous' => trim(($a->texte ? mb_strimwidth($a->texte, 0, 90, '…').' · ' : '').jour($a->created_at).' '.$a->created_at->format('H:i')),
+            ];
+        }
 
         // Messagerie : conversations avec des messages non lus
         $nonLus = Messagerie::nonLusParConversation($u);

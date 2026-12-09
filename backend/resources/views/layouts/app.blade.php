@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=33">
+<link rel="stylesheet" href="/css/app.css?v=34">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -151,7 +151,11 @@
           <x-icone nom="cloche" />@if (count($notifications))<span class="compteur">{{ min(count($notifications), 9) }}{{ count($notifications) > 9 ? '+' : '' }}</span>@endif
         </summary>
         <div class="deroulant-panneau" role="region" aria-label="Notifications">
-          <div class="deroulant-tete"><b>Notifications</b></div>
+          <div class="deroulant-tete"><b>Notifications</b>
+            @if (collect($notifications)->contains('groupe', 'Pour vous'))
+              <form method="post" action="/avis/tout-lu">@csrf<button class="lien-discret">Tout marquer comme lu</button></form>
+            @endif
+          </div>
           @forelse (collect($notifications)->groupBy('groupe') as $groupe => $items)
             <div class="notif-groupe">{{ $groupe }}</div>
             @foreach ($items as $n)
@@ -161,7 +165,7 @@
               </a>
             @endforeach
           @empty
-            <x-vide icone="cloche" titre="Rien en attente" texte="Les validations, relances et retards apparaîtront ici." />
+            <x-vide icone="cloche" titre="Rien en attente" texte="Ce qui vous est confié, les validations, relances et retards apparaîtront ici." />
           @endforelse
         </div>
       </details>

@@ -4,6 +4,7 @@ use App\Http\Controllers\AchatController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AvisController;
 use App\Http\Controllers\ComptesClientsController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\CorrectionController;
@@ -92,6 +93,8 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::post('/messagerie/sondages/{sondage}/clore', [MessagerieController::class, 'clore']);
     Route::get('/messagerie/messages/{message}/fichier', [MessagerieController::class, 'fichier']);
     Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
+    Route::get('/avis/{avis}', [AvisController::class, 'ouvrir'])->whereNumber('avis');
+    Route::post('/avis/tout-lu', [AvisController::class, 'toutLu']);
     Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
     Route::post('/messagerie/{conversation}/messages', [MessagerieController::class, 'envoyer'])->middleware('throttle:30,1');
 

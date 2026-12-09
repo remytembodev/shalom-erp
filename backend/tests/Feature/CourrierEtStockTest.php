@@ -62,7 +62,8 @@ class CourrierEtStockTest extends TestCase
         $this->assertTrue(Courrier::where('numero', "CE-$annee-0002")->exists());
 
         // Le commercial voit ce qui lui est confié, pas le reste ; la cloche le prévient
-        $this->assertSame('Courrier', Notifications::pour($commercial)[0]['groupe']);
+        $this->assertNotNull(collect(Notifications::pour($commercial))->firstWhere('groupe', 'Courrier'));
+        $this->assertNotNull(collect(Notifications::pour($commercial))->firstWhere('groupe', 'Pour vous')); // l'avis « Courrier à traiter »
         $this->actingAs($commercial)->get('/courriers')->assertOk()->assertSee("CE-$annee-0001")->assertDontSee("CE-$annee-0002");
         $this->get('/courriers/'.$ao->id)->assertOk()->assertSee("Appel d'offres vidéosurveillance");
         $this->get('/courriers/'.$ao->id.'/fichier')->assertOk();
@@ -99,7 +100,7 @@ class CourrierEtStockTest extends TestCase
         $this->get('/courriers')->assertDontSee('Contrôle fiscal');
         $this->actingAs($direction)->withSession(['deux_facteurs_ok' => true]);
         $this->assertTrue($c->visiblePar($direction));
-        $this->assertSame('Courrier confidentiel', explode(' · ', Notifications::pour($direction)[0]['titre'])[1]);
+        $this->assertSame('Courrier confidentiel', explode(' · ', collect(Notifications::pour($direction))->firstWhere('groupe', 'Courrier')['titre'])[1]);
     }
 
     public function test_stock_cout_moyen_sorties_retours_et_inventaire(): void
