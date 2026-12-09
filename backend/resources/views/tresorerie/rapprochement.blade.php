@@ -6,7 +6,7 @@
 @php $ecrire = auth()->user()->peut('tresorerie', 'w'); @endphp
 <div class="entete">
   <div><h1>Rapprochement bancaire</h1><p>Comparez les écritures d'Ekenge Pilote au relevé de la banque ou du compte mobile money</p></div>
-  @if ($compte)<form class="ligne" method="get"><select name="compte" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected($c->id === $compte->id)>{{ $c->nom }}</option>@endforeach</select><button class="btn clair">Changer de compte</button></form>@endif
+  @if ($compte)<form class="ligne" method="get"><select name="compte" style="width:auto" aria-label="Compte à rapprocher">@foreach ($comptes as $c)<option value="{{ $c->id }}" @selected($c->id === $compte->id)>{{ $c->nom }}</option>@endforeach</select><button class="btn clair">Changer de compte</button></form>@endif
 </div>
 @include('tresorerie._onglets')
 @if (! $compte)<div class="carte"><p class="note">Aucun compte bancaire ou mobile money. Créez-en un dans « Comptes et soldes ».</p></div>@else

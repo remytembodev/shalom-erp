@@ -29,7 +29,7 @@
     <td>{{ jour($d->echeance) }} @if ($d->echeance->lt(today()))<span class="badge danger">En retard</span>@elseif ($d->echeance->lte(today()->addDays(7)))<span class="badge alerte">Proche</span>@endif</td>
     <td class="n">{{ fmt($d->montant, $d->devise) }}</td>
     <td>@if ($ecrire)<form class="ligne" method="post" action="/tresorerie/dettes/{{ $d->id }}/payer" data-confirmer="Payer cette dette ?">@csrf
-      <select name="compte_id" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }}</option>@endforeach</select><button class="btn clair petit">Payer</button></form>@endif</td></tr>
+      <select name="compte_id" style="width:auto" aria-label="Compte de paiement">@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }}</option>@endforeach</select><button class="btn clair petit">Payer</button></form>@endif</td></tr>
   @empty <tr><td colspan="5" class="note">Aucune dette fournisseur en cours.</td></tr>
   @endforelse</table>
   @if ($ecrire)

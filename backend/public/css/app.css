@@ -75,7 +75,7 @@ main { padding: 28px 32px 60px; max-width: 1320px; width: 100%; }
 .chiffre small { font-size: .8rem; font-weight: 600; color: var(--doux); }
 .etiquette { font-size: .8rem; color: var(--doux); margin-bottom: 4px; }
 .note { color: var(--doux); font-size: .85rem; }
-.note .badge { white-space: normal; }
+.note .badge { white-space: nowrap; }
 .defile { overflow-x: auto; }
 
 /* ---------- Tableaux ---------- */
@@ -88,7 +88,7 @@ tr.barre td { color: #8A96A8; text-decoration: line-through; }
 tfoot td { font-weight: 700; border-top: 2px solid var(--trait); }
 
 /* ---------- Pastilles d'état et messages ---------- */
-.badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .75rem; font-weight: 600; background: var(--trait-fin); color: var(--texte-2); white-space: nowrap; text-decoration: none; }
+.badge { align-self: flex-start; flex-shrink: 0; display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .75rem; font-weight: 600; background: var(--trait-fin); color: var(--texte-2); white-space: nowrap; text-decoration: none; }
 .badge.ok { background: var(--ok-fond); color: var(--ok); } .badge.danger { background: var(--danger-fond); color: var(--danger); }
 .badge.alerte { background: var(--alerte-fond); color: var(--alerte); } .badge.marque { background: var(--bleu-clair); color: var(--bleu); }
 .message { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; border: 1px solid transparent; font-size: .9rem; }
@@ -109,6 +109,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 input[type=checkbox] { width: auto; min-height: 0; margin: 0 8px 0 0; accent-color: var(--bleu); }
 input[type=file] { padding: 8px; }
 form.ligne label { flex: 1 1 160px; } form.ligne .etroit { flex: 0 1 130px; }
+/* Date en toutes lettres sous le champ, sans décaler l'alignement des champs voisins */
+form.ligne label:has(> .date-lisible) { position: relative; }
+form.ligne label > .date-lisible { position: absolute; top: 100%; left: 0; white-space: nowrap; }
+form.ligne:has(.date-lisible) { row-gap: 26px; padding-bottom: 20px; }
 
 /* ---------- Boutons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--or-bord); background: var(--or); color: var(--bleu); font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
@@ -148,6 +152,12 @@ a.fiche:hover { border-color: var(--bleu); text-decoration: none; }
 .fiche b { display: block; font-size: .9rem; margin-bottom: 2px; }
 
 details summary { cursor: pointer; font-weight: 600; color: var(--bleu); margin-bottom: 10px; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+/* Section dépliable simple : un chevron montre qu'on peut l'ouvrir */
+details:not([class]) > summary:not([class]) { list-style: none; width: fit-content; border-radius: 6px; }
+details:not([class]) > summary:not([class])::-webkit-details-marker { display: none; }
+details:not([class]) > summary:not([class])::before { content: ''; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; flex-shrink: 0; }
+details[open]:not([class]) > summary:not([class])::before { transform: rotate(45deg); }
+details:not([class]) > summary:not([class]):hover { text-decoration: underline; text-underline-offset: 3px; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; } dt { color: var(--doux); } dd { margin: 0; }
 .pagination nav { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
 
@@ -221,6 +231,14 @@ table.cal .num { font-weight: 700; font-size: .82rem; margin-bottom: 4px; }
 table.cal td.auj .num { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--or); color: var(--bleu); align-items: center; justify-content: center; }
 .cal-ev { display: block; font-size: .74rem; line-height: 1.3; padding: 3px 6px; margin-bottom: 3px; border-radius: 5px; background: var(--trait-fin); color: var(--texte-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .cal-ev.marque { background: var(--bleu-clair); color: var(--bleu); } .cal-ev.ok { background: var(--ok-fond); color: var(--ok); }
+.cal-agenda { display: none; }
+@media (max-width: 700px) {
+  .carte.defile:has(> table.cal) { display: none; }
+  .cal-agenda { display: block; padding: 8px 18px; }
+  .cal-jour { padding: 12px 0; border-top: 1px solid var(--trait-fin); } .cal-jour:first-child { border-top: 0; }
+  .cal-jour h3 { margin: 0 0 8px; font-size: .95rem; display: flex; gap: 8px; align-items: center; }
+  .cal-agenda .cal-ev { white-space: normal; font-size: .85rem; padding: 8px 10px; margin-bottom: 6px; }
+}
 .cal-ev.danger { background: var(--danger-fond); color: var(--danger); } .cal-ev.alerte { background: var(--alerte-fond); color: var(--alerte); }
 
 .print-seul { display: none; }
@@ -561,6 +579,13 @@ dialog.palette form { margin: 0; }
   .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
   .kpi { padding: 12px 14px; } .kpi .chiffre { font-size: 1.15rem; } .kpi .chiffre small { font-size: .7rem; }
   .kpi .etiquette, .kpi .tendance { font-size: .72rem; }
+  /* Graphique de trésorerie : lisible (défile de côté) plutôt que réduit à des textes minuscules */
+  .graphique { overflow-x: auto; } .graphique svg { min-width: 640px; }
+  /* Grilles de chiffres clés (projet, contrat…) : deux par ligne plutôt qu'une longue colonne */
+  .grille:has(> .carte > .chiffre) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grille > .carte:has(> .chiffre) { padding: 12px 14px; }
+  .grille > .carte > .chiffre { font-size: 1.15rem; } .grille > .carte > .chiffre small { font-size: .7rem; }
+  .grille > .carte:has(> .chiffre) .note { font-size: .72rem; }
 }
 
 /* Courrier et stock */
@@ -713,6 +738,7 @@ input.invalide { border-color: var(--danger) !important; }
   table.en-cartes td:first-child { display: block; text-align: left; font-size: .95rem; padding: 0 44px 6px 0; }
   table.en-cartes td:first-child::before { content: none; }
   table.en-cartes td:empty { display: none; }
+  table.en-cartes .valeur-carte { min-width: 0; text-align: right; }
   table.en-cartes td.actions-ligne { position: absolute; top: 8px; right: 8px; padding: 0; }
   table.en-cartes td.actions-ligne::before { content: none; }
   table.en-cartes tr[data-fixe] td { display: block; text-align: center; padding: 0; }
@@ -1280,6 +1306,7 @@ form.parametres .reglage:first-child { border-top: 1px solid var(--trait); paddi
 
 .carte-droits { overflow: visible; }
 .carte-droits .defile { border-radius: var(--rayon) var(--rayon) 0 0; }
+.carte.liste.carte-droits .defile { overflow-x: auto; } /* la matrice défile dans sa carte, même sur téléphone */
 .carte-droits .barre-enregistrement { border-radius: 0 0 var(--rayon) var(--rayon); }
 table.matrice-droits { min-width: 1020px; }
 .matrice-droits th { text-transform: none; letter-spacing: 0; white-space: normal; }

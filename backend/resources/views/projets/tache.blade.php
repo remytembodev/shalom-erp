@@ -80,7 +80,7 @@
   @if ($peutSaisir)
   <h3>État</h3>
   <form class="ligne" method="post" action="/taches/{{ $t->id }}">@csrf
-    <select name="statut" style="width:auto">@foreach (\App\Models\Tache::STATUTS as $st)<option @selected($t->statut === $st)>{{ $st }}</option>@endforeach</select><button class="btn clair">Changer l'état</button></form>
+    <select name="statut" style="width:auto" aria-label="Statut de la tâche">@foreach (\App\Models\Tache::STATUTS as $st)<option @selected($t->statut === $st)>{{ $st }}</option>@endforeach</select><button class="btn clair">Changer l'état</button></form>
   @endif
 </div>
 </div>

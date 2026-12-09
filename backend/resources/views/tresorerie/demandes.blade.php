@@ -41,7 +41,7 @@
         <span class="note"><x-icone nom="cadenas" taille="13" /> Votre demande : un autre valideur doit l'approuver.</span>
       @elseif ($d->statut === 'Approuvée' && ! $refusD)
       <form class="ligne" method="post" action="/demandes/{{ $d->id }}/payer" data-confirmer="Le montant sortira du compte choisi et la demande passera en « Payée »." data-confirmer-titre="Décaisser {{ fmt($d->montant, $d->devise) }} ?" data-confirmer-bouton="Décaisser">@csrf
-        <select name="compte_id" style="width:auto">@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }}</option>@endforeach</select><button class="btn clair petit">Décaisser</button></form>
+        <select name="compte_id" style="width:auto" aria-label="Compte de paiement">@foreach ($comptes as $c)<option value="{{ $c->id }}">{{ $c->nom }}</option>@endforeach</select><button class="btn clair petit">Décaisser</button></form>
       @elseif ($d->statut === 'Approuvée' && $u->peut('tresorerie', 'w'))
         <span class="note"><x-icone nom="cadenas" taille="13" /> {{ $d->demandeur_id === $u->id ? 'Votre demande : une autre personne habilitée doit la décaisser.' : "Vous l'avez approuvée : une autre personne doit la décaisser." }}</span>
       @elseif ($d->statut === 'Payée' && $d->operation?->user)

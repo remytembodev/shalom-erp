@@ -6,7 +6,7 @@
   <div><h1>Projets</h1><p>{{ pluriel($projets->total(), 'projet(s)') }}</p></div>
   <div class="actions">
     <form class="ligne" method="get"><input name="q" value="{{ request('q') }}" placeholder="Rechercher" style="width:160px">
-      <select name="statut" style="width:auto"><option value="">Tous les statuts</option>@foreach (\App\Models\Projet::STATUTS as $s)<option @selected(request('statut') === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Filtrer</button></form>
+      <select name="statut" style="width:auto" aria-label="Filtrer par statut"><option value="">Tous les statuts</option>@foreach (\App\Models\Projet::STATUTS as $s)<option @selected(request('statut') === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Filtrer</button></form>
     @if (auth()->user()->peut('projets', 'w'))<a class="btn or" href="/projets/nouveau"><x-icone nom="plus" taille="18" trait="2.25" />Nouveau projet</a>@endif
   </div>
 </div>

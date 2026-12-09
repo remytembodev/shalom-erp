@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=34">
+<link rel="stylesheet" href="/css/app.css?v=35">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -142,7 +142,7 @@
     <form class="rech" method="get" action="/recherche" role="search" data-palette-ouvrir>
       <x-icone nom="recherche" taille="18" />
       <label for="recherche-globale" class="visuellement-cache">Rechercher dans {{ \App\Support\Erp::APPLICATION }}</label>
-      <input id="recherche-globale" name="q" type="search" placeholder="Rechercher ou aller à…" value="{{ request()->is('recherche') ? request('q') : '' }}" autocomplete="off">
+      <input id="recherche-globale" name="q" type="search" placeholder="Rechercher…" aria-label="Rechercher ou aller à une page" value="{{ request()->is('recherche') ? request('q') : '' }}" autocomplete="off">
       <kbd aria-hidden="true">Ctrl K</kbd>
     </form>
     <div class="droite">
@@ -221,6 +221,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=29"></script>
+<script src="/js/app.js?v=30"></script>
 </body>
 </html>

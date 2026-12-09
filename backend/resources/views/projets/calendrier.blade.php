@@ -29,4 +29,18 @@
     @endforeach
   </table>
 </div>
+{{-- Sur téléphone, la grille de 7 colonnes devient illisible : agenda des jours qui ont une échéance --}}
+@php $joursAgenda = collect($semaines)->collapse()->filter(fn ($j) => $j->month === $mois->month && ! empty($ev[$j->toDateString()])); @endphp
+<div class="carte cal-agenda">
+  @forelse ($joursAgenda as $jour)
+    <div class="cal-jour {{ $jour->isToday() ? 'auj' : '' }}">
+      <h3>{{ ucfirst($jour->translatedFormat('l j F')) }}@if ($jour->isToday()) <span class="badge marque">Aujourd'hui</span>@endif</h3>
+      @foreach ($ev[$jour->toDateString()] as $e)
+        <a href="{{ $e['lien'] }}" class="cal-ev {{ $e['ton'] }}"><b>{{ $e['type'] }}</b> {{ $e['texte'] }}</a>
+      @endforeach
+    </div>
+  @empty
+    <p class="note" style="margin:0">Aucune échéance ce mois-ci.</p>
+  @endforelse
+</div>
 @endsection

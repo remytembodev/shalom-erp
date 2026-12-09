@@ -8,7 +8,7 @@
   <div class="actions">
     @if ($modifiable)
     <form class="ligne" method="post" action="/devis/{{ $d->id }}/statut">@csrf
-      <select name="statut" style="width:auto">@foreach (\App\Models\Devis::STATUTS as $s)<option @selected($d->statut === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Changer le statut</button>
+      <select name="statut" style="width:auto" aria-label="Statut du devis">@foreach (\App\Models\Devis::STATUTS as $s)<option @selected($d->statut === $s)>{{ $s }}</option>@endforeach</select><button class="btn clair">Changer le statut</button>
     </form>
     @endif
     @if (auth()->user()->peut('tresorerie', 'w') && $d->statut === 'Accepté')<a class="btn clair" href="/factures/nouvelle?devis={{ $d->id }}">Facturer</a>@endif

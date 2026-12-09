@@ -20,7 +20,7 @@
   @foreach ($lignes as $l)
   @php $ecart = $l['reel'] - $l['prevu']; $mauvais = $titre === 'Dépenses' ? $ecart > 0.005 : $ecart < -0.005; $pct = $l['prevu'] > 0 ? round(100 * $l['reel'] / $l['prevu']) : null; @endphp
   <tr><td>{{ $l['categorie']->nom }}</td>
-    <td class="n">@if ($ecrire)<input name="prevu[{{ $l['categorie']->id }}]" value="{{ $l['prevu'] > 0 ? $l['prevu'] : '' }}" inputmode="decimal" style="text-align:right" class="no-print"><span class="print-seul">{{ fmt($l['prevu']) }}</span>@else{{ fmt($l['prevu']) }}@endif</td>
+    <td class="n">@if ($ecrire)<input name="prevu[{{ $l['categorie']->id }}]" aria-label="Prévu pour {{ $l['categorie']->nom }}" value="{{ $l['prevu'] > 0 ? $l['prevu'] : '' }}" inputmode="decimal" style="text-align:right" class="no-print"><span class="print-seul">{{ fmt($l['prevu']) }}</span>@else{{ fmt($l['prevu']) }}@endif</td>
     <td class="n">{{ fmt($l['reel']) }}</td>
     <td class="n">@if ($l['prevu'] > 0 || $l['reel'] > 0)<span class="badge {{ $mauvais ? 'danger' : 'ok' }}">{{ $ecart > 0 ? '+' : '' }}{{ fmt($ecart) }}</span>@endif</td>
     <td>@if ($pct !== null)<div class="barre-av {{ $titre === 'Dépenses' && $pct > 100 ? 'danger' : '' }}"><span style="width:{{ min($pct, 100) }}%"></span></div><span class="note">{{ $pct }} %</span>@endif</td></tr>

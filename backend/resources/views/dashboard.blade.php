@@ -54,10 +54,10 @@
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Soldes par compte</h2><a href="/tresorerie" style="font-weight:600;font-size:.9rem">Trésorerie</a></div>
     @if (! $tresorerie['comptes'])<p class="note">Aucun compte. <a href="/tresorerie">Créer les caisses et comptes</a>.</p>@else
     <div class="defile"><table>
-      <thead><tr><th>Compte</th><th class="n">Solde</th><th class="n">Équivalent USD</th></tr></thead>
+      <thead><tr><th>Compte</th><th class="n">Solde</th></tr></thead>
       <tbody>
       @foreach ($tresorerie['comptes'] as $c)
-      <tr><td><b style="font-weight:600">{{ $c['nom'] }}</b><div class="note">{{ $c['type'] }}@if ($c['alerte']) · <span class="badge alerte">Sous le seuil</span>@endif</div></td><td class="n">{{ fmt($c['solde'], $c['devise']) }}</td><td class="n">{{ fmt($c['solde_usd']) }}</td></tr>
+      <tr><td><b style="font-weight:600">{{ $c['nom'] }}</b><div class="note">{{ $c['type'] }}@if ($c['alerte']) · <span class="badge alerte">Sous le seuil</span>@endif</div></td><td class="n" style="white-space:nowrap">{{ fmt($c['solde'], $c['devise']) }}@if ($c['devise'] !== 'USD')<div class="note">≈ {{ fmt($c['solde_usd']) }}</div>@endif</td></tr>
       @endforeach
       </tbody>
     </table></div>@endif
@@ -70,7 +70,7 @@
       <a href="/prospects/{{ $x['tiers_id'] }}" style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:{{ $loop->first ? '0' : '1px solid var(--trait-fin)' }};text-decoration:none;color:inherit">
         <span style="width:8px;height:8px;margin-top:7px;border-radius:50%;flex-shrink:0;background:{{ $x['retard'] ? 'var(--danger)' : 'var(--or)' }}"></span>
         <span style="flex-grow:1;min-width:0"><b style="display:block;font-weight:600">{{ $x['tiers'] }}</b><span class="note">{{ $x['libelle'] }}</span></span>
-        <span class="badge {{ $x['retard'] ? 'danger' : 'alerte' }}">{{ $x['retard'] ? 'Retard depuis le '.jour($x['echeance']) : "Aujourd'hui" }}</span>
+        <span class="badge {{ $x['retard'] ? 'danger' : 'alerte' }}">{{ $x['retard'] ? 'En retard · '.substr(jour($x['echeance']), 0, 5) : "Aujourd'hui" }}</span>
       </a>
     @empty <p class="note">Aucune relance en attente.</p>
     @endforelse

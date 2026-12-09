@@ -84,7 +84,7 @@
     <td><b>{{ $a->numero }}</b></td><td>{{ jour($a->date) }}</td><td>{{ $a->motif }}@if ($a->annule)<div class="note" style="text-decoration:none">Annulé : {{ $a->motif_annulation }}</div>@endif</td>
     <td class="n">− {{ fmt($a->montant, $f->devise) }}</td>
     <td class="no-print" style="white-space:nowrap"><a href="/avoirs/{{ $a->id }}/pdf" target="_blank">PDF</a>
-      @if ($admin && ! $a->annule)<details class="deroulant" style="display:inline-block"><summary class="lien-discret">Annuler</summary><div class="deroulant-panneau">
+      @if ($admin && ! $a->annule)<details class="deroulant" style="display:inline-block;margin-left:10px"><summary class="lien-discret" style="display:inline;margin:0;min-height:0;font-weight:400;color:var(--danger)">Annuler</summary><div class="deroulant-panneau">
         <form method="post" action="/avoirs/{{ $a->id }}/annuler">@csrf<label>Motif de l'annulation<input name="motif" maxlength="250" required placeholder="Ex. : avoir émis par erreur"></label>
           <p class="note">La facture redevient due de {{ fmt($a->montant, $f->devise) }}.</p><button class="btn danger petit">Annuler l'avoir</button></form></div></details>@endif</td>
   </tr>@endforeach</table>

@@ -407,6 +407,12 @@ window.lireNombre = function (v, strict) {
       var i = 0;
       Array.prototype.forEach.call(tr.children, function (td) {
         if (!td.hasAttribute('data-etiquette') && titres[i] !== undefined) td.setAttribute('data-etiquette', titres[i]);
+        // Cellule à plusieurs éléments (nom, badge, note) : un seul bloc en face du libellé, sinon ils s'écrasent en colonnes
+        if (i > 0 && !td.classList.contains('actions-ligne') && td.childNodes.length > 1) {
+          var bloc = document.createElement('span'); bloc.className = 'valeur-carte';
+          while (td.firstChild) bloc.appendChild(td.firstChild);
+          td.appendChild(bloc);
+        }
         i += td.colSpan || 1;
       });
     });
@@ -833,24 +839,27 @@ window.lireNombre = function (v, strict) {
         aide.style.color = '#B42318';
       });
   }
-  // ---------- Facture : échéance calculée selon le délai de paiement du client ----------
-  // Recalculée quand on change de client ou de date, tant que l'utilisateur ne l'a pas modifiée lui-même.
-  (function () {
-    var client = $('[data-delai-client]'), echeance = $('[data-echeance]');
-    if (!client || !echeance) return;
-    var date = $('input[name="date"]', client.form), note = $('[data-delai-note]', client.form), touchee = false;
-    echeance.addEventListener('input', function () { touchee = true; });
-    var maj = function () {
-      var opt = client.options[client.selectedIndex], delai = opt && opt.dataset.delai;
-      if (!delai || !date || !date.value) return;
-      if (note) note.textContent = 'Délai de paiement du client : ' + delai + ' jours';
-      if (touchee) return;
-      var d = new Date(date.value + 'T12:00:00'); d.setDate(d.getDate() + parseInt(delai, 10));
-      echeance.value = d.toISOString().slice(0, 10);
-    };
-    client.addEventListener('change', maj);
-    if (date) date.addEventListener('change', maj);
-  })();
+})();
+
+// ---------- Facture : échéance calculée selon le délai de paiement du client ----------
+// Bloc à part : le bloc du pipeline s'arrête tôt sur les autres pages.
+// Recalculée quand on change de client ou de date, tant que l'utilisateur ne l'a pas modifiée lui-même.
+(function () {
+  var $ = function (sel, el) { return (el || document).querySelector(sel); };
+  var client = $('[data-delai-client]'), echeance = $('[data-echeance]');
+  if (!client || !echeance) return;
+  var date = $('input[name="date"]', client.form), note = $('[data-delai-note]', client.form), touchee = false;
+  echeance.addEventListener('input', function () { touchee = true; });
+  var maj = function () {
+    var opt = client.options[client.selectedIndex], delai = opt && opt.dataset.delai;
+    if (!delai || !date || !date.value) return;
+    if (note) note.textContent = 'Délai de paiement du client : ' + delai + ' jours';
+    if (touchee) return;
+    var d = new Date(date.value + 'T12:00:00'); d.setDate(d.getDate() + parseInt(delai, 10));
+    echeance.value = d.toISOString().slice(0, 10);
+  };
+  client.addEventListener('change', maj);
+  if (date) date.addEventListener('change', maj);
 })();
 
 // Messagerie (bloc à part : le bloc précédent s'arrête tôt sur les pages sans pipeline)
