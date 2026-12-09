@@ -91,10 +91,12 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
             {codeRequis && <T style={{ fontSize: 14, color: C.texte2, marginBottom: 20 }}>Code à 6 chiffres ou code de secours.</T>}
             <Message texte={erreur ?? message ?? null} ton={erreur ? 'danger' : 'alerte'} />
 
+            {/* « Utiliser le mot de passe » : identifiant et mot de passe vides, à saisir soi-même.
+                Préremplir l'adresse du compte de l'empreinte la dévoilerait à quiconque tient le téléphone. */}
             {compte && !avecMotDePasse && !codeRequis && (
               <View style={{ gap: 10, marginBottom: 8 }}>
                 <Bouton titre="Se connecter avec l'empreinte" icone="unlock" onPress={parEmpreinte} charge={charge} />
-                <Pressable onPress={() => { setAvecMotDePasse(true); setEmail(compte.email); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+                <Pressable onPress={() => { setAvecMotDePasse(true); setEmail(''); setMdp(''); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
                   <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Utiliser le mot de passe</T>
                 </Pressable>
               </View>
