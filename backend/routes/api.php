@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\DemandeApiController;
 use App\Http\Controllers\Api\InterventionApiController;
+use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\Api\OutilsApiController;
 use App\Http\Controllers\Api\ProjetApiController;
 use App\Http\Controllers\Api\ProspectApiController;
@@ -48,6 +49,16 @@ Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:
     Route::get('/calendrier', [OutilsApiController::class, 'calendrier']);
     Route::get('/recherche', [OutilsApiController::class, 'recherche']);
     Route::get('/notifications', [Bu::class, 'notifications']);
+
+    // Messagerie interne : tout utilisateur connecté (règles dans App\Support\Messagerie)
+    Route::get('/messagerie', [MessagerieApiController::class, 'index']);
+    Route::get('/messagerie/contacts', [MessagerieApiController::class, 'contacts']);
+    Route::get('/messagerie/fiches', [MessagerieApiController::class, 'fiches'])->middleware('throttle:60,1');
+    Route::post('/messagerie/prive', [MessagerieApiController::class, 'prive']);
+    Route::post('/messagerie/messages/{message}/supprimer', [MessagerieApiController::class, 'supprimer']);
+    Route::get('/messagerie/messages/{message}/fichier', [MessagerieApiController::class, 'fichier']);
+    Route::get('/messagerie/{conversation}', [MessagerieApiController::class, 'show']);
+    Route::post('/messagerie/{conversation}/messages', [MessagerieApiController::class, 'envoyer'])->middleware('throttle:30,1');
 
     Route::middleware('droit:prospects')->group(function () {
         Route::get('/prospects', [ProspectApiController::class, 'prospects']);

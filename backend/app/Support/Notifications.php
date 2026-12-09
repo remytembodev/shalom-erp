@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Article;
+use App\Models\Conversation;
 use App\Models\Courrier;
 use App\Models\Demande;
 use App\Models\Facture;
@@ -20,6 +21,18 @@ class Notifications
     public static function pour(User $u): array
     {
         $liste = [];
+
+        // Messagerie : conversations avec des messages non lus
+        $nonLus = Messagerie::nonLusParConversation($u);
+        if ($nonLus) {
+            foreach (Conversation::with('membres:id,name')->whereIn('id', array_keys($nonLus))->limit(4)->get() as $c) {
+                $liste[] = [
+                    'groupe' => 'Messages', 'ton' => 'info', 'icone' => 'message', 'url' => '/messagerie/'.$c->id,
+                    'titre' => ($c->estAnnonces() ? 'Annonces' : $c->titrePour($u)).' : '.pluriel($nonLus[$c->id], 'message(s) non lu(s)'),
+                    'sous' => $c->dernier_message_le ? jour($c->dernier_message_le).' '.$c->dernier_message_le->format('H:i') : '',
+                ];
+            }
+        }
 
         if ($u->peut('valider')) {
             foreach (Demande::with('demandeur')->where('statut', 'En attente')->orderByDesc('id')->limit(5)->get() as $d) {

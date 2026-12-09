@@ -93,6 +93,9 @@ class Push
         if ($chemin === '/prospection') {
             return ['nom' => 'prospection'];
         }
+        if (preg_match('#^/messagerie/(\d+)$#', $chemin, $m)) {
+            return ['nom' => 'conversation', 'id' => (int) $m[1]];
+        }
 
         return preg_match('#^/(taches|projets|prospects|courriers|interventions)/(\d+)$#', $chemin, $m)
             ? ['nom' => ['taches' => 'tache', 'projets' => 'projet', 'prospects' => 'prospect', 'courriers' => 'courrier', 'interventions' => 'intervention'][$m[1]], 'id' => (int) $m[2]] : null;

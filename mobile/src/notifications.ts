@@ -87,6 +87,7 @@ export async function retirerNotifications(): Promise<void> {
 export function ecranDeNotification(r: Notifications.NotificationResponse): Ecran {
   const cible = (r.notification.request.content.data as any)?.cible;
   if (cible?.nom === 'prospection') return { nom: 'prospection' };
+  if (cible?.nom === 'conversation' && Number.isInteger(cible.id)) return { nom: 'conversation', id: cible.id };
   return cible && ['tache', 'projet', 'prospect', 'courrier', 'intervention'].includes(cible.nom) && Number.isInteger(cible.id)
     ? { nom: cible.nom, id: cible.id } : { nom: 'notifications' };
 }

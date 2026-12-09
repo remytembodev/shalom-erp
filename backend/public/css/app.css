@@ -944,3 +944,70 @@ ul.codes li { padding: 10px 12px; border-radius: 10px; background: #F8F9FB; bord
   .action-boutons { flex-basis: 100%; justify-content: flex-start; padding-left: 58px; }
 }
 @media print { .action-boutons, .jour-tete .btn { display: none !important; } }
+
+/* --- Messagerie --- */
+.messagerie { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; align-items: start; }
+.liste-conversations { padding: 6px; max-height: calc(100vh - 200px); overflow: auto; position: sticky; top: 16px; }
+.conv { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; text-decoration: none; color: var(--texte); }
+.conv:hover { background: var(--fond); color: var(--texte); }
+.conv.actif { background: var(--bleu-clair); }
+.conv-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.conv-nom { font-weight: 600; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-apercu { font-size: .8rem; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv.non-lu .conv-nom, .conv.non-lu .conv-apercu { font-weight: 700; color: var(--texte); }
+.conv-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: .72rem; color: var(--doux); }
+.conv-meta .pastille { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--or); color: var(--bleu); font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.initiales.petit { width: 32px; height: 32px; border-radius: 10px; font-size: .72rem; }
+.conv-annonces { background: var(--or-clair) !important; color: var(--or-texte); }
+.conv-groupe { background: var(--bleu-clair) !important; }
+.fil-conv { padding: 0; display: flex; flex-direction: column; min-height: 60vh; }
+.fil-conv-tete { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 16px 20px; border-bottom: 1px solid var(--trait-fin); }
+.fil-conv-tete h2 { margin: 0 0 2px; }
+.fil-conv-tete .note { margin: 0; }
+.fil-conv-messages { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 340px); min-height: 280px; overflow: auto; }
+.fil-conv-saisie { border-top: 1px solid var(--trait-fin); padding: 12px 20px 16px; }
+.nouveaux-messages { position: sticky; top: 0; z-index: 2; align-self: center; background: var(--bleu); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: .82rem; }
+.nouveaux-messages a { color: var(--or-sur-bleu); font-weight: 700; }
+.separateur-nouveaux { display: flex; align-items: center; gap: 10px; color: var(--or-texte); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.separateur-nouveaux::before, .separateur-nouveaux::after { content: ''; flex: 1; height: 1px; background: var(--or); }
+.msg { display: flex; gap: 10px; align-items: flex-start; max-width: 100%; }
+.msg-corps { min-width: 0; flex: 1; }
+.msg-tete { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .85rem; }
+.msg-tete time { color: var(--doux); font-size: .75rem; }
+.msg-texte { margin: 2px 0 0; overflow-wrap: anywhere; }
+.msg-supprime { margin: 2px 0 0; color: var(--doux); font-style: italic; font-size: .88rem; }
+.msg-fiche, .msg-fichier { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--trait); border-radius: 10px; background: #fff; font-size: .85rem; font-weight: 600; text-decoration: none; max-width: 100%; }
+.msg-fiche span, .msg-fichier span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-fichier small { color: var(--doux); font-weight: 400; }
+.msg-image img { display: block; margin-top: 6px; max-width: min(320px, 100%); max-height: 260px; border-radius: 10px; border: 1px solid var(--trait); }
+.msg-suppr { margin-top: 2px; opacity: 0; }
+.msg:hover .msg-suppr, .msg:focus-within .msg-suppr { opacity: 1; }
+.msg-suppr button { background: none; border: 0; padding: 0; color: var(--doux); cursor: pointer; }
+.msg.bulle .msg-corps { flex: 0 1 auto; max-width: min(560px, 85%); background: var(--fond); border-radius: 4px 14px 14px 14px; padding: 8px 12px; }
+.msg.bulle.mien { justify-content: flex-end; }
+.msg.bulle.mien .msg-corps { background: var(--bleu-clair); border-radius: 14px 4px 14px 14px; }
+.msg.bulle.mien .msg-tete strong { display: none; }
+.annonce { border: 1px solid var(--trait); border-left: 4px solid var(--or); border-radius: 12px; padding: 12px 14px; background: #fff; }
+.reponses { margin: 10px 0 0 42px; padding-left: 12px; border-left: 2px solid var(--trait-fin); display: flex; flex-direction: column; gap: 8px; }
+.repondre { margin: 8px 0 0 42px; }
+.repondre summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--bleu); }
+.repondre[open] summary { margin-bottom: 6px; }
+.saisie-message textarea { width: 100%; resize: vertical; margin: 0; }
+.saisie-pieces { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.saisie-fiche { flex: 1 1 220px; margin-top: 0; }
+.saisie-fichier { cursor: pointer; max-width: 240px; }
+.saisie-fichier span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saisie-fichier:focus-within { outline: 2px solid var(--or); outline-offset: 2px; }
+.liste-choix { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 2px; max-height: 55vh; overflow: auto; }
+.choix-personne { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-weight: 400 !important; }
+.choix-personne:hover { background: var(--fond); }
+.choix-personne input { width: auto; margin: 0; }
+.choix-personne span { display: flex; flex-direction: column; }
+.choix-personne small { color: var(--doux); font-size: .78rem; }
+@media (max-width: 860px) {
+  .messagerie { grid-template-columns: 1fr; }
+  .liste-conversations { position: static; max-height: 260px; }
+  .fil-conv-messages { max-height: none; }
+  .reponses, .repondre { margin-left: 0; }
+}
+@media (hover: none) { .msg-suppr { opacity: 1; } }

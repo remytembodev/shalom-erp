@@ -16,6 +16,8 @@ export type Ecran =
   | { nom: 'notifications' }
   | { nom: 'pipeline' }
   | { nom: 'prospection' }
+  | { nom: 'messagerie' }
+  | { nom: 'conversation'; id: number }
   | { nom: 'opportunite'; id: number }
   | { nom: 'modifierProspect'; id: number }
   | { nom: 'factures' }

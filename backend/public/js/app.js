@@ -797,3 +797,41 @@ window.lireNombre = function (v, strict) {
     if (date) date.addEventListener('change', maj);
   })();
 })();
+
+// Messagerie (bloc à part : le bloc précédent s'arrête tôt sur les pages sans pipeline)
+(function () {
+  var $$ = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
+  var $ = function (sel, el) { return (el || document).querySelector(sel); };
+  // Messagerie : fil en bas, fiche jointe, nom du fichier choisi, Ctrl+Entrée pour envoyer, nouveaux messages des collègues
+  (function () {
+    var fil = $('.fil-conv[data-etat]');
+    if (!fil) return;
+    var zone = $('.fil-conv-messages', fil);
+    var ancre = location.hash && document.getElementById(location.hash.slice(1));
+    if (ancre) ancre.scrollIntoView({ block: 'center' }); else if (zone) zone.scrollTop = zone.scrollHeight;
+    $$('[data-saisie-message]').forEach(function (f) {
+      var lien = $('input[name="lien"]', f), titre = $('input[name="lien_titre"]', f), saisie = $('.saisie-fiche .choix-distant-saisie', f);
+      if (lien) lien.addEventListener('change', function () { titre.value = lien.value ? saisie.value : ''; });
+      var fichier = $('input[type=file]', f), nom = $('[data-nom-fichier]', f);
+      if (fichier) fichier.addEventListener('change', function () { nom.textContent = fichier.files.length ? fichier.files[0].name : 'Joindre un fichier'; });
+      var texte = $('textarea', f);
+      if (texte) texte.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
+      f.addEventListener('submit', function () { var b = $('button[type=submit]', f); if (b) setTimeout(function () { b.disabled = true; }, 0); });
+    });
+    // Toutes les 20 s : si un collègue a écrit, on recharge (sauf si l'utilisateur est en train d'écrire)
+    var dernier = parseInt(fil.dataset.dernier, 10) || 0;
+    var enCours = function () {
+      return $$('[data-saisie-message] textarea').some(function (t) { return t.value.trim() !== ''; })
+        || $$('[data-saisie-message] input[type=file]').some(function (i) { return i.files.length; });
+    };
+    setInterval(function () {
+      if (document.hidden) return;
+      fetch(fil.dataset.etat, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || d.dernier <= dernier) return;
+          if (enCours()) { $('.nouveaux-messages', fil).hidden = false; } else { location.reload(); }
+        }).catch(function () {});
+    }, 20000);
+  })();
+})();

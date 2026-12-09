@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AchatController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\CorrectionController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FichierController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\ListeController;
+use App\Http\Controllers\MessagerieController;
 use App\Http\Controllers\OpportuniteController;
 use App\Http\Controllers\ParcController;
 use App\Http\Controllers\PdfController;
@@ -39,6 +41,9 @@ Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middlew
 // Politique de confidentialité : lisible sans être connecté
 Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 
+// Pièce jointe de la messagerie ouverte depuis le téléphone : lien signé et limité dans le temps
+Route::get('/messagerie/fichier-signe/{message}', [MessagerieApiController::class, 'fichierSigne'])->middleware('signed')->name('messagerie.fichier');
+
 Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
     // Le navigateur signale une activité locale (formulaire en cours de saisie) : repousse la déconnexion automatique
     Route::get('/activite', fn () => response()->noContent());
@@ -59,6 +64,18 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::get('/', DashboardController::class);
     Route::get('/recherche', RechercheController::class);
     Route::get('/calendrier', [PlanningController::class, 'calendrier']);
+
+    // --- Messagerie interne : tout utilisateur connecté (les règles fines sont dans App\Support\Messagerie) ---
+    Route::get('/messagerie', [MessagerieController::class, 'index']);
+    Route::get('/messagerie/fiches', [MessagerieController::class, 'fiches'])->middleware('throttle:60,1');
+    Route::post('/messagerie/prive', [MessagerieController::class, 'prive']);
+    Route::post('/messagerie/groupes', [MessagerieController::class, 'creerGroupe']);
+    Route::post('/messagerie/groupes/{conversation}', [MessagerieController::class, 'modifierGroupe']);
+    Route::post('/messagerie/messages/{message}/supprimer', [MessagerieController::class, 'supprimer']);
+    Route::get('/messagerie/messages/{message}/fichier', [MessagerieController::class, 'fichier']);
+    Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
+    Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
+    Route::post('/messagerie/{conversation}/messages', [MessagerieController::class, 'envoyer'])->middleware('throttle:30,1');
 
     // --- Prospects ---
     // Rapports commerciaux : droit distinct (déclaré avant /prospects/{tiers})

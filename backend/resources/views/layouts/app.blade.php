@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=28">
+<link rel="stylesheet" href="/css/app.css?v=30">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -30,6 +30,7 @@
   $sections[] = ['cle' => 'general', 'titre' => null, 'liens' => [
     ['/', 'tableau', 'Tableau de bord', request()->is('/')],
     ['/calendrier', 'calendrier', 'Calendrier', request()->is('calendrier')],
+    ['/messagerie', 'message', 'Messagerie', request()->is('messagerie', 'messagerie/*'), \App\Support\Messagerie::nonLus($u), 'non lu(s)'],
   ]];
   // Mes tâches : pour qui reçoit des tâches (le technicien n'a accès qu'à celles-là)
   $mesTachesOuvertes = \App\Models\Tache::where('responsable_id', $u->id)->where('statut', '!=', 'Terminé')->count();
@@ -216,6 +217,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=23"></script>
+<script src="/js/app.js?v=26"></script>
 </body>
 </html>
