@@ -2,7 +2,7 @@
 // avec photos, documents, fiches, messages vocaux, sondages et réactions.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
@@ -115,6 +115,8 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
   // Enregistrement d'un message vocal
   const enregistreur = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  // Clavier ouvert : la zone d'écriture se colle au clavier (sans la marge de la barre de navigation du téléphone)
+  const clavierOuvert = useKeyboardState((k) => k.isVisible);
   const [enreg, setEnreg] = useState<number | null>(null); // heure de début
   const [secondes, setSecondes] = useState(0);
   const saisie = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -258,7 +260,7 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
   ];
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#F3F5F9' }} keyboardVerticalOffset={0}>
+    <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1, backgroundColor: '#F3F5F9' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.trait }}>
         {annonces ? <Avatar nom="Annonces" taille={38} icone="bell" fond="annonces" /> : type === 'groupe' ? <Avatar nom={d.conversation.titre} taille={38} icone="users" fond="groupe" /> : type === 'client' ? <Avatar nom={d.conversation.titre} taille={38} icone="briefcase" fond="client" /> : <Avatar nom={d.conversation.titre} taille={38} />}
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -282,7 +284,7 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
             : <Bulle m={m} groupe={type === 'groupe'} suite={!!e.suite} aller={aller} onActions={setActions} onReagir={reagir} onVoter={voter} onClore={clore} />;
         }}
       />
-      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 8 + marges.bottom }}>
+      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 8 + (clavierOuvert ? 0 : marges.bottom) }}>
         <Message texte={erreurEnvoi} />
         {!peutEcrire ? (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 6, paddingVertical: 4 }}>
@@ -382,7 +384,7 @@ function NouveauSondage({ visible, onFermer, onCreer }: { visible: boolean; onFe
   const champ = { borderWidth: 1, borderColor: C.champ, borderRadius: 12, paddingHorizontal: 12, height: 48, fontFamily: P.texte, fontSize: 16, color: C.texte, backgroundColor: '#fff' } as const;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,31,58,.45)' }} />
         <View style={{ maxHeight: '88%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16 + marges.bottom }}>
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />

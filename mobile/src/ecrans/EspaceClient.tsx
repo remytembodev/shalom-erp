@@ -3,6 +3,7 @@
 // Navigation simple (une pile d'écrans en mémoire) : un client n'a que quelques écrans.
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { BackHandler, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -364,6 +365,7 @@ function Echanges({ id, entete, onLu }: { id: number; entete: React.ReactNode; o
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
   const defil = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const clavierOuvert = useKeyboardState((k) => k.isVisible);
   const luUneFois = useRef(false);
   useEffect(() => { if (donnees && !luUneFois.current) { luUneFois.current = true; onLu(); } }, [donnees, onLu]);
   // Le fil se met à jour tout seul pendant que l'écran est ouvert
@@ -392,7 +394,8 @@ function Echanges({ id, entete, onLu }: { id: number; entete: React.ReactNode; o
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    // Le clavier remonte la zone d'écriture (position réelle à l'écran, barre de titre comprise)
+    <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1 }}>
       <ScrollView ref={defil} contentContainerStyle={{ padding: 16, gap: 10 }} onContentSizeChange={() => defil.current?.scrollToEnd({ animated: false })} keyboardShouldPersistTaps="handled">
         {entete}
         <Message texte={erreur} />
@@ -418,7 +421,7 @@ function Echanges({ id, entete, onLu }: { id: number; entete: React.ReactNode; o
             </View>
           ))}
       </ScrollView>
-      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, padding: 10, paddingBottom: 10 + marges.bottom, gap: 8 }}>
+      <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.trait, padding: 10, paddingBottom: 10 + (clavierOuvert ? 0 : marges.bottom), gap: 8 }}>
         <Message texte={erreurEnvoi} />
         {piece && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.fond, borderRadius: 10, padding: 8 }}>
@@ -441,7 +444,7 @@ function Echanges({ id, entete, onLu }: { id: number; entete: React.ReactNode; o
           </Pressable>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

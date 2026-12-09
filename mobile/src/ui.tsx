@@ -288,7 +288,7 @@ export function FeuilleChoix<T extends string | number | null>({ visible, titre,
   const filtrees = q ? options.filter((o) => sansAccent(o.texte + ' ' + (o.detail ?? '')).includes(sansAccent(q))) : options;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onFermer} statusBarTranslucent>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable onPress={onFermer} accessibilityRole="button" accessibilityLabel="Fermer la liste" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,31,58,.45)' }]} />
         <View accessibilityViewIsModal style={{ maxHeight: '78%', backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 + marges.bottom }}>
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.champ, marginBottom: 12 }} />
