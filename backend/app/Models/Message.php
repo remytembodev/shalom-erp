@@ -22,6 +22,22 @@ class Message extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Contact client qui a écrit le message (conversation « client » d'un projet). */
+    public function compteClient()
+    {
+        return $this->belongsTo(CompteClient::class);
+    }
+
+    /** Nom de l'auteur : un collègue, ou le client (« Jean Kabila · client »). */
+    public function auteurNom(): string
+    {
+        if ($this->compte_client_id) {
+            return ($this->compteClient?->name ?? 'Client').' · client';
+        }
+
+        return $this->user?->name ?? 'Ancien utilisateur';
+    }
+
     public function parent()
     {
         return $this->belongsTo(Message::class, 'parent_id');

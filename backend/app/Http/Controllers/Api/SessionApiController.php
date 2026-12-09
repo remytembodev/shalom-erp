@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\DeconnexionInactivite;
 use App\Models\Categorie;
+use App\Models\CompteClient;
 use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
 use App\Models\Departement;
@@ -44,9 +45,16 @@ class SessionApiController extends Controller
      */
     public function connexion(Request $r)
     {
-        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'));
+        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'), clients: true);
         if (! $u) {
             return response()->json(['message' => $erreur], 422);
+        }
+        // Compte de l'espace client : l'application affiche les écrans client
+        if ($u instanceof CompteClient) {
+            Erp::journal('Connexion mobile (espace client)', 'compte_client', $u->id);
+
+            return ['type' => 'client', 'token' => $u->createToken(mb_substr((string) $r->input('appareil', 'mobile'), 0, 60), ['client'], now()->addDays(30))->plainTextToken,
+                'client' => EspaceClientApiController::profil($u), 'entreprise' => Erp::param('entreprise')];
         }
         if (DeuxFacteurs::obligatoire($u) && ! DeuxFacteurs::actif($u)) {
             return response()->json(['message' => "Activez d'abord la double authentification depuis la version web (Ma sécurité)."], 422);

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AchatApiController as Ac;
 use App\Http\Controllers\Api\BureauApiController as Bu;
 use App\Http\Controllers\Api\CourrierApiController as Co;
 use App\Http\Controllers\Api\DemandeApiController;
+use App\Http\Controllers\Api\EspaceClientApiController;
 use App\Http\Controllers\Api\InterventionApiController;
 use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\Api\OutilsApiController;
@@ -32,7 +33,22 @@ Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'in
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
-Route::middleware(['auth:sanctum', 'compte_actif', 'confidentialite', 'throttle:300,1', 'idempotence'])->group(function () {
+// Espace client (application mobile) : jeton d'un compte client, jamais les routes du personnel
+Route::middleware(['auth:sanctum', 'espace_client', 'throttle:120,1'])->prefix('client')->group(function () {
+    Route::get('/moi', [EspaceClientApiController::class, 'moi']);
+    Route::get('/projets', [EspaceClientApiController::class, 'projets']);
+    Route::get('/projets/{projet}', [EspaceClientApiController::class, 'projet']);
+    Route::get('/projets/{projet}/actualites', [EspaceClientApiController::class, 'actualites']);
+    Route::get('/projets/{projet}/echanges', [EspaceClientApiController::class, 'echanges']);
+    Route::post('/projets/{projet}/echanges', [EspaceClientApiController::class, 'ecrire'])->middleware('throttle:30,1');
+    Route::post('/mot-de-passe', [EspaceClientApiController::class, 'motDePasse'])->middleware('throttle:6,1');
+    Route::post('/notifications', [EspaceClientApiController::class, 'preferences']);
+    Route::post('/notifications/appareil', [PushController::class, 'appareilMobile'])->middleware('throttle:20,1');
+    Route::post('/notifications/appareil/retirer', [PushController::class, 'retirerMobile']);
+    Route::post('/deconnexion', [EspaceClientApiController::class, 'deconnexion']);
+});
+
+Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite', 'throttle:300,1', 'idempotence'])->group(function () {
     Route::get('/confidentialite', [ConfidentialiteController::class, 'texte']);
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [SessionApiController::class, 'deconnexion']);

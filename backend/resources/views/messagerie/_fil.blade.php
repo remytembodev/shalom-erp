@@ -2,14 +2,14 @@
      Variables : $conversation, $messages, $moi, $direction, $lecteurs, $nouveauxDes. --}}
 @php
   $annonces = $conversation->estAnnonces();
-  $groupe = $conversation->type === 'groupe';
+  $groupe = in_array($conversation->type, ['groupe', 'client'], true);
   $prec = null;
 @endphp
 @forelse ($messages as $m)
   @php
     $jour = $m->created_at->toDateString();
     $nouveauJour = ! $prec || $prec->created_at->toDateString() !== $jour;
-    $suite = ! $annonces && ! $nouveauJour && $prec && $prec->user_id === $m->user_id && $m->created_at->diffInMinutes($prec->created_at, true) < 5 && $nouveauxDes !== $m->id;
+    $suite = ! $annonces && ! $nouveauJour && $prec && $prec->user_id === $m->user_id && $prec->compte_client_id === $m->compte_client_id && $m->created_at->diffInMinutes($prec->created_at, true) < 5 && $nouveauxDes !== $m->id;
     $mien = $m->user_id === $moi->id;
     $prec = $m;
   @endphp
@@ -20,9 +20,9 @@
     @php $lecture = ($mien || $direction) && ! $m->estSupprime() ? \App\Support\Messagerie::lecture($m, $lecteurs) : null; @endphp
     <article class="annonce" id="m-{{ $m->id }}">
       <header class="annonce-tete">
-        @include('messagerie._avatar', ['nom' => $m->user?->name, 'taille' => 42])
+        @include('messagerie._avatar', ['nom' => $m->auteurNom(), 'taille' => 42])
         <div class="annonce-qui">
-          <b>{{ $mien ? 'Vous' : ($m->user?->name ?? 'Ancien utilisateur') }}</b>
+          <b>{{ $mien ? 'Vous' : $m->auteurNom() }}</b>
           @if ($m->user && in_array($m->user->role, ['direction', 'admin'], true))<span class="badge marque">{{ \App\Models\User::ROLES[$m->user->role] }}</span>@endif
           <time datetime="{{ $m->created_at->toIso8601String() }}">{{ $m->created_at->format('H:i') }}</time>
         </div>
@@ -42,10 +42,10 @@
         <div class="reponses">
           @foreach ($m->reponses as $rep)
             <div class="reponse" id="m-{{ $rep->id }}">
-              @include('messagerie._avatar', ['nom' => $rep->user?->name, 'taille' => 30])
+              @include('messagerie._avatar', ['nom' => $rep->auteurNom(), 'taille' => 30])
               <div class="reponse-bloc">
                 <div class="reponse-bulle">
-                  <div class="reponse-tete"><b>{{ $rep->user_id === $moi->id ? 'Vous' : ($rep->user?->name ?? 'Ancien utilisateur') }}</b> <time datetime="{{ $rep->created_at->toIso8601String() }}">{{ $rep->created_at->isSameDay($m->created_at) ? $rep->created_at->format('H:i') : \App\Support\Messagerie::jourLisible($rep->created_at).' · '.$rep->created_at->format('H:i') }}</time></div>
+                  <div class="reponse-tete"><b>{{ $rep->user_id === $moi->id ? 'Vous' : $rep->auteurNom() }}</b> <time datetime="{{ $rep->created_at->toIso8601String() }}">{{ $rep->created_at->isSameDay($m->created_at) ? $rep->created_at->format('H:i') : \App\Support\Messagerie::jourLisible($rep->created_at).' · '.$rep->created_at->format('H:i') }}</time></div>
                   @include('messagerie._contenu', ['m' => $rep])
                 </div>
                 @include('messagerie._reactions', ['m' => $rep])
@@ -70,10 +70,10 @@
     @endphp
     <article class="msg {{ $mien ? 'mien' : '' }} {{ $suite ? 'suite' : '' }}" id="m-{{ $m->id }}">
       @if ($groupe && ! $mien)
-        @if ($suite)<span class="av-vide" aria-hidden="true"></span>@else @include('messagerie._avatar', ['nom' => $m->user?->name, 'taille' => 32]) @endif
+        @if ($suite)<span class="av-vide" aria-hidden="true"></span>@else @include('messagerie._avatar', ['nom' => $m->auteurNom(), 'taille' => 32]) @endif
       @endif
       <div class="msg-bloc">
-        @if ($groupe && ! $mien && ! $suite)<span class="msg-auteur t-{{ \App\Support\Messagerie::teinte($m->user?->name) }}">{{ $m->user?->name ?? 'Ancien utilisateur' }}</span>@endif
+        @if ($groupe && ! $mien && ! $suite)<span class="msg-auteur t-{{ \App\Support\Messagerie::teinte($m->auteurNom()) }}">{{ $m->auteurNom() }}</span>@endif
         <div class="bulle {{ $media ? 'media' : '' }} {{ $m->genre === 'sondage' ? 'large' : '' }}">
           @include('messagerie._contenu', ['m' => $m])
           <span class="msg-meta">

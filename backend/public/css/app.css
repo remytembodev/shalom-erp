@@ -954,6 +954,7 @@ ul.codes li { padding: 10px 12px; border-radius: 10px; background: #F8F9FB; bord
 .av-3 { background: #EEDDF3; color: #6E2A80; } .av-4 { background: #D6EEF2; color: #0E5F70; } .av-5 { background: #FADCD9; color: #9A2A1E; }
 .av.av-annonces { background: linear-gradient(135deg, #F7A63B, #F28705); color: #fff; }
 .av.av-groupe { background: linear-gradient(135deg, #2A4C7E, #0B1F3A); color: #fff; }
+.av.av-client { background: linear-gradient(135deg, #1E7E45, #0F5A30); color: #fff; }
 .t-0 { color: #1D3A66; } .t-1 { color: #A35400; } .t-2 { color: #12603B; } .t-3 { color: #6E2A80; } .t-4 { color: #0E5F70; } .t-5 { color: #9A2A1E; }
 
 /* Colonne des conversations */
@@ -1229,3 +1230,15 @@ label.case input { width: auto; margin: 0; accent-color: var(--or); }
   .msg.actions-ouvertes > .msg-actions, .reponse.actions-ouvertes > .msg-actions, .annonce-tete.actions-ouvertes > .msg-actions { display: flex; opacity: 1; pointer-events: auto; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .rec-onde i, .rec-point { animation: none; } .fil-conv-messages { scroll-behavior: auto; } }
+
+/* Espace client côté équipe : comptes d'un client, actualités du chantier */
+.compte-client { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--trait-fin); }
+.compte-client > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.compte-client .note { flex-basis: 100%; overflow-wrap: anywhere; }
+.compte-client-actions { display: flex; gap: 6px; flex-wrap: wrap; } .compte-client-actions form { margin: 0; }
+details > summary.btn { list-style: none; } details > summary.btn::-webkit-details-marker { display: none; }
+form.pile { display: flex; flex-direction: column; gap: 10px; }
+.actu-equipe { padding: 12px 0; border-top: 1px solid var(--trait-fin); }
+.actu-equipe p { margin: 0 0 8px; }
+.actu-photos { display: flex; gap: 6px; flex-wrap: wrap; }
+.actu-photos img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; display: block; }

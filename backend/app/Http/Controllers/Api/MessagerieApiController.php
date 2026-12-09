@@ -40,7 +40,7 @@ class MessagerieApiController extends Controller
             'reactions' => $supprime || ! $m->relationLoaded('reactions') ? [] : Messagerie::reactions($m, $moi),
             // Lu par : sur mes messages seulement
             'lecture' => $lecteurs && $m->user_id === $moi->id && ! $supprime ? Messagerie::lecture($m, $lecteurs) : null,
-            'id' => $m->id, 'auteur' => $m->user?->name ?? 'Ancien utilisateur', 'auteur_id' => $m->user_id, 'mien' => $m->user_id === $moi->id,
+            'id' => $m->id, 'auteur' => $m->auteurNom(), 'auteur_id' => $m->user_id ?? -$m->compte_client_id, 'mien' => $m->user_id === $moi->id,
             'direction' => in_array($m->user?->role, ['direction', 'admin'], true),
             'date' => $m->created_at->toIso8601String(), 'texte' => $supprime ? null : $m->texte, 'supprime' => $supprime,
             'lien' => $supprime || ! $m->lien ? null : ['titre' => $m->lien_titre, 'chemin' => $m->lien, 'cible' => self::cible($m->lien), 'web' => url($m->lien)],
@@ -64,7 +64,7 @@ class MessagerieApiController extends Controller
         $u = $r->user();
         $liste = Messagerie::conversations($u)->map(fn (Conversation $c) => [
             'id' => $c->id, 'type' => $c->type, 'titre' => $c->titrePour($u), 'non_lus' => $c->non_lus,
-            'dernier' => $c->dernier ? ['apercu' => $c->dernier->apercu(), 'genre' => $c->dernier->estSupprime() ? 'texte' : ($c->dernier->estImage() ? 'photo' : $c->dernier->genre), 'auteur' => $c->dernier->user_id === $u->id ? 'Vous' : $c->dernier->user?->name, 'date' => $c->dernier->created_at->toIso8601String()] : null,
+            'dernier' => $c->dernier ? ['apercu' => $c->dernier->apercu(), 'genre' => $c->dernier->estSupprime() ? 'texte' : ($c->dernier->estImage() ? 'photo' : $c->dernier->genre), 'auteur' => $c->dernier->user_id === $u->id ? 'Vous' : $c->dernier->auteurNom(), 'date' => $c->dernier->created_at->toIso8601String()] : null,
         ])->values();
 
         return ['conversations' => $liste, 'non_lus' => $liste->sum('non_lus'), 'direction' => Messagerie::estDirection($u)];
@@ -98,6 +98,7 @@ class MessagerieApiController extends Controller
                 'sous_titre' => match ($conversation->type) {
                     'annonces' => Messagerie::estDirection($u) ? 'Ce que vous publiez est envoyé à toute l\'équipe.' : 'Les messages de la direction à toute l\'équipe.',
                     'groupe' => $conversation->membres->pluck('name')->sort()->implode(', '),
+                    'client' => 'Le client lit ce fil depuis son espace client',
                     default => $autre ? (User::ROLES[$autre->role] ?? $autre->role).' · conversation privée' : 'Conversation privée',
                 },
                 // Annonces : seule la direction publie ; les autres répondent sous une annonce

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DeconnexionInactivite;
+use App\Models\CompteClient;
 use App\Models\User;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
@@ -58,9 +59,17 @@ class AuthController extends Controller
      */
     public function connecter(Request $r)
     {
-        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'));
+        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'), clients: true);
         if (! $u) {
             return back()->withErrors(['email' => $erreur])->onlyInput('email');
+        }
+        // Un client qui se connecte ici est envoyé vers son espace (session séparée de celle du personnel)
+        if ($u instanceof CompteClient) {
+            Auth::guard('client')->login($u);
+            $r->session()->regenerate();
+            Erp::journal('Connexion (espace client)', 'compte_client', $u->id);
+
+            return redirect('/espace-client');
         }
         if (DeuxFacteurs::actif($u)) {
             // Mot de passe correct : on demande maintenant le code, sans ouvrir la session

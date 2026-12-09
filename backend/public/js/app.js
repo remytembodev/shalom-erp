@@ -1132,3 +1132,24 @@ window.lireNombre = function (v, strict) {
       }).catch(function () {});
   }, 8000);
 })();
+
+/* Espace client : photo du chantier en grand (sans quitter la page) et nom du fichier joint au message. */
+(function () {
+  var dlg = document.querySelector('[data-ec-visionneuse]');
+  if (dlg && dlg.showModal) {
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-ec-photo]');
+      if (a) { e.preventDefault(); dlg.querySelector('img').src = a.href; dlg.showModal(); return; }
+      if (e.target === dlg || e.target.closest('[data-ec-fermer]')) { dlg.close(); }
+    });
+  }
+  var champ = document.querySelector('[data-ec-fichier]');
+  if (champ) {
+    champ.addEventListener('change', function () {
+      var nom = document.querySelector('[data-ec-nom-fichier]');
+      if (nom) { nom.textContent = champ.files.length ? champ.files[0].name : 'Joindre une photo ou un fichier'; }
+    });
+  }
+  var bas = document.getElementById('bas');
+  if (bas && location.pathname.slice(-9) === '/echanges') { bas.scrollIntoView({ block: 'end' }); }
+})();

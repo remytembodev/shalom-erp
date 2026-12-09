@@ -10,9 +10,11 @@ use App\Models\MessageReaction;
 use App\Models\Sondage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -30,7 +32,7 @@ class Messagerie
     public const VOCAUX = 'mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/m4a,audio/aac,audio/x-aac,audio/aacp,audio/mpeg,audio/wav,audio/x-wav,audio/3gpp,video/3gpp|max:10240';
 
     /** Relations chargées avec chaque message affiché. */
-    public const AVEC = ['user:id,name,role', 'sondage.options.votes.user:id,name', 'reactions.user:id,name'];
+    public const AVEC = ['user:id,name,role', 'compteClient:id,name', 'sondage.options.votes.user:id,name', 'reactions.user:id,name'];
 
     /** Réactions rapides proposées sous un message. */
     public const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
@@ -69,11 +71,11 @@ class Messagerie
         self::annonces($u);
         $liste = Conversation::query()
             ->whereIn('id', DB::table('conversation_membres')->where('user_id', $u->id)->select('conversation_id'))
-            ->with('membres:id,name,role,actif')
+            ->with(['membres:id,name,role,actif', 'projet:id,nom,tiers_id', 'projet.tiers:id,nom'])
             ->get();
         $nonLus = self::nonLusParConversation($u);
         $derniers = Message::whereIn('id', Message::selectRaw('max(id)')->whereIn('conversation_id', $liste->pluck('id'))->groupBy('conversation_id'))
-            ->with('user:id,name')->get()->keyBy('conversation_id');
+            ->with(['user:id,name', 'compteClient:id,name'])->get()->keyBy('conversation_id');
 
         return $liste->each(function (Conversation $c) use ($nonLus, $derniers) {
             $c->non_lus = (int) ($nonLus[$c->id] ?? 0);
@@ -92,7 +94,7 @@ class Messagerie
     {
         return DB::table('messages as m')
             ->join('conversation_membres as cm', fn ($j) => $j->on('cm.conversation_id', '=', 'm.conversation_id')->where('cm.user_id', '=', $u->id))
-            ->whereColumn('m.id', '>', 'cm.dernier_lu_id')->where('m.user_id', '!=', $u->id)->whereNull('m.supprime_le')
+            ->whereColumn('m.id', '>', 'cm.dernier_lu_id')->where(fn ($q) => $q->whereNull('m.user_id')->orWhere('m.user_id', '!=', $u->id))->whereNull('m.supprime_le')
             ->groupBy('m.conversation_id')->selectRaw('m.conversation_id, count(*) as n')->pluck('n', 'conversation_id')
             ->map(fn ($n) => (int) $n)->all();
     }
@@ -214,6 +216,9 @@ class Messagerie
         if ($texte === '' && ! $fichier && ! $lien && ! $sondage) {
             throw ValidationException::withMessages(['texte' => 'Écrivez un message, joignez un fichier ou une fiche.']);
         }
+        if ($c->estClient() && ($sondage || $lien)) {
+            throw ValidationException::withMessages(['texte' => 'Le client voit ce fil : les sondages et les fiches internes n\'y sont pas possibles.']);
+        }
         if ($sondage && ! empty($d['parent_id'])) {
             throw ValidationException::withMessages(['sondage.question' => 'Un sondage ne peut pas être une réponse : publiez-le dans la conversation.']);
         }
@@ -293,11 +298,18 @@ class Messagerie
             $mobile = 'Réponse à une annonce';
         } else {
             $destinataires = $c->membres()->where('users.actif', true)->where('users.id', '!=', $auteur->id)->get();
-            $titre = $c->type === 'groupe' ? "Message dans {$c->nom} : {$auteur->name}" : 'Message de '.$auteur->name;
+            $titre = match ($c->type) {
+                'groupe' => "Message dans {$c->nom} : {$auteur->name}",
+                'client' => "Échanges client {$c->nom} : {$auteur->name}",
+                default => 'Message de '.$auteur->name,
+            };
             $mobile = 'Nouveau message';
         }
         foreach ($destinataires as $dest) {
             Push::envoyer($dest, $titre, $m->apercu(), $lien, $mobile);
+        }
+        if ($c->estClient()) {
+            EspaceClient::reponseEquipe($m);
         }
     }
 
@@ -390,14 +402,22 @@ class Messagerie
     {
         $lus = DB::table('conversation_membres')->where('conversation_id', $c->id)->pluck('dernier_lu_id', 'user_id');
         $gens = User::where('actif', true)->when(! $c->estAnnonces(), fn ($q) => $q->whereIn('id', $lus->keys()))->get(['id', 'name']);
+        $liste = $gens->mapWithKeys(fn ($p) => [$p->id => ['nom' => $p->name, 'lu' => (int) ($lus[$p->id] ?? 0)]]);
+        if ($c->estClient()) {
+            // Clés « c12 » : jamais confondues avec un identifiant de collègue
+            foreach (DB::table('conversation_clients as x')->join('comptes_clients as cc', 'cc.id', '=', 'x.compte_client_id')->where('x.conversation_id', $c->id)->where('cc.actif', true)->whereNotNull('cc.active_le')
+                ->get(['cc.id', 'cc.name', 'x.dernier_lu_id']) as $cl) {
+                $liste['c'.$cl->id] = ['nom' => $cl->name.' (client)', 'lu' => (int) $cl->dernier_lu_id];
+            }
+        }
 
-        return $gens->mapWithKeys(fn ($p) => [$p->id => ['nom' => $p->name, 'lu' => (int) ($lus[$p->id] ?? 0)]]);
+        return $liste;
     }
 
     /** Pour un message : ['lus' => n, 'total' => n, 'noms' => [...]] (hors auteur). */
     public static function lecture(Message $m, Collection $lecteurs): array
     {
-        $autres = $lecteurs->except($m->user_id);
+        $autres = $lecteurs->except(array_filter([$m->user_id, $m->compte_client_id ? 'c'.$m->compte_client_id : null]));
         $lus = $autres->filter(fn ($l) => $l['lu'] >= $m->id);
 
         return ['lus' => $lus->count(), 'total' => $autres->count(), 'noms' => $lus->pluck('nom')->sort()->values()->all()];
@@ -415,7 +435,7 @@ class Messagerie
         if (method_exists($disque, 'path') && is_file($chemin = $disque->path($m->fichier))) {
             $r = response()->file($chemin, $entetes);
             $nom = str_replace(['/', '\\', '%'], '-', (string) $m->fichier_nom) ?: 'fichier';
-            $r->setContentDisposition($telecharger ? 'attachment' : 'inline', $nom, preg_replace('/[^\x20-\x7E]/', '_', \Illuminate\Support\Str::ascii($nom)));
+            $r->setContentDisposition($telecharger ? 'attachment' : 'inline', $nom, preg_replace('/[^\x20-\x7E]/', '_', Str::ascii($nom)));
 
             return $r;
         }
@@ -434,6 +454,7 @@ class Messagerie
             Message::where('conversation_id', $c->id)->max('id'),
             Message::where('conversation_id', $c->id)->whereNotNull('supprime_le')->count(),
             DB::table('conversation_membres')->where('conversation_id', $c->id)->sum('dernier_lu_id'),
+            DB::table('conversation_clients')->where('conversation_id', $c->id)->sum('dernier_lu_id'),
             DB::table('message_reactions')->whereIn('message_id', $ids)->selectRaw('count(*) as n, max(id) as m')->first(),
             DB::table('sondage_votes')->join('sondages', 'sondages.id', '=', 'sondage_votes.sondage_id')->whereIn('sondages.message_id', $ids)->selectRaw('count(*) as n, max(sondage_votes.id) as m')->first(),
             DB::table('sondages')->whereIn('message_id', $ids)->whereNotNull('clos_le')->count(),
@@ -445,7 +466,7 @@ class Messagerie
     /** « Aujourd'hui », « Hier », « mardi 8 décembre » (et l'année si ce n'est pas l'année en cours). */
     public static function jourLisible(\DateTimeInterface $d): string
     {
-        $d = \Illuminate\Support\Carbon::instance($d);
+        $d = Carbon::instance($d);
         if ($d->isToday()) {
             return 'Aujourd\'hui';
         }

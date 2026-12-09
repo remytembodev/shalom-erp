@@ -39,6 +39,8 @@
         @include('messagerie._avatar', ['nom' => 'Annonces', 'icone' => 'cloche', 'classe' => 'av-annonces', 'taille' => 44])
       @elseif ($conversation->type === 'groupe')
         @include('messagerie._avatar', ['nom' => $titre, 'icone' => 'personnes', 'classe' => 'av-groupe', 'taille' => 44])
+      @elseif ($conversation->estClient())
+        @include('messagerie._avatar', ['nom' => $titre, 'icone' => 'mallette', 'classe' => 'av-client', 'taille' => 44])
       @else
         @include('messagerie._avatar', ['nom' => $titre, 'taille' => 44])
       @endif
@@ -47,6 +49,8 @@
         <p>
           @if ($annonces)
             Toute l'équipe · {{ $direction ? 'ce que vous publiez est envoyé à chacun' : 'publié par la direction, chacun peut répondre' }}
+          @elseif ($conversation->estClient())
+            <x-icone nom="oeil" taille="12" /> Le client lit ce fil depuis son espace client @if ($conversation->projet)· <a href="/projets/{{ $conversation->projet_id }}">fiche du projet</a>@endif
           @elseif ($conversation->type === 'groupe')
             {{ pluriel($conversation->membres->count(), 'membre(s)') }} · {{ $conversation->membres->pluck('name')->map(fn ($n) => \Illuminate\Support\Str::before($n, ' ') ?: $n)->sort()->implode(', ') }}
           @else
@@ -55,7 +59,7 @@
         </p>
       </div>
       <div class="fil-conv-outils">
-        @if (! $annonces || $direction)
+        @if ((! $annonces || $direction) && ! $conversation->estClient())
           <button type="button" class="saisie-btn" data-ouvrir="nouveau-sondage" aria-label="Nouveau sondage" title="Nouveau sondage"><x-icone nom="sondage" taille="19" /></button>
         @endif
         @if ($conversation->type === 'groupe' && $direction)
@@ -71,7 +75,7 @@
 
     @if (! $annonces || $direction)
       <div class="fil-conv-saisie">
-        @include('messagerie._saisie', ['parent' => null, 'invite' => $annonces ? 'Écrire une annonce pour toute l\'équipe…' : 'Écrire un message…', 'complet' => true])
+        @include('messagerie._saisie', ['parent' => null, 'invite' => $annonces ? 'Écrire une annonce pour toute l\'équipe…' : ($conversation->estClient() ? 'Répondre au client…' : 'Écrire un message…'), 'complet' => ! $conversation->estClient()])
       </div>
     @else
       <p class="fil-conv-info"><x-icone nom="info" taille="16" /> Seule la direction publie ici. Répondez sous une annonce, ou écrivez en privé avec « Nouveau ».</p>

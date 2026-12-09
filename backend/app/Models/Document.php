@@ -13,6 +13,8 @@ class Document extends Model
 
     protected $guarded = [];
 
+    protected $casts = ['visible_client' => 'boolean'];
+
     // --- Relations ---
     public function user()
     {

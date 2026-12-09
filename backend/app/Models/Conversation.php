@@ -11,7 +11,7 @@ class Conversation extends Model
 
     protected $casts = ['dernier_message_le' => 'datetime'];
 
-    public const TYPES = ['annonces' => 'Annonces', 'prive' => 'Privé', 'groupe' => 'Groupe'];
+    public const TYPES = ['annonces' => 'Annonces', 'prive' => 'Privé', 'groupe' => 'Groupe', 'client' => 'Client'];
 
     // --- Relations ---
     public function membres()
@@ -22,6 +22,18 @@ class Conversation extends Model
     public function messages()
     {
         return $this->hasMany(Message::class);
+    }
+
+    /** Projet d'une conversation « client » (échanges avec le client). */
+    public function projet()
+    {
+        return $this->belongsTo(Projet::class);
+    }
+
+    /** Échanges avec le client d'un projet : le client lit et écrit dans ce fil. */
+    public function estClient(): bool
+    {
+        return $this->type === 'client';
     }
 
     public function auteur()
@@ -42,6 +54,11 @@ class Conversation extends Model
         }
         if ($this->type === 'groupe') {
             return (string) $this->nom;
+        }
+        if ($this->type === 'client') {
+            $client = $this->projet?->tiers?->nom;
+
+            return ($client ? $client.' · ' : 'Client · ').($this->projet?->nom ?? $this->nom);
         }
         $autre = $this->membres->firstWhere('id', '!=', $u->id);
 

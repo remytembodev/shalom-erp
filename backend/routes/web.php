@@ -4,12 +4,14 @@ use App\Http\Controllers\AchatController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ComptesClientsController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\CourrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandeController;
 use App\Http\Controllers\DevisController;
+use App\Http\Controllers\EspaceClientController;
 use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FichierController;
 use App\Http\Controllers\InterventionController;
@@ -43,6 +45,32 @@ Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 
 // Pièce jointe de la messagerie ouverte depuis le téléphone : lien signé et limité dans le temps
 Route::get('/messagerie/fichier-signe/{message}', [MessagerieApiController::class, 'fichierSigne'])->middleware('signed')->name('messagerie.fichier');
+
+// --- Espace client : connexion et pages des clients (session « client », séparée de celle du personnel) ---
+Route::prefix('espace-client')->group(function () {
+    Route::get('/connexion', [EspaceClientController::class, 'formulaire']);
+    Route::post('/connexion', [EspaceClientController::class, 'connecter'])->middleware('throttle:10,1');
+    Route::get('/invitation/{jeton}', [EspaceClientController::class, 'invitation'])->where('jeton', '[A-Za-z0-9]{48}');
+    Route::post('/invitation/{jeton}', [EspaceClientController::class, 'activer'])->where('jeton', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
+    Route::match(['get', 'post'], '/mot-de-passe-oublie', [EspaceClientController::class, 'oublie'])->middleware('throttle:10,1');
+    // Fichier ouvert depuis l'application : lien signé, limité dans le temps
+    Route::get('/s/{type}/{id}/{compte}', [EspaceClientController::class, 'fichierSigne'])->whereNumber('id')->middleware('signed')->name('client.fichier');
+
+    Route::middleware('espace_client')->group(function () {
+        Route::get('/', [EspaceClientController::class, 'accueil']);
+        Route::post('/deconnexion', [EspaceClientController::class, 'deconnecter']);
+        Route::get('/compte', [EspaceClientController::class, 'compte']);
+        Route::post('/compte/mot-de-passe', [EspaceClientController::class, 'motDePasse'])->middleware('throttle:10,1');
+        Route::post('/compte/notifications', [EspaceClientController::class, 'notifications']);
+        Route::get('/projets/{projet}/{onglet?}', [EspaceClientController::class, 'projet'])->whereNumber('projet');
+        Route::post('/projets/{projet}/echanges', [EspaceClientController::class, 'ecrire'])->whereNumber('projet')->middleware('throttle:20,1');
+        Route::get('/photos/{photo}', [EspaceClientController::class, 'photo']);
+        Route::get('/documents/{document}', [EspaceClientController::class, 'document']);
+        Route::get('/factures/{facture}/pdf', [EspaceClientController::class, 'facture']);
+        Route::get('/devis/{devis}/pdf', [EspaceClientController::class, 'devis']);
+        Route::get('/messages/{message}/fichier', [EspaceClientController::class, 'fichierMessage']);
+    });
+});
 
 Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
     // Le navigateur signale une activité locale (formulaire en cours de saisie) : repousse la déconnexion automatique
@@ -79,6 +107,17 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
     Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
     Route::post('/messagerie/{conversation}/messages', [MessagerieController::class, 'envoyer'])->middleware('throttle:30,1');
+
+    // --- Espace client, côté équipe : comptes des clients, actualités, documents visibles, échanges ---
+    Route::post('/prospects/{tiers}/comptes-clients', [ComptesClientsController::class, 'inviter'])->middleware('throttle:20,1');
+    Route::post('/comptes-clients/{compte}/inviter', [ComptesClientsController::class, 'renvoyer'])->middleware('throttle:10,1');
+    Route::post('/comptes-clients/{compte}/activer', [ComptesClientsController::class, 'basculer']);
+    Route::post('/projets/{projet}/visible-client', [ComptesClientsController::class, 'visibleProjet']);
+    Route::post('/projets/{projet}/actualites', [ComptesClientsController::class, 'publier'])->middleware('throttle:20,1');
+    Route::post('/projets/{projet}/echanges', [ComptesClientsController::class, 'echanges']);
+    Route::post('/actualites/{actualite}/supprimer', [ComptesClientsController::class, 'retirer']);
+    Route::get('/actualites/photos/{photo}', [ComptesClientsController::class, 'photo']);
+    Route::post('/documents/{document}/visible-client', [ComptesClientsController::class, 'documentVisible']);
 
     // --- Prospects ---
     // Rapports commerciaux : droit distinct (déclaré avant /prospects/{tiers})

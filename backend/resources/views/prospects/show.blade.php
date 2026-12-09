@@ -58,6 +58,36 @@
       </form>
       @endif
     </section>
+    @if (\App\Support\EspaceClient::peutGerer(auth()->user()))
+    @php $comptes = $t->comptes; @endphp
+    <section class="carte" id="espace-client">
+      <div class="carte-tete"><h2>Espace client</h2>@if ($comptes->where('actif', true)->count())<span class="badge ok">{{ pluriel($comptes->where('actif', true)->count(), 'accès actif(s)') }}</span>@endif</div>
+      <p class="note" style="margin-top:0">Les contacts invités suivent leurs projets (étapes, photos, documents, factures) et écrivent à l'équipe depuis <a href="/espace-client/connexion" target="_blank" rel="noopener">l'espace client</a> ou l'application.</p>
+      @foreach ($comptes as $cc)
+        <div class="compte-client">
+          <div><b>{{ $cc->name }}</b> <span class="badge {{ ['Actif' => 'ok', 'Invité' => 'alerte', 'Désactivé' => ''][$cc->etat()] }}">{{ $cc->etat() }}</span>
+            <span class="note">{{ $cc->email }}@if ($cc->derniere_connexion) · vu le {{ jour($cc->derniere_connexion) }}@endif</span></div>
+          <div class="compte-client-actions">
+            @if ($cc->actif && ! $cc->active_le)
+              <form method="post" action="/comptes-clients/{{ $cc->id }}/inviter">@csrf<button class="btn clair petit">Renvoyer l'invitation</button></form>
+            @endif
+            <form method="post" action="/comptes-clients/{{ $cc->id }}/activer">@csrf<input type="hidden" name="actif" value="{{ $cc->actif ? 0 : 1 }}">
+              <button class="btn clair petit" @if ($cc->actif) data-confirmer="{{ $cc->name }} ne pourra plus ouvrir l'espace client." data-confirmer-titre="Couper l'accès ?" data-confirmer-bouton="Couper l'accès" data-danger @endif>{{ $cc->actif ? 'Couper l\'accès' : 'Rétablir l\'accès' }}</button></form>
+          </div>
+        </div>
+      @endforeach
+      <details @if ($errors->has('email') || $errors->has('nom')) open @endif style="margin-top:12px">
+        <summary class="btn clair petit"><x-icone nom="plus" taille="15" />Inviter un contact</summary>
+        <form method="post" action="/prospects/{{ $t->id }}/comptes-clients" class="pile" style="margin-top:12px">@csrf
+          <label>Nom du contact<input name="nom" required maxlength="120" value="{{ old('nom', $comptes->isEmpty() ? $t->contact : '') }}"></label>
+          <label>Adresse e-mail<input type="email" name="email" required maxlength="190" value="{{ old('email', $comptes->isEmpty() ? $t->email : '') }}"></label>
+          <label>Téléphone (facultatif)<input name="telephone" maxlength="30" value="{{ old('telephone', $comptes->isEmpty() ? $t->telephone : '') }}"></label>
+          <p class="note" style="margin:0">Un e-mail part avec un lien (valable {{ \App\Support\EspaceClient::JOURS_INVITATION }} jours) pour choisir son mot de passe.</p>
+          <p style="margin:0"><button class="btn petit"><x-icone nom="envoyer" taille="15" />Envoyer l'invitation</button></p>
+        </form>
+      </details>
+    </section>
+    @endif
   </div>
 
   {{-- Colonne 2 : fil d'activité --}}
