@@ -121,4 +121,27 @@ class NotificationsPushTest extends TestCase
         AppareilPush::enregistrer($autre, 'expo', 'ExponentPushToken[partage]');
         $this->assertSame([$autre->id], AppareilPush::pluck('user_id')->all());
     }
+
+    public function test_la_notification_d_essai_verifie_la_remise_par_google(): void
+    {
+        $u = $this->compte();
+        AppareilPush::enregistrer($u, 'expo', 'ExponentPushToken[telephone]');
+        Sanctum::actingAs($u);
+
+        $recu = ['status' => 'ok'];
+        Http::fake(function ($requete) use (&$recu) {
+            return $requete->url() === Push::EXPO_RECUS_URL
+                ? Http::response(['data' => ['ticket-1' => $recu]])
+                : Http::response(['data' => [['status' => 'ok', 'id' => 'ticket-1']]]);
+        });
+
+        // Remise confirmée par Google : la notification est dans la barre du téléphone
+        $this->postJson('/api/notifications/essai')->assertOk()->assertJsonPath('appareils', 1)->assertJsonPath('probleme', null);
+        Http::assertSent(fn ($r) => $r->url() === Push::EXPO_RECUS_URL && $r['ids'] === ['ticket-1']);
+
+        // Clé Firebase absente sur Expo : Expo accepte, Google refuse ; l'application l'explique en clair
+        $recu = ['status' => 'error', 'message' => 'Unable to retrieve the FCM server key', 'details' => ['error' => 'InvalidCredentials']];
+        $r = $this->postJson('/api/notifications/essai')->assertOk()->assertJsonPath('appareils', 0);
+        $this->assertStringContainsString('compte de service Firebase', $r->json('probleme'));
+    }
 }

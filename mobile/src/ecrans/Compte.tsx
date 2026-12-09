@@ -46,8 +46,11 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   async function essaiNotification() {
     setChargeNotif('essai');
     try {
-      const r: { appareils: number } = await api.post('/notifications/essai');
-      onMessage(r.appareils ? 'Notification d\'essai envoyée : elle doit apparaître dans la barre de notifications.' : 'Aucun appareil enregistré : touchez d\'abord « Activer ».');
+      // Le serveur attend la réponse de Google (quelques secondes) : « probleme » explique un refus
+      const r: { appareils: number; probleme?: string | null } = await api.post('/notifications/essai');
+      onMessage(r.probleme ? r.probleme
+        : r.appareils ? 'Notification d\'essai remise : elle doit apparaître dans la barre de notifications, même application fermée.'
+          : 'Aucun appareil enregistré : touchez d\'abord « Activer ».');
     } catch (e) { onMessage(e instanceof Error ? e.message : 'Envoi impossible.'); }
     finally { setChargeNotif(null); }
   }

@@ -24,6 +24,12 @@ class Push
 {
     public const EXPO_URL = 'https://exp.host/--/api/v2/push/send';
 
+    /** Accusés de remise (réponse de Google ou d'Apple, disponible quelques secondes après l'envoi). */
+    public const EXPO_RECUS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
+
+    /** Tickets Expo du dernier envoi (pour vérifier la remise réelle lors d'une notification d'essai). */
+    public static array $derniersTickets = [];
+
     /** Pour les tests : remplace l'envoi Web Push réel (reçoit les appareils et le contenu, renvoie les adresses expirées). */
     public static ?\Closure $simulerWeb = null;
 
@@ -141,6 +147,43 @@ class Push
     }
 
     /** Service Expo (Android, iOS) : un téléphone désinstallé ou déconnecté (DeviceNotRegistered) est oublié. */
+    /**
+     * Vérifie la remise réelle des derniers envois au téléphone : Expo accepte d'abord la notification,
+     * puis Google (Firebase) la remet ou la refuse. Renvoie null si tout est remis (ou pas encore connu),
+     * sinon une explication en clair de la première erreur.
+     */
+    public static function verifierRemise(array $tickets): ?string
+    {
+        if (! $tickets) {
+            return null;
+        }
+        $requete = Http::timeout(10)->acceptJson()->asJson();
+        if ($jeton = config('services.expo.access_token')) {
+            $requete = $requete->withToken($jeton);
+        }
+        $reponse = $requete->post(self::EXPO_RECUS_URL, ['ids' => array_values($tickets)]);
+        if (! $reponse->successful()) {
+            return null;
+        }
+        foreach ((array) $reponse->json('data', []) as $recu) {
+            if (($recu['status'] ?? null) !== 'error') {
+                continue;
+            }
+            $code = $recu['details']['error'] ?? '';
+            Log::warning('Notification mobile non remise : '.$code.' '.($recu['message'] ?? ''));
+
+            return match ($code) {
+                'InvalidCredentials' => 'Google refuse la notification : la clé du compte de service Firebase n\'est pas déposée sur Expo (expo.dev → projet → Credentials → Android → FCM V1).',
+                'DeviceNotRegistered' => 'Ce téléphone n\'est plus inscrit : ouvrez « Mon compte » et touchez « Activer ».',
+                'MismatchSenderId' => 'Le fichier Firebase de l\'application ne correspond pas à la clé déposée sur Expo : vérifiez qu\'il s\'agit du même projet Firebase.',
+                'MessageRateExceeded' => 'Trop de notifications envoyées à ce téléphone : réessayez dans quelques minutes.',
+                default => 'Notification refusée par Google : '.($recu['message'] ?? $code),
+            };
+        }
+
+        return null;
+    }
+
     private static function envoyerExpo($appareils, string $categorie, string $chemin): int
     {
         if ($appareils->isEmpty()) {
@@ -167,6 +210,9 @@ class Push
                 $etat = $reponse->json("data.$i");
                 if (($etat['status'] ?? null) === 'ok') {
                     $atteints++;
+                    if (! empty($etat['id'])) {
+                        self::$derniersTickets[] = $etat['id'];
+                    }
                 } elseif (($etat['details']['error'] ?? null) === 'DeviceNotRegistered') {
                     $appareils[$indice]->delete();
                 } else {

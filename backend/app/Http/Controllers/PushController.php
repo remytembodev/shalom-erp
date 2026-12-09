@@ -54,9 +54,22 @@ class PushController extends Controller
     /** Notification d'essai vers tous les appareils de l'utilisateur. POST /notifications/push/essai */
     public function essai(Request $r)
     {
+        Push::$derniersTickets = [];
         $n = Push::envoyer($r->user(), 'Notification d\'essai', 'Les notifications push fonctionnent sur cet appareil.', '/securite');
+        // Depuis le téléphone : on attend la réponse de Google pour dire si la notification arrive vraiment dans la barre
+        $probleme = null;
+        if ($r->expectsJson() && Push::$derniersTickets) {
+            foreach ([3, 3] as $attente) {
+                if (! app()->runningUnitTests()) {
+                    sleep($attente);
+                }
+                if ($probleme = Push::verifierRemise(Push::$derniersTickets)) {
+                    break;
+                }
+            }
+        }
 
-        return $r->expectsJson() ? response()->json(['appareils' => $n])
+        return $r->expectsJson() ? response()->json(['appareils' => $probleme ? 0 : $n, 'probleme' => $probleme])
             : back()->with('ok', $n ? "Notification d'essai envoyée à ".pluriel($n, 'appareil(s).') : "Aucun appareil n'a reçu la notification : activez-les d'abord sur ce navigateur ou dans l'application.");
     }
 
