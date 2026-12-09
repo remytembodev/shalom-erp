@@ -158,6 +158,10 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
   const donnees = await reponse.json().catch(() => null);
   if (!reponse.ok) {
     const premiere = donnees?.errors ? (Object.values(donnees.errors)[0] as string[])[0] : null;
+    // Adresse inconnue du serveur : l'application est plus récente que le serveur (mise à jour du site en retard)
+    if (reponse.status === 404 && /^The route .* could not be found/.test(donnees?.message ?? '')) {
+      throw new ErreurApi('Cette fonction n\'est pas encore installée sur le serveur. Prévenez l\'administrateur : le site doit être mis à jour.', 404, donnees);
+    }
     throw new ErreurApi(premiere ?? donnees?.message ?? `Erreur ${reponse.status}`, reponse.status, donnees);
   }
   return donnees;
