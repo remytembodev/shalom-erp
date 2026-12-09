@@ -38,6 +38,10 @@ class DeploiementTest extends TestCase
         $this->travelTo(today()->setTime(8, 5));
         $this->getJson('/api/planificateur?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertJsonPath('fait.0', 'récapitulatif quotidien');
         $this->getJson('/api/planificateur?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertJsonPath('fait', []);
+        // Le rappel de l'après-midi part une seule fois, au premier appel après 14 h
+        $this->travelTo(today()->setTime(14, 5));
+        $this->getJson('/api/planificateur?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertJsonPath('fait', ["rappel de l'après-midi"]);
+        $this->getJson('/api/planificateur?jeton=un-jeton-de-test-assez-long-123')->assertOk()->assertJsonPath('fait', []);
         $this->travelBack();
 
         // Un jeton trop court est refusé même s'il correspond

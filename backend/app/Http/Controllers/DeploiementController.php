@@ -82,6 +82,8 @@ class DeploiementController extends Controller
             // Visites préventives de la semaine d'abord : elles figurent ainsi dans le récapitulatif du technicien
             Artisan::call('erp:visites');
             Artisan::call('erp:rappels');
+            // Programme de prospection du jour et du lendemain, sur le téléphone de chaque commercial
+            Artisan::call('erp:prospection');
             // Équivalent de « sanctum:prune-expired --hours=24 » : la commande n'existe pas lors d'un appel web
             // (Sanctum ne l'enregistre qu'en ligne de commande), ce qui faisait échouer l'appel en erreur 500
             PersonalAccessToken::where('expires_at', '<', now()->subHours(24))->delete();
@@ -90,6 +92,13 @@ class DeploiementController extends Controller
             }
             DB::table('requetes_traitees')->where('created_at', '<', now()->subDays(7))->delete();
             $fait[] = 'récapitulatif quotidien';
+        }
+
+        // Rappel de l'après-midi (relances et actions de prospection du jour pas encore faites), une fois après 14 h
+        if (now()->hour >= 14 && Erp::param('rappel_apres_midi_le') !== today()->toDateString()) {
+            Erp::definir('rappel_apres_midi_le', today()->toDateString());
+            Artisan::call('erp:rappel-apres-midi');
+            $fait[] = 'rappel de l\'après-midi';
         }
 
         // Sauvegardes la nuit (entre 1 h et 6 h) : base chaque jour, complète chaque semaine
