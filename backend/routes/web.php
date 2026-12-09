@@ -124,6 +124,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
             Route::post('/prospects/import', [ProspectController::class, 'import']);
             Route::post('/prospects/{tiers}', [ProspectController::class, 'update']);
             Route::post('/prospects/{tiers}/interactions', [ProspectController::class, 'interaction']);
+            Route::post('/interactions/{interaction}', [ProspectController::class, 'modifierInteraction']);
             Route::post('/prospects/{tiers}/relances', [ProspectController::class, 'relance']);
             Route::post('/prospects/{tiers}/documents', [ProspectController::class, 'document']);
             Route::post('/relances/{relance}/fait', [ProspectController::class, 'relanceFaite']);

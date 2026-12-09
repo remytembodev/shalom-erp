@@ -175,7 +175,7 @@ export type FactureDetail = FactureResume & {
 export type ProspectDetail = TiersResume & {
   modifiable: boolean;
   opportunites: { id: number; titre: string; montant: Montant; devise: string; etape: string }[];
-  interactions: { id: number; type: string; date: DateIso; compte_rendu: string; auteur: string | null }[];
+  interactions: { id: number; type: string; date: DateIso; compte_rendu: string; auteur: string | null; modifiable?: boolean; modifie?: boolean }[];
   relances: { id: number; libelle: string; echeance: DateIso; retard: boolean }[];
 };
 

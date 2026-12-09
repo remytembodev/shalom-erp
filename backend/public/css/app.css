@@ -387,6 +387,9 @@ dl.lecture dd.absent { color: var(--doux); }
 .fil-activite .corps { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .9rem; }
 .fil-activite .corps p { margin: 0; line-height: 1.5; color: #344054; white-space: pre-line; }
 .fil-activite small { color: var(--doux); font-size: .76rem; }
+.fil-activite .corps { flex: 1; }
+.fil-activite .echange-modifier { width: 34px; height: 34px; margin-top: -4px; color: var(--doux); }
+.fil-activite .echange-modifier:hover { color: var(--bleu); }
 .invite { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px; margin-bottom: 16px; border: 1px solid #D5DAE1; border-radius: 12px; background: #F7F8FA; color: var(--doux); font: inherit; font-size: .9rem; cursor: pointer; text-align: left; }
 .invite:hover { border-color: var(--bleu); color: var(--texte); }
 

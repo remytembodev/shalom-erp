@@ -75,6 +75,8 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
   const [echeance, setEcheance] = useState(() => dansJours(3));
   const [occupe, setOccupe] = useState<string | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
+  // Échange en cours de correction (un seul à la fois)
+  const [edition, setEdition] = useState<{ id: number; type: string; date: string; compte_rendu: string } | null>(null);
 
   async function agir(cle: string, action: () => Promise<{ differe: boolean } | void>, ok: string) {
     setOccupe(cle); setErreurAction(null);
@@ -138,9 +140,29 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
           </View>
         )}
         {t.interactions.length === 0 && <Note>Aucun échange enregistré.</Note>}
-        {t.interactions.map((i) => (
+        {t.interactions.map((i) => edition?.id === i.id ? (
+          <View key={i.id} style={{ marginBottom: 12, padding: 12, borderRadius: 12, backgroundColor: C.fond }}>
+            <Choix libelle="Type" valeur={edition.type} onChange={(v) => setEdition({ ...edition, type: v })} options={types.map((x) => ({ valeur: x, texte: x }))} />
+            <ChampDate libelle="Date de l'échange" valeur={edition.date} onChange={(v) => setEdition({ ...edition, date: v })} max={aujourdhui()} />
+            <Champ libelle="Compte rendu" value={edition.compte_rendu} onChangeText={(v) => setEdition({ ...edition, compte_rendu: v })} multiline />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}><Bouton titre="Annuler" variante="clair" onPress={() => setEdition(null)} /></View>
+              <View style={{ flex: 1 }}><Bouton titre="Enregistrer" charge={occupe === `e${i.id}`} desactive={!edition.compte_rendu.trim()}
+                onPress={() => agir(`e${i.id}`, async () => { await api.post(`/interactions/${i.id}`, { ...edition, compte_rendu: edition.compte_rendu.trim() }); setEdition(null); }, 'Échange modifié.')} /></View>
+            </View>
+          </View>
+        ) : (
           <View key={i.id} style={{ marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Badge texte={i.type} /><T style={s.gras}>{jour(i.date)}</T><Note>{i.auteur}</Note></View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <Badge texte={i.type} /><T style={s.gras}>{jour(i.date)}</T>
+              <View style={{ flex: 1 }}><Note>{i.auteur}{i.modifie ? ' · modifié' : ''}</Note></View>
+              {i.modifiable && (
+                <Pressable onPress={() => setEdition({ id: i.id, type: i.type, date: i.date, compte_rendu: i.compte_rendu })} accessibilityRole="button"
+                  accessibilityLabel={`Modifier l'échange du ${jour(i.date)}`} hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icone nom="edit-2" taille={17} couleur={C.doux} />
+                </Pressable>
+              )}
+            </View>
             <T>{i.compte_rendu}</T>
           </View>
         ))}

@@ -69,7 +69,8 @@ class ProspectApiController extends Controller
         return self::tiers($tiers) + [
             'modifiable' => $tiers->modifiablePar($r->user()),
             'opportunites' => $tiers->opportunites->map(fn ($o) => ['id' => $o->id, 'titre' => $o->titre, 'montant' => $o->montant, 'devise' => $o->devise, 'etape' => $o->etape]),
-            'interactions' => $tiers->interactions->take(30)->map(fn ($i) => ['id' => $i->id, 'type' => $i->type, 'date' => $i->date->toDateString(), 'compte_rendu' => $i->compte_rendu, 'auteur' => $i->user?->name])->values(),
+            'interactions' => $tiers->interactions->take(30)->map(fn ($i) => ['id' => $i->id, 'type' => $i->type, 'date' => $i->date->toDateString(), 'compte_rendu' => $i->compte_rendu, 'auteur' => $i->user?->name,
+                'modifiable' => $tiers->modifiablePar($r->user()) && $i->modifiablePar($r->user()), 'modifie' => $i->modifie()])->values(),
             'relances' => $tiers->relances->where('fait', false)->map(fn ($x) => ['id' => $x->id, 'libelle' => $x->libelle, 'echeance' => $x->echeance->toDateString(), 'retard' => $x->enRetard()])->values(),
         ];
     }
@@ -86,6 +87,20 @@ class ProspectApiController extends Controller
         $tiers->interactions()->create($d + ['user_id' => $r->user()->id]);
 
         return response()->json(['ok' => true], 201);
+    }
+
+    /**
+     * Corrige un échange déjà enregistré.
+     * POST /api/interactions/{interaction}
+     */
+    public function modifierInteraction(Request $r, Interaction $interaction)
+    {
+        Gate::authorize('update', $interaction->tiers);
+        abort_unless($interaction->modifiablePar($r->user()), 403, "Seul l'auteur de l'échange ou l'administrateur peut le modifier.");
+        $d = $r->validate(['type' => 'required|in:'.implode(',', Interaction::TYPES), 'date' => 'required|date|before_or_equal:today', 'compte_rendu' => 'required|string|max:5000']);
+        $interaction->update($d);
+
+        return response()->json(['ok' => true]);
     }
 
     /**

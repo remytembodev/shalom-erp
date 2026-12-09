@@ -91,6 +91,7 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
         Route::middleware('droit:prospects,w')->group(function () {
             Route::post('/prospects', [ProspectApiController::class, 'creerProspect']);
             Route::post('/prospects/{tiers}/interactions', [ProspectApiController::class, 'interaction']);
+            Route::post('/interactions/{interaction}', [ProspectApiController::class, 'modifierInteraction']);
             Route::post('/prospects/{tiers}/relances', [ProspectApiController::class, 'relance']);
             Route::post('/relances/{relance}/fait', [ProspectApiController::class, 'relanceFaite']);
             Route::post('/prospects/{tiers}', [Bu::class, 'modifierProspect']);

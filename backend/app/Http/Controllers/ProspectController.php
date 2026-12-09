@@ -184,6 +184,20 @@ class ProspectController extends Controller
     }
 
     /**
+     * Corrige un échange déjà enregistré (type, date, compte rendu).
+     * POST /interactions/{interaction}
+     */
+    public function modifierInteraction(Request $r, Interaction $interaction)
+    {
+        Gate::authorize('update', $interaction->tiers);
+        abort_unless($interaction->modifiablePar($r->user()), 403, "Seul l'auteur de l'échange ou l'administrateur peut le modifier.");
+        $d = $r->validate(['type' => 'required|in:'.implode(',', Interaction::TYPES), 'date' => 'required|date|before_or_equal:today', 'compte_rendu' => 'required|string|max:5000']);
+        $interaction->update($d);
+
+        return back()->with('ok', 'Échange modifié.');
+    }
+
+    /**
      * Planifie une prochaine action.
      * POST /prospects/{tiers}/relances
      */

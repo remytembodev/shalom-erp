@@ -103,7 +103,10 @@
       @foreach ($t->interactions as $i)
       <li>
         <span class="puce"><x-icone :nom="$icones[$i->type] ?? 'message'" taille="16" /></span>
-        <span class="corps"><span><b>{{ $i->type }}</b></span><p>{{ $i->compte_rendu }}</p><small>{{ jour($i->date) }} · {{ $i->user?->name }}</small></span>
+        <span class="corps"><span><b>{{ $i->type }}</b></span><p>{{ $i->compte_rendu }}</p><small>{{ jour($i->date) }} · {{ $i->user?->name }}@if ($i->modifie()) · modifié@endif</small></span>
+        @if ($modifiable && $i->modifiablePar(auth()->user()))
+          <button type="button" class="btn-icone echange-modifier" data-ouvrir="echange-{{ $i->id }}" aria-label="Modifier l'échange du {{ jour($i->date) }}" title="Modifier"><x-icone nom="crayon" taille="16" /></button>
+        @endif
       </li>
       @endforeach
     </ol>
@@ -187,6 +190,29 @@
     <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Créer l'opportunité</button></div>
   </form>
 </x-panneau>
+
+{{-- Correction d'un échange : son auteur, ou l'administrateur ; l'ancien texte reste au journal d'audit --}}
+@if ($modifiable)
+@foreach ($t->interactions as $i)
+@continue(! $i->modifiablePar(auth()->user()))
+@php $retour = old('_panneau') === 'echange-'.$i->id; @endphp
+<x-panneau id="echange-{{ $i->id }}" titre="Modifier l'échange">
+  <form method="post" action="/interactions/{{ $i->id }}">@csrf<input type="hidden" name="_panneau" value="echange-{{ $i->id }}">
+    <div class="champs-panneau">
+      <fieldset class="choix-segment"><legend>Type d'échange</legend>
+        @foreach (\App\Models\Interaction::TYPES as $ty)
+          <label><input type="radio" name="type" value="{{ $ty }}" @checked(($retour ? old('type') : $i->type) === $ty)><span>{{ $ty }}</span></label>
+        @endforeach
+      </fieldset>
+      <label>Date<input type="date" name="date" value="{{ $retour ? old('date') : $i->date->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
+      <label>Compte rendu<textarea name="compte_rendu" rows="6" required>{{ $retour ? old('compte_rendu') : $i->compte_rendu }}</textarea></label>
+      <p class="note" style="margin:0">Saisi par {{ $i->user?->name ?? 'un ancien compte' }}. L'ancien texte reste consultable dans le journal d'audit.</p>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer les modifications</button></div>
+  </form>
+</x-panneau>
+@endforeach
+@endif
 
 <x-panneau id="noter-echange" titre="Noter un échange">
   <form method="post" action="/prospects/{{ $t->id }}/interactions">@csrf<input type="hidden" name="_panneau" value="noter-echange">
