@@ -21,7 +21,7 @@ class Projet extends Model
 
     public const POSTES = ['Main-d\'œuvre', 'Matériel', 'Transport', 'Sous-traitance', 'Divers'];
 
-    protected $casts = ['debut' => 'date', 'fin' => 'date', 'montant' => 'float'];
+    protected $casts = ['debut' => 'date', 'fin' => 'date', 'montant' => 'float', 'visible_client' => 'boolean'];
 
     // --- Relations ---
     public function tiers()
@@ -58,6 +58,12 @@ class Projet extends Model
     public function documents()
     {
         return $this->hasMany(Document::class);
+    }
+
+    /** Actualités de chantier publiées pour le client, les plus récentes d'abord. */
+    public function actualites()
+    {
+        return $this->hasMany(Actualite::class)->latest('id');
     }
 
     /** Factures non annulées du projet. */

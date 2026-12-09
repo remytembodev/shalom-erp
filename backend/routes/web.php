@@ -2,17 +2,21 @@
 
 use App\Http\Controllers\AchatController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Api\MessagerieApiController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ComptesClientsController;
 use App\Http\Controllers\ConfidentialiteController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\CourrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandeController;
 use App\Http\Controllers\DevisController;
+use App\Http\Controllers\EspaceClientController;
 use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FichierController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\ListeController;
+use App\Http\Controllers\MessagerieController;
 use App\Http\Controllers\OpportuniteController;
 use App\Http\Controllers\ParcController;
 use App\Http\Controllers\PdfController;
@@ -39,6 +43,22 @@ Route::post('/connexion/code', [AuthController::class, 'verifierCode'])->middlew
 // Politique de confidentialité : lisible sans être connecté
 Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 
+// Pièce jointe de la messagerie ouverte depuis le téléphone : lien signé et limité dans le temps
+Route::get('/messagerie/fichier-signe/{message}', [MessagerieApiController::class, 'fichierSigne'])->middleware('signed')->name('messagerie.fichier');
+
+// --- Espace client : les clients suivent leurs projets dans l'application mobile uniquement.
+// Restent sur le web : l'activation du compte et le mot de passe oublié (liens reçus par e-mail),
+// et les fichiers ouverts depuis l'application (liens signés, limités dans le temps).
+Route::prefix('espace-client')->group(function () {
+    Route::get('/', [EspaceClientController::class, 'application']);
+    Route::get('/invitation/{jeton}', [EspaceClientController::class, 'invitation'])->where('jeton', '[A-Za-z0-9]{48}');
+    Route::post('/invitation/{jeton}', [EspaceClientController::class, 'activer'])->where('jeton', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
+    Route::match(['get', 'post'], '/mot-de-passe-oublie', [EspaceClientController::class, 'oublie'])->middleware('throttle:10,1');
+    Route::get('/s/{type}/{id}/{compte}', [EspaceClientController::class, 'fichierSigne'])->whereNumber('id')->middleware('signed')->name('client.fichier');
+    // Anciennes adresses (connexion, pages de projet) : la page qui renvoie vers l'application
+    Route::get('/{reste}', fn () => redirect('/espace-client'))->where('reste', '.*');
+});
+
 Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deux_facteurs'])->group(function () {
     // Le navigateur signale une activité locale (formulaire en cours de saisie) : repousse la déconnexion automatique
     Route::get('/activite', fn () => response()->noContent());
@@ -59,6 +79,32 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::get('/', DashboardController::class);
     Route::get('/recherche', RechercheController::class);
     Route::get('/calendrier', [PlanningController::class, 'calendrier']);
+
+    // --- Messagerie interne : tout utilisateur connecté (les règles fines sont dans App\Support\Messagerie) ---
+    Route::get('/messagerie', [MessagerieController::class, 'index']);
+    Route::get('/messagerie/fiches', [MessagerieController::class, 'fiches'])->middleware('throttle:60,1');
+    Route::post('/messagerie/prive', [MessagerieController::class, 'prive']);
+    Route::post('/messagerie/groupes', [MessagerieController::class, 'creerGroupe']);
+    Route::post('/messagerie/groupes/{conversation}', [MessagerieController::class, 'modifierGroupe']);
+    Route::post('/messagerie/messages/{message}/supprimer', [MessagerieController::class, 'supprimer']);
+    Route::post('/messagerie/messages/{message}/reagir', [MessagerieController::class, 'reagir'])->middleware('throttle:60,1');
+    Route::post('/messagerie/sondages/{sondage}/voter', [MessagerieController::class, 'voter'])->middleware('throttle:30,1');
+    Route::post('/messagerie/sondages/{sondage}/clore', [MessagerieController::class, 'clore']);
+    Route::get('/messagerie/messages/{message}/fichier', [MessagerieController::class, 'fichier']);
+    Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
+    Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
+    Route::post('/messagerie/{conversation}/messages', [MessagerieController::class, 'envoyer'])->middleware('throttle:30,1');
+
+    // --- Espace client, côté équipe : comptes des clients, actualités, documents visibles, échanges ---
+    Route::post('/prospects/{tiers}/comptes-clients', [ComptesClientsController::class, 'inviter'])->middleware('throttle:20,1');
+    Route::post('/comptes-clients/{compte}/inviter', [ComptesClientsController::class, 'renvoyer'])->middleware('throttle:10,1');
+    Route::post('/comptes-clients/{compte}/activer', [ComptesClientsController::class, 'basculer']);
+    Route::post('/projets/{projet}/visible-client', [ComptesClientsController::class, 'visibleProjet']);
+    Route::post('/projets/{projet}/actualites', [ComptesClientsController::class, 'publier'])->middleware('throttle:20,1');
+    Route::post('/projets/{projet}/echanges', [ComptesClientsController::class, 'echanges']);
+    Route::post('/actualites/{actualite}/supprimer', [ComptesClientsController::class, 'retirer']);
+    Route::get('/actualites/photos/{photo}', [ComptesClientsController::class, 'photo']);
+    Route::post('/documents/{document}/visible-client', [ComptesClientsController::class, 'documentVisible']);
 
     // --- Prospects ---
     // Rapports commerciaux : droit distinct (déclaré avant /prospects/{tiers})

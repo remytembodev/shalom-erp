@@ -18,7 +18,10 @@ export type Utilisateur = {
   /** Déconnexion automatique après ce nombre de minutes sans activité (réglé par l'administrateur). */
   inactivite?: number;
 };
-export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string };
+/** Contact d'un client connecté à son espace client (suivi de ses projets). */
+export type ProfilClient = { id: number; nom: string; email: string; telephone: string | null; societe: string | null; notifications_email: boolean; notifications_push: boolean };
+/** Session : celle d'un membre du personnel, ou celle d'un client (client renseigné, sans droits ni écrans internes). */
+export type Session = { serveur: string; token: string; utilisateur: Utilisateur; entreprise: string; client?: ProfilClient };
 
 /**
  * Serveur d'Ekenge Pilote : fixe pour tous les utilisateurs. Pour un essai sur un poste de développement,
@@ -53,6 +56,8 @@ export const peut = (module: string, niveau: 'r' | 'w' = 'r') => {
   const d = session?.utilisateur.droits[module];
   return !!d && (d === true || niveau === 'r' || d === 'rw');
 };
+/** Vrai si la session est celle d'un client (espace client) et non d'un membre du personnel. */
+export const estClient = () => !!session?.client;
 /** Session en mémoire (null si déconnecté). */
 export const sessionCourante = () => session;
 /** Image protégée du serveur (copie d'un courrier) : adresse et en-tête d'authentification pour <Image>. */
@@ -153,6 +158,10 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
   const donnees = await reponse.json().catch(() => null);
   if (!reponse.ok) {
     const premiere = donnees?.errors ? (Object.values(donnees.errors)[0] as string[])[0] : null;
+    // Adresse inconnue du serveur : l'application est plus récente que le serveur (mise à jour du site en retard)
+    if (reponse.status === 404 && /^The route .* could not be found/.test(donnees?.message ?? '')) {
+      throw new ErreurApi('Cette fonction n\'est pas encore installée sur le serveur. Prévenez l\'administrateur : le site doit être mis à jour.', 404, donnees);
+    }
     throw new ErreurApi(premiere ?? donnees?.message ?? `Erreur ${reponse.status}`, reponse.status, donnees);
   }
   return donnees;
@@ -175,10 +184,14 @@ export async function connecterParCle(cle: string): Promise<Session> {
 async function ouvrirSession(r: any): Promise<Session> {
   const serveur = SERVEUR;
   // Le serveur a répondu sans jeton : l'adresse ne correspond pas au serveur d'Ekenge Pilote
-  if (!r || typeof r !== 'object' || !r.token || !r.utilisateur) {
+  if (!r || typeof r !== 'object' || !r.token || !(r.utilisateur || (r.type === 'client' && r.client))) {
     throw new ErreurApi('Service momentanément indisponible. Réessayez plus tard.', 0);
   }
-  session = { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
+  session = r.type === 'client'
+    // Client : aucun droit sur les modules internes ; pas de déconnexion rapide pour inactivité (30 jours)
+    ? { serveur, token: r.token, entreprise: r.entreprise, client: r.client,
+        utilisateur: { id: r.client.id, nom: r.client.nom, email: r.client.email, role: 'client', role_libelle: 'Client', droits: {}, inactivite: 43200 } }
+    : { serveur, token: r.token, utilisateur: r.utilisateur, entreprise: r.entreprise };
   await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
   oublierInactivite();
   activiteEnregistree = 0;
@@ -190,6 +203,11 @@ async function ouvrirSession(r: any): Promise<Session> {
 export async function rafraichirProfil(): Promise<void> {
   if (!session) return;
   try {
+    if (session.client) {
+      const c = await api.get('/client/moi');
+      if (c?.client && session) { session = { ...session, client: c.client }; await coffre.ecrire(CLE_SESSION, JSON.stringify(session)); }
+      return;
+    }
     const r = await api.get('/moi');
     if (r?.utilisateur && session) {
       session = { ...session, utilisateur: r.utilisateur, entreprise: r.entreprise ?? session.entreprise };
@@ -198,9 +216,16 @@ export async function rafraichirProfil(): Promise<void> {
   } catch { /* hors ligne : on garde le profil connu */ }
 }
 
+/** Remplace le jeton de la session (le serveur en a donné un nouveau, par exemple après un changement de mot de passe). */
+export async function remplacerJeton(token: string) {
+  if (!session) return;
+  session = { ...session, token };
+  await coffre.ecrire(CLE_SESSION, JSON.stringify(session));
+}
+
 /** Supprime le jeton sur le serveur (si possible) et efface la session locale. */
 export async function deconnecter() {
-  if (session) await requete(session.serveur, '/deconnexion', { methode: 'POST', token: session.token }).catch(() => {});
+  if (session) await requete(session.serveur, session.client ? '/client/deconnexion' : '/deconnexion', { methode: 'POST', token: session.token }).catch(() => {});
   session = null;
   await coffre.effacer(CLE_SESSION);
 }
@@ -224,6 +249,8 @@ async function appel(chemin: string, methode = 'GET', corps?: any, cle?: string)
 export const api = {
   get: (chemin: string) => appel(chemin),
   post: (chemin: string, corps?: any, cle?: string) => appel(chemin, 'POST', corps ?? {}, cle),
+  /** Envoi immédiat (pas de file hors ligne) de champs et d'un fichier facultatif (champ « justificatif »). */
+  envoyer: async (chemin: string, champs: Record<string, any>, fichier?: Fichier | null) => appel(chemin, 'POST', fichier ? await formulaire(champs, fichier) : champs),
 };
 
 // --- File d'attente : une saisie faite sans réseau est conservée puis envoyée plus tard ---

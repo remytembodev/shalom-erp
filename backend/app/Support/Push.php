@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AppareilPush;
+use App\Models\CompteClient;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -54,12 +55,12 @@ class Push
      * Envoie une notification à tous les appareils d'un utilisateur. Renvoie le nombre d'appareils atteints.
      * $lien : chemin de la page à ouvrir (/taches/12) ; $titre complet pour le web, catégorie seule pour le mobile.
      */
-    public static function envoyer(User $u, string $titre, string $texte, ?string $lien = null, ?string $mobile = null): int
+    public static function envoyer(User|CompteClient $u, string $titre, string $texte, ?string $lien = null, ?string $mobile = null): int
     {
         if (! $u->actif || ! $u->notifications_push) {
             return 0;
         }
-        $appareils = AppareilPush::where('user_id', $u->id)->get();
+        $appareils = AppareilPush::de($u);
         if ($appareils->isEmpty()) {
             return 0;
         }
@@ -92,6 +93,13 @@ class Push
     {
         if ($chemin === '/prospection') {
             return ['nom' => 'prospection'];
+        }
+        // Espace client : la fiche du projet, éventuellement sur l'onglet des actualités ou des échanges
+        if (preg_match('#^/espace-client/projets/(\d+)(?:/(actualites|echanges))?$#', $chemin, $m)) {
+            return ['nom' => 'client_projet', 'id' => (int) $m[1], 'onglet' => $m[2] ?? null];
+        }
+        if (preg_match('#^/messagerie/(\d+)$#', $chemin, $m)) {
+            return ['nom' => 'conversation', 'id' => (int) $m[1]];
         }
 
         return preg_match('#^/(taches|projets|prospects|courriers|interventions)/(\d+)$#', $chemin, $m)

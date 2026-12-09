@@ -21,7 +21,7 @@ class EnTetesSecurite
         $h->set('X-Content-Type-Options', 'nosniff');
         $h->set('X-Frame-Options', 'DENY');
         $h->set('Referrer-Policy', 'same-origin');
-        $h->set('Permissions-Policy', 'geolocation=(), microphone=(), payment=(), usb=()');
+        $h->set('Permissions-Policy', 'geolocation=(), microphone=(self), payment=(), usb=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         if (! $h->has('Content-Security-Policy') && str_contains((string) $h->get('Content-Type'), 'text/html')) {
             $h->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-".app('csp-nonce')."'; "

@@ -17,6 +17,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
       <View accessibilityRole="toolbar" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginBottom: 18, marginHorizontal: -4 }}>
         {peut('prospects', 'w') && <Raccourci icone="user-plus" libelle="Prospect" cle onPress={() => aller({ nom: 'nouveauProspect' })} />}
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
+        <Raccourci icone="message-circle" libelle="Messages" pastille={d.messages_non_lus} onPress={() => aller({ nom: 'messagerie' })} />
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
         {peut('prospects', 'w') && <Raccourci icone="map" libelle="Programme" onPress={() => aller({ nom: 'prospection' })} />}
@@ -197,11 +198,16 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
 }
 
 /** Tuile de raccourci de la grille (quatre par ligne). */
-function Raccourci({ icone, libelle, onPress, cle }: { icone: NomIcone; libelle: string; onPress: () => void; cle?: boolean }) {
+function Raccourci({ icone, libelle, onPress, cle, pastille }: { icone: NomIcone; libelle: string; onPress: () => void; cle?: boolean; pastille?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={libelle} style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={pastille ? `${libelle}, ${pastille} non lu(s)` : libelle} style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }, pressed && { opacity: 0.7 }]}>
       <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cle ? C.or : '#fff', borderWidth: cle ? 0 : 1, borderColor: C.trait }}>
         <Icone nom={icone} taille={22} couleur={C.bleu} />
+        {!!pastille && (
+          <View style={{ position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: C.or, borderWidth: 2, borderColor: C.fond, alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ fontSize: 11, fontFamily: P.texteGras, color: C.bleu }}>{pastille > 99 ? '99+' : pastille}</T>
+          </View>
+        )}
       </View>
       <T style={{ fontSize: 12, fontFamily: P.texteMoyen, textAlign: 'center' }} numberOfLines={1}>{libelle}</T>
     </Pressable>

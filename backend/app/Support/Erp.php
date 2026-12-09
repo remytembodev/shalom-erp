@@ -33,6 +33,8 @@ class Erp
         'deux_facteurs_tous' => '0',
         // Déconnexion automatique après ce nombre de minutes sans activité (web et mobile)
         'inactivite_minutes' => '30',
+        // Lien de téléchargement de l'application mobile, donné aux clients (espace client sur le téléphone)
+        'lien_application' => '',
     ];
 
     private static ?array $cache = null;

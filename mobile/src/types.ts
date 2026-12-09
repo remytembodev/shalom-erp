@@ -101,6 +101,7 @@ export type TableauDeBord = {
   pipeline: { etapes: EtapePipeline[]; taux_conversion: number | null; gagne_periode_usd: number; previsionnel_usd: number } | null;
   relances: { id: number; libelle: string; echeance: DateIso; retard: boolean; tiers_id: number; tiers: string }[];
   /** Programme de prospection du jour (profils qui prospectent), sinon null. */
+  messages_non_lus?: number;
   prospection?: { aujourdhui: { id: number; heure: string | null; type: string; cible: string; tiers_id: number | null; objectif: string | null }[]; demain: number; en_retard: number } | null;
   projets: {
     id: number; nom: string; client: string | null; avancement: number; retards: number; budget: number | null; depenses: number | null;
@@ -235,3 +236,27 @@ export type SemaineProspection = {
   bilan: { visites: Objectif; appels: Objectif; prospects: Objectif; actions: { prevues: number; faites: number; en_retard: number } };
   types: string[]; repetitions: { valeur: string; libelle: string }[];
 };
+
+// --- Messagerie ---
+export type ConversationResume = {
+  id: number; type: 'annonces' | 'prive' | 'groupe' | 'client'; titre: string; non_lus: number;
+  dernier: { apercu: string; auteur: string | null; date: string; genre?: 'texte' | 'vocal' | 'sondage' | 'photo' } | null;
+};
+export type ListeConversations = { conversations: ConversationResume[]; non_lus: number; direction: boolean };
+export type MessageFiche = { titre: string; chemin: string; cible: { nom: string; id?: number } | null; web: string };
+export type MessageFichier = { nom: string; taille: number | null; image: boolean; chemin: string; url: string };
+export type SondageOption = { id: number; libelle: string; voix: number; pourcentage: number; mien: boolean; noms: string[] };
+export type Sondage = { id: number; question: string; multiple: boolean; clos: boolean; votants: number; a_vote: boolean; peut_clore: boolean; options: SondageOption[] };
+export type ReactionGroupe = { emoji: string; nombre: number; mien: boolean; noms: string[] };
+export type Lecture = { lus: number; total: number; noms: string[] };
+export type MessageErp = {
+  id: number; auteur: string; auteur_id: number; mien: boolean; direction: boolean; date: string; texte: string | null; supprime: boolean;
+  genre: 'texte' | 'vocal' | 'sondage'; duree: number | null; sondage: Sondage | null; reactions: ReactionGroupe[]; lecture: Lecture | null;
+  lien: MessageFiche | null; fichier: MessageFichier | null; peut_supprimer: boolean; reponses: MessageErp[];
+};
+export type FilConversation = {
+  conversation: { id: number; type: ConversationResume['type']; titre: string; sous_titre: string; peut_ecrire: boolean };
+  messages: MessageErp[];
+  reactions: string[];
+};
+export type FicheJointe = { titre: string; detail: string; lien: string };

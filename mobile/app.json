@@ -69,6 +69,13 @@
         {
           "faceIDPermission": "Ekenge Pilote utilise Face ID pour protéger votre clé de connexion."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Ekenge Pilote utilise le micro pour enregistrer les messages vocaux de la messagerie.",
+          "recordAudioAndroid": true
+        }
       ]
     ]
   }

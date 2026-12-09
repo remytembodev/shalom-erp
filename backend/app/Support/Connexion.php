@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CompteClient;
 use App\Models\Journal;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -22,8 +23,12 @@ class Connexion
     /** Empreinte factice : une adresse inconnue coûte le même temps de calcul qu'une adresse réelle. */
     private const LEURRE = '$2y$12$fVPh.DJ/3xEzaj6/HlcVpeFy4cLZqygIgajbdWkg4VwnsRD8aR/7.';
 
-    /** @return array{0: ?User, 1: ?string} utilisateur ou message d'erreur */
-    public static function tenter(?string $email, ?string $mdp): array
+    /**
+     * $clients : accepte aussi un compte de l'espace client (adresse inconnue du personnel).
+     *
+     * @return array{0: User|CompteClient|null, 1: ?string} compte ou message d'erreur
+     */
+    public static function tenter(?string $email, ?string $mdp, bool $clients = false): array
     {
         $adresse = mb_strtolower(trim((string) $email));
         // Limite par adresse, y compris pour une adresse inconnue : le comportement ne trahit pas l'existence d'un compte
@@ -32,7 +37,11 @@ class Connexion
             return [null, self::MSG_ATTENDRE];
         }
         $u = User::where('email', $adresse)->first();
-        if (! $u || ! $u->actif) {
+        if (! $u && $clients && $adresse !== '') {
+            $u = CompteClient::where('email', $adresse)->first();
+        }
+        // Un compte client sans mot de passe n'a pas encore accepté son invitation
+        if (! $u || ! $u->actif || ! $u->password) {
             Hash::check((string) $mdp, self::LEURRE);
             RateLimiter::hit($cle, self::VERROU_MINUTES * 60);
 
@@ -47,9 +56,15 @@ class Connexion
             $echecs = $u->echecs + 1;
             $verrou = $echecs >= self::MAX_ECHECS;
             $u->update(['echecs' => $verrou ? 0 : $echecs, 'verrou_jusqua' => $verrou ? now()->addMinutes(self::VERROU_MINUTES) : null]);
-            Journal::create(['user_id' => $u->id, 'action' => 'Échec de connexion', 'entite' => 'utilisateur', 'entite_id' => $u->id, 'created_at' => now()]);
+            $client = $u instanceof CompteClient;
+            Journal::create(['user_id' => $client ? null : $u->id, 'action' => 'Échec de connexion'.($client ? ' (espace client)' : ''), 'entite' => $client ? 'compte_client' : 'utilisateur', 'entite_id' => $u->id, 'created_at' => now()]);
 
             return [null, self::MSG_INCORRECT];
+        }
+        if ($u instanceof CompteClient) {
+            $u->forceFill(['echecs' => 0, 'verrou_jusqua' => null, 'derniere_connexion' => now()])->save();
+
+            return [$u, null];
         }
         // Avec la double authentification, le compteur n'est remis à zéro qu'après un code correct
         if (! DeuxFacteurs::actif($u)) {

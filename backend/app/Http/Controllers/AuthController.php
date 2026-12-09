@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\DeconnexionInactivite;
+use App\Models\CompteClient;
 use App\Models\User;
 use App\Support\Connexion;
 use App\Support\DeuxFacteurs;
@@ -58,9 +59,13 @@ class AuthController extends Controller
      */
     public function connecter(Request $r)
     {
-        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'));
+        [$u, $erreur] = Connexion::tenter($r->input('email'), $r->input('password'), clients: true);
         if (! $u) {
             return back()->withErrors(['email' => $erreur])->onlyInput('email');
+        }
+        // Un client suit ses projets dans l'application mobile : pas de session web
+        if ($u instanceof CompteClient) {
+            return back()->withErrors(['email' => 'Votre espace client est dans l\'application '.Erp::APPLICATION.' : connectez-vous depuis votre téléphone.'])->onlyInput('email');
         }
         if (DeuxFacteurs::actif($u)) {
             // Mot de passe correct : on demande maintenant le code, sans ouvrir la session

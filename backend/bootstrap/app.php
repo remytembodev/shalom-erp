@@ -4,9 +4,11 @@ use App\Http\Middleware\CompteActif;
 use App\Http\Middleware\DeconnexionInactivite;
 use App\Http\Middleware\Droit;
 use App\Http\Middleware\EnTetesSecurite;
+use App\Http\Middleware\EspaceClient;
 use App\Http\Middleware\ExigeConfidentialite;
 use App\Http\Middleware\ExigeDeuxFacteurs;
 use App\Http\Middleware\Idempotence;
+use App\Http\Middleware\Personnel;
 use App\Support\AlerteErreur;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['droit' => Droit::class, 'deux_facteurs' => ExigeDeuxFacteurs::class, 'compte_actif' => CompteActif::class, 'confidentialite' => ExigeConfidentialite::class, 'idempotence' => Idempotence::class, 'inactivite' => DeconnexionInactivite::class]);
+        $middleware->alias(['droit' => Droit::class, 'deux_facteurs' => ExigeDeuxFacteurs::class, 'compte_actif' => CompteActif::class, 'confidentialite' => ExigeConfidentialite::class, 'idempotence' => Idempotence::class, 'inactivite' => DeconnexionInactivite::class, 'personnel' => Personnel::class, 'espace_client' => EspaceClient::class]);
         $middleware->redirectGuestsTo('/connexion');
         $middleware->append(EnTetesSecurite::class);
         // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée

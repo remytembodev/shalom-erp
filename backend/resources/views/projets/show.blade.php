@@ -99,12 +99,15 @@
 
   <div class="carte">
     <h2>Documents</h2>
-    @forelse ($p->documents as $d)<p style="margin:0 0 6px"><a href="/documents/{{ $d->id }}">{{ $d->nom }}</a> <span class="note">{{ jour($d->created_at) }} · {{ $d->user?->name }}</span></p>
+    @forelse ($p->documents as $d)<p style="margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px"><a href="/documents/{{ $d->id }}">{{ $d->nom }}</a> <span class="note">{{ jour($d->created_at) }} · {{ $d->user?->name }}</span>
+      @if ($modifiable)<form method="post" action="/documents/{{ $d->id }}/visible-client" style="margin:0 0 0 auto">@csrf<input type="hidden" name="visible" value="{{ $d->visible_client ? 0 : 1 }}"><button class="badge {{ $d->visible_client ? 'ok' : '' }}" style="border:0;cursor:pointer" title="{{ $d->visible_client ? 'Le client voit ce document : cliquer pour le cacher' : 'Cliquer pour le partager avec le client' }}"><x-icone nom="oeil" taille="12" /> {{ $d->visible_client ? 'Visible du client' : 'Interne' }}</button></form>
+      @elseif ($d->visible_client)<span class="badge ok">Visible du client</span>@endif</p>
     @empty <p class="note">Aucun document (contrat, plans, comptes rendus, photos, procès-verbal).</p>@endforelse
     @if ($modifiable)
     <form class="ligne" method="post" action="/projets/{{ $p->id }}/documents" enctype="multipart/form-data">@csrf<label>Ajouter un fichier (10 Mo max.)<input type="file" name="fichier" required></label><button class="btn clair">Joindre</button></form>
     @endif
   </div>
+  @include('projets._espace_client')
 </div>
 <div>
   <div class="carte">

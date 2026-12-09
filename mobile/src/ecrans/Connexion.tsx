@@ -44,7 +44,8 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
 
   /** Après une connexion par mot de passe : propose une fois d'activer l'empreinte sur ce téléphone. */
   async function proposerEmpreinte(s: Session) {
-    if (compte || !(await empreinteDisponible())) return onConnecte(s);
+    // Pas d'empreinte pour un compte client (espace client)
+    if (s.client || compte || !(await empreinteDisponible())) return onConnecte(s);
     Alert.alert('Connexion par empreinte', 'La prochaine fois, vous connecter avec votre empreinte plutôt qu\'avec votre mot de passe ?', [
       { text: 'Plus tard', style: 'cancel', onPress: () => onConnecte(s) },
       { text: 'Activer', onPress: async () => { await activerEmpreinte(s).catch(() => {}); onConnecte(s); } },
@@ -122,6 +123,14 @@ export default function Connexion({ onConnecte, message }: { onConnecte: (s: Ses
             {codeRequis && (
               <Pressable onPress={() => { setCodeRequis(false); setErreur(null); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
                 <T style={{ fontFamily: P.texteMoyen, fontSize: 14 }}>Revenir à l'identifiant</T>
+              </Pressable>
+            )}
+
+            {/* Clients : la réinitialisation se fait par e-mail, la page s'ouvre sur le site */}
+            {!codeRequis && (!compte || avecMotDePasse) && (
+              <Pressable onPress={() => Linking.openURL(`${SERVEUR}/espace-client/mot-de-passe-oublie`)} accessibilityRole="link"
+                style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+                <T style={{ fontSize: 13, color: C.texte2, textDecorationLine: 'underline' }}>Client : mot de passe oublié ?</T>
               </Pressable>
             )}
 

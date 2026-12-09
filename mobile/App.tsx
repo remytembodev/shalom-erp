@@ -22,10 +22,12 @@ import { CadreDefilement, Page } from './src/cadre';
 import Accueil from './src/ecrans/Accueil';
 import { Achats, FactureFournisseur, FicheCommande, NouvelleCommande } from './src/ecrans/Achats';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
+import { Conversation, ListeMessagerie } from './src/ecrans/Messagerie';
 import { Programme } from './src/ecrans/Prospection';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
+import EspaceClient from './src/ecrans/EspaceClient';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
 import { FicheIntervention, ListeInterventions } from './src/ecrans/Interventions';
@@ -48,7 +50,7 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   prospect: 'Fiche prospect', nouveauProspect: 'Nouveau prospect', projet: 'Projet', nouvelleDemande: 'Demande de dépense',
   tache: 'Tâche', gantt: 'Diagramme de Gantt', calendrier: 'Calendrier', recherche: 'Recherche', charge: 'Charge par personne',
   courriers: 'Courrier', courrier: 'Courrier', nouveauCourrier: 'Courrier reçu', stock: 'Stock', article: 'Article',
-  notifications: 'Notifications', pipeline: 'Pipeline', prospection: 'Programme de prospection', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
+  notifications: 'Notifications', pipeline: 'Pipeline', prospection: 'Programme de prospection', messagerie: 'Messagerie', conversation: 'Messagerie', opportunite: 'Opportunité', modifierProspect: 'Modifier la fiche', factures: 'Factures', facture: 'Facture',
   demandes: 'Dépenses',
   interventions: 'Interventions', intervention: 'Intervention',
   achats: 'Achats', commande: 'Bon de commande', nouvelleCommande: 'Nouvelle commande', factureFournisseur: 'Facture fournisseur',
@@ -58,7 +60,7 @@ const titreEcran = (e: Ecran) => e.nom === 'nouveauCourrier'
   : TITRES_ECRAN[e.nom];
 
 /** Écrans de détail qui sont des listes : ils défilent eux-mêmes (FlatList), sans page autour. */
-const ECRANS_LISTE: Ecran['nom'][] = ['courriers', 'factures', 'demandes', 'interventions', 'achats', 'stock'];
+const ECRANS_LISTE: Ecran['nom'][] = ['courriers', 'factures', 'demandes', 'interventions', 'achats', 'stock', 'messagerie', 'conversation'];
 /** Onglets qui sont des listes ; les autres (accueil, compte) sont des pages. */
 const ONGLETS_LISTE: Onglet[] = ['taches', 'interventions', 'prospects', 'courrier', 'depenses', 'projets', 'stock'];
 
@@ -111,6 +113,7 @@ export default function App() {
           : session && (aAccepter || session.utilisateur.confidentialite === false)
             ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
                 onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
+          : session?.client ? <EspaceClient session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : session ? <Application session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
@@ -343,6 +346,8 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
     }} />; break;
     case 'pipeline': contenu = <Pipeline aller={aller} version={version} />; break;
     case 'prospection': contenu = <Programme aller={aller} version={version} onMessage={notifier} />; break;
+    case 'messagerie': contenu = <ListeMessagerie aller={aller} version={version} />; break;
+    case 'conversation': contenu = <Conversation key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />; break;
     case 'opportunite': contenu = <FicheOpportunite key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />; break;
     case 'modifierProspect': contenu = <ModifierProspect id={ecran.id} origines={reference?.origines ?? []} onTermine={terminer} />; break;
     case 'factures': contenu = <ListeFactures aller={aller} version={version} />; break;

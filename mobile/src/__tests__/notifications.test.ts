@@ -20,3 +20,8 @@ test('une notification de tâche ouvre la tâche, une autre ouvre la liste des n
   expect(ecranDeNotification(reponse({ cible: { nom: 'admin', id: 1 } }))).toEqual({ nom: 'notifications' });
   expect(ecranDeNotification(reponse({ cible: { nom: 'tache', id: '7; x' } }))).toEqual({ nom: 'notifications' });
 });
+
+test('une notification de message ouvre la conversation', () => {
+  expect(ecranDeNotification(reponse({ cible: { nom: 'conversation', id: 12 } }))).toEqual({ nom: 'conversation', id: 12 });
+  expect(ecranDeNotification(reponse({ cible: { nom: 'conversation', id: 'x' } }))).toEqual({ nom: 'notifications' });
+});

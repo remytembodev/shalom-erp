@@ -59,6 +59,12 @@ class Tiers extends Model
         return $this->hasMany(Document::class);
     }
 
+    /** Comptes de l'espace client (contacts invités à suivre leurs projets). */
+    public function comptes()
+    {
+        return $this->hasMany(CompteClient::class)->orderBy('name');
+    }
+
     /** Un commercial ne modifie que ses propres prospects (ou ceux non attribués). */
     /**
      * Fiches visibles selon la portée du profil : toutes, celles des commerciaux de son service, ou les siennes.

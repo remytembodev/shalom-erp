@@ -45,6 +45,7 @@ class TableauDeBord
     {
         $periode = array_key_exists($periode, self::PERIODES) ? $periode : 'mois';
         $d = ['tresorerie' => null, 'pipeline' => null, 'projets' => null, 'alertes' => [], 'periode' => $periode, 'periode_libelle' => self::PERIODES[$periode]];
+        $d['messages_non_lus'] = Messagerie::nonLus($u);
 
         if ($u->peut('tresorerie')) {
             $comptes = Compte::orderBy('type')->orderBy('nom')->get()->map(fn ($c) => [
