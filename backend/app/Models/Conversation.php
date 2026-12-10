@@ -41,6 +41,7 @@ class Conversation extends Model
         return $this->belongsTo(User::class, 'auteur_id');
     }
 
+    /** Fil d'annonces de l'entreprise (seule la direction y écrit). */
     public function estAnnonces(): bool
     {
         return $this->type === 'annonces';

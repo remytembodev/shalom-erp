@@ -82,21 +82,25 @@ class EspaceClientController extends Controller
         };
     }
 
+    /** Document que l'équipe a partagé avec le client, sur un projet qu'il voit. */
     public static function documentVisible(CompteClient $c, Document $d): bool
     {
         return $d->visible_client && $d->projet_id && ($p = Projet::find($d->projet_id)) && $c->voitProjet($p);
     }
 
+    /** Facture d'un projet que le client voit. */
     public static function factureVisible(CompteClient $c, Facture $f): bool
     {
         return ! $f->annulee && $f->projet_id && ($p = Projet::find($f->projet_id)) && $c->voitProjet($p);
     }
 
+    /** Devis adressé à l'entreprise du client. */
     public static function devisVisible(CompteClient $c, Devis $d): bool
     {
         return in_array($d->statut, ['Envoyé', 'Accepté'], true) && $c->projets()->where('devis_id', $d->id)->exists();
     }
 
+    /** Message du fil client d'un projet que le client voit (les messages supprimés exceptés). */
     public static function messageVisible(CompteClient $c, Message $m): bool
     {
         $conv = $m->conversation;

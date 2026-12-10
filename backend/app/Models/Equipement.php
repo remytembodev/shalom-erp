@@ -42,6 +42,7 @@ class Equipement extends Model
         return $this->hasMany(Intervention::class)->orderByDesc('id');
     }
 
+    /** Encore sous garantie aujourd'hui (fin de garantie renseignée et non dépassée). */
     public function sousGarantie(): bool
     {
         return $this->fin_garantie !== null && $this->fin_garantie->gte(today());
@@ -63,6 +64,7 @@ class Equipement extends Model
             ->orWhereHas('contrat', fn ($c) => $c->whereIn('technicien_id', $ids))));
     }
 
+    /** Visible dans le périmètre « maintenance » : commercial du client ou technicien du contrat qui couvre l'équipement. */
     public function visiblePar(User $u): bool
     {
         if (! $u->peut('maintenance')) {

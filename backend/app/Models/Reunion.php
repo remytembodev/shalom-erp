@@ -57,11 +57,13 @@ class Reunion extends Model
             ->get()->filter->ouverte()->count();
     }
 
+    /** Heure de fin prévue (début + durée). */
     public function fin(): Carbon
     {
         return $this->debut->copy()->addMinutes($this->duree);
     }
 
+    /** Organisateur ou invité de la réunion. */
     public function estInvite(User $u): bool
     {
         return $this->organisateur_id === $u->id || $this->invites()->whereKey($u->id)->exists();

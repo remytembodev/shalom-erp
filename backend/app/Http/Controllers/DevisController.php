@@ -104,14 +104,17 @@ class DevisController extends Controller
             return back()->withErrors(['statut' => "Ce devis n'est plus valable depuis le ".$devis->valide_jusqu->format('d/m/Y')
                 .' : vérifiez que les prix tiennent toujours, prolongez sa validité, puis marquez-le accepté.']);
         }
-        $devis->update($d);
-        $o = $devis->opportunite;
-        if ($o && $d['statut'] === 'Envoyé' && in_array($o->etape, ['Nouveau', 'Contacté', 'Besoin qualifié'])) {
-            $o->update(['etape' => 'Devis envoyé']);
-        }
-        if ($o && $d['statut'] === 'Accepté' && $o->ouverte()) {
-            $o->update(['montant' => $devis->total, 'devise' => $devis->devise]);
-        }
+        // Le devis et son opportunité changent ensemble ou pas du tout
+        DB::transaction(function () use ($devis, $d) {
+            $devis->update($d);
+            $o = $devis->opportunite;
+            if ($o && $d['statut'] === 'Envoyé' && in_array($o->etape, ['Nouveau', 'Contacté', 'Besoin qualifié'])) {
+                $o->update(['etape' => 'Devis envoyé']);
+            }
+            if ($o && $d['statut'] === 'Accepté' && $o->ouverte()) {
+                $o->update(['montant' => $devis->total, 'devise' => $devis->devise]);
+            }
+        });
         Erp::journal('Statut de devis', 'devis', $devis->id, $devis->numero.' : '.$d['statut']);
 
         return back()->with('ok', 'Statut du devis mis à jour.');

@@ -51,6 +51,7 @@ class User extends Authenticatable
         return $this->role === 'admin' && $this->actif;
     }
 
+    /** Droit sur un module selon la matrice des rôles (App\Support\Permissions) : niveau 'r' = lecture, 'w' = écriture. */
     public function peut(string $module, string $niveau = 'r'): bool
     {
         $d = Permissions::droit($this->role, $module);

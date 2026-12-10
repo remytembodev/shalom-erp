@@ -21,6 +21,7 @@ class CleBiometrique extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Empreinte SHA-256 de la clé de l'appareil : seule l'empreinte est stockée, jamais la clé elle-même. */
     public static function empreinte(string $cle): string
     {
         return hash('sha256', $cle);

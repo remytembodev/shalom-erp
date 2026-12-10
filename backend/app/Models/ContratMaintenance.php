@@ -119,6 +119,7 @@ class ContratMaintenance extends Model
         return $n;
     }
 
+    /** Libellé de la fréquence des visites (« Trimestrielle », « Tous les 5 mois »…). */
     public function libellePeriodicite(): string
     {
         return self::PERIODICITES[$this->periodicite_mois] ?? "Tous les {$this->periodicite_mois} mois";
@@ -134,6 +135,7 @@ class ContratMaintenance extends Model
             ->orWhereHas('tiers', fn ($t) => $t->whereIn('commercial_id', $ids))));
     }
 
+    /** Visible par qui a le droit « maintenance », dans son périmètre : technicien du contrat ou commercial du client (périmètre null = tout voir). */
     public function visiblePar(User $u): bool
     {
         if (! $u->peut('maintenance')) {
@@ -144,6 +146,7 @@ class ContratMaintenance extends Model
         return $ids === null || in_array($this->technicien_id, $ids, true) || in_array($this->tiers?->commercial_id, $ids, true);
     }
 
+    /** Modifiable par qui le voit et a le droit d'écriture sur la maintenance. */
     public function modifiablePar(User $u): bool
     {
         return $u->peut('maintenance', 'w') && $this->visiblePar($u);

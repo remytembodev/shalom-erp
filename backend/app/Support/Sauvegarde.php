@@ -23,6 +23,7 @@ class Sauvegarde
     /** Tables volatiles : leur structure est sauvegardée, pas leur contenu. */
     private const SANS_DONNEES = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'personal_access_tokens'];
 
+    /** Dossier privé des archives de sauvegarde (jamais accessible depuis le web). */
     public static function dossier(): string
     {
         return storage_path('app/private/sauvegardes');

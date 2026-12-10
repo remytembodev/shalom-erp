@@ -28,6 +28,7 @@ class FactureFournisseur extends Model
         return $this->belongsTo(Dette::class);
     }
 
+    /** Payée quand la dette fournisseur qu'elle a créée est soldée. */
     public function payee(): bool
     {
         return (bool) $this->dette?->payee;

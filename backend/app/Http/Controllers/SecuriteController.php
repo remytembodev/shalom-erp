@@ -6,6 +6,7 @@ use App\Support\DeuxFacteurs;
 use App\Support\Erp;
 use App\Support\WhatsApp;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 
 /** Page « Ma sécurité » : double authentification, mot de passe, préférences de notification. */
@@ -93,7 +94,7 @@ class SecuriteController extends Controller
         $u = $r->user();
         $u->update(['password' => $r->password]);
         $u->revoquerAppareils();
-        \DB::table('sessions')->where('user_id', $u->id)->where('id', '!=', $r->session()->getId())->delete();
+        DB::table('sessions')->where('user_id', $u->id)->where('id', '!=', $r->session()->getId())->delete();
         Erp::journal('Changement de mot de passe', 'utilisateur', $u->id);
 
         return back()->with('ok', 'Mot de passe modifié. Vos autres appareils devront se reconnecter.');

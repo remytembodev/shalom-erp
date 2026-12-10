@@ -134,6 +134,7 @@ class EspaceClient
         Erp::journal($actif ? 'Compte client réactivé' : 'Compte client désactivé', 'compte_client', $c->id, $c->name);
     }
 
+    /** Règle du mot de passe d'un compte client (8 caractères au moins, à confirmer). L'équipe a sa propre règle (AppServiceProvider). */
     public static function regleMotDePasse(): array
     {
         return ['required', 'string', 'min:8', 'max:100', 'confirmed'];

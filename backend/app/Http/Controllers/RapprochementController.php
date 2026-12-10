@@ -98,6 +98,7 @@ class RapprochementController extends Controller
                     return $d->toDateString();
                 }
             } catch (\Throwable) {
+                // Ce format ne correspond pas : on essaie le suivant
             }
         }
 

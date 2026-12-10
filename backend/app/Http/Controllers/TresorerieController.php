@@ -19,6 +19,7 @@ use App\Support\Caisse;
 use App\Support\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Trésorerie : comptes, opérations, transferts, taux, clôtures de caisse, échéancier, prévisionnel et rapports. */
@@ -307,7 +308,7 @@ class TresorerieController extends Controller
         if (! $r->user()->peut('valider') && Caisse::depasseSeuil($dette->montant, $dette->devise)) {
             return back()->withErrors(['compte_id' => 'Ce paiement dépasse le seuil de validation : il doit être effectué par la direction ou passer par une demande de dépense.']);
         }
-        \DB::transaction(function () use ($dette, $compte) {
+        DB::transaction(function () use ($dette, $compte) {
             Caisse::enregistrer(['compte_id' => $compte->id, 'sens' => 'sortie', 'montant' => Erp::convertir($dette->montant, $dette->devise, $compte->devise),
                 'tiers_id' => $dette->tiers_id, 'projet_id' => $dette->projet_id, 'dette_id' => $dette->id, 'libelle' => 'Paiement fournisseur : '.$dette->libelle,
                 'categorie_id' => Categorie::where('sens', 'depense')->where('nom', 'like', 'Achats%')->value('id')]);

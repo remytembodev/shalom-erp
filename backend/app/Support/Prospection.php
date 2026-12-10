@@ -44,6 +44,7 @@ class Prospection
             ->filter(fn ($x) => $x->id === $u->id || $x->peut('prospects', 'w'))->values();
     }
 
+    /** Peut voir la prospection d'un commercial : droit « prospects » et commercial dans son périmètre (null = toute l'équipe). */
     public static function peutVoir(User $u, int $commercial): bool
     {
         if (! $u->peut('prospects')) {
@@ -54,6 +55,7 @@ class Prospection
         return $ids === null || in_array($commercial, $ids, true);
     }
 
+    /** Peut planifier ou modifier la prospection d'un commercial : droit d'écriture et visibilité. */
     public static function peutGerer(User $u, int $commercial): bool
     {
         return $u->peut('prospects', 'w') && self::peutVoir($u, $commercial);
@@ -132,6 +134,7 @@ class Prospection
             ->whereDate('date', '<', today()->toDateString())->orderBy('date')->get();
     }
 
+    /** Programme mensuel du commercial (créé à la volée, non enregistré tant qu'il est vide). */
     public static function programme(int $commercial, Carbon $mois): ProgrammeProspection
     {
         return ProgrammeProspection::firstOrNew(['user_id' => $commercial, 'mois' => $mois->format('Y-m')]);
@@ -253,6 +256,7 @@ class Prospection
         return $a;
     }
 
+    /** Annule une action encore prévue ; une action faite ou déjà annulée ne change plus. */
     public static function annuler(ActionProspection $a, User $u): ActionProspection
     {
         abort_unless(self::peutGerer($u, $a->user_id), 403);

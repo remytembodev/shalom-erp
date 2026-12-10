@@ -67,6 +67,7 @@ class BonCommande extends Model
         return in_array($this->statut, self::A_RECEVOIR, true) && $this->livraison_prevue && $this->livraison_prevue->lt(today());
     }
 
+    /** Un bon ne se modifie que tant qu'il est en brouillon (pas encore envoyé au fournisseur). */
     public function modifiable(): bool
     {
         return $this->statut === 'Brouillon';

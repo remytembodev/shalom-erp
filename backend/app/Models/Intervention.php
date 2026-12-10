@@ -66,11 +66,13 @@ class Intervention extends Model
         return $this->hasOne(Facture::class)->where('annulee', false);
     }
 
+    /** Libellé lisible du type (curative, préventive…). */
     public function libelleType(): string
     {
         return self::TYPES[$this->type] ?? $this->type;
     }
 
+    /** Intervention pas encore terminée ni annulée. */
     public function ouverte(): bool
     {
         return in_array($this->statut, self::OUVERTES, true);
@@ -122,6 +124,7 @@ class Intervention extends Model
             ->orWhereHas('tiers', fn ($t) => $t->whereIn('commercial_id', $ids))));
     }
 
+    /** Le technicien assigné la voit toujours ; sinon droit « maintenance » dans son périmètre (technicien ou commercial du client). */
     public function visiblePar(User $u): bool
     {
         if ($this->technicien_id === $u->id) {

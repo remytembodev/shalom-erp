@@ -19,6 +19,7 @@ class Visio
     /** Validité d'un laissez-passer : le temps d'entrer dans la salle (la connexion reste ouverte ensuite). */
     public const VALIDITE = 6 * 3600;
 
+    /** Vrai quand l'adresse et les deux clés LiveKit sont renseignées dans .env (sinon la salle de réunion reste fermée). */
     public static function configuree(): bool
     {
         return filled(config('services.livekit.url')) && filled(config('services.livekit.key')) && filled(config('services.livekit.secret'));

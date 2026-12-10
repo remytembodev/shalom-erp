@@ -58,16 +58,19 @@ class Message extends Model
         return $this->hasMany(MessageReaction::class)->orderBy('id');
     }
 
+    /** Message retiré : il reste dans le fil sous la forme « message supprimé », sans son contenu. */
     public function estSupprime(): bool
     {
         return $this->supprime_le !== null;
     }
 
+    /** La pièce jointe est une image (affichée en aperçu). */
     public function estImage(): bool
     {
         return $this->fichier && str_starts_with((string) $this->fichier_type, 'image/');
     }
 
+    /** Message vocal enregistré depuis le micro. */
     public function estVocal(): bool
     {
         return $this->genre === 'vocal' && $this->fichier;

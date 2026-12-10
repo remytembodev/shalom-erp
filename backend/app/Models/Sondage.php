@@ -26,6 +26,7 @@ class Sondage extends Model
         return $this->hasMany(SondageVote::class);
     }
 
+    /** Sondage fermé : plus de vote possible (il peut être rouvert par son auteur). */
     public function estClos(): bool
     {
         return $this->clos_le !== null;

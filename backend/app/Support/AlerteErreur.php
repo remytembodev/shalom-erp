@@ -13,6 +13,7 @@ use Throwable;
  */
 class AlerteErreur
 {
+    /** Prévient l'administrateur par e-mail d'une erreur serveur en production, une seule fois par heure pour la même erreur. */
     public static function signaler(Throwable $e): void
     {
         if (! app()->environment('production')) {

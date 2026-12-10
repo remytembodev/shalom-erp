@@ -15,6 +15,7 @@ use App\Support\Erp;
 use App\Support\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -78,7 +79,7 @@ class ProjetController extends Controller
     public function store(Request $r)
     {
         $r->validate(['modele_id' => 'nullable|exists:modeles,id']);
-        $p = \DB::transaction(function () use ($r) {
+        $p = DB::transaction(function () use ($r) {
             $p = Projet::create($this->donnees($r));
             if ($r->filled('modele_id')) {
                 self::appliquerModele($p, Modele::find($r->modele_id));
@@ -271,7 +272,7 @@ class ProjetController extends Controller
     public function supprimerPhase(Request $r, Phase $phase)
     {
         Gate::authorize('update', $phase->projet);
-        \DB::transaction(function () use ($phase) {
+        DB::transaction(function () use ($phase) {
             // Les tâches sont gardées (sans phase) ; leur liste est conservée pour un rétablissement
             $phase->update(['taches_detachees' => Tache::where('phase_id', $phase->id)->pluck('id')->all()]);
             Tache::where('phase_id', $phase->id)->update(['phase_id' => null]);

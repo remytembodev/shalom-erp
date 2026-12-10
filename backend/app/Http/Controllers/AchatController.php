@@ -12,6 +12,7 @@ use App\Support\Achats;
 use App\Support\Erp;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Achats et fournisseurs (droit « achats », la direction seulement par défaut) :
@@ -77,7 +78,7 @@ class AchatController extends Controller
         if (! $lignes) {
             return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la commande.']);
         }
-        $bc = \DB::transaction(function () use ($d, $lignes, $r) {
+        $bc = DB::transaction(function () use ($d, $lignes, $r) {
             $bc = BonCommande::create($d + ['numero' => Erp::numero('BC', $d['date']), 'user_id' => $r->user()->id, 'statut' => $r->boolean('commander') ? 'Commandé' : 'Brouillon']);
             Achats::enregistrerLignes($bc, $lignes);
 
@@ -97,7 +98,7 @@ class AchatController extends Controller
         if (! $lignes) {
             return back()->withInput()->withErrors(['lignes' => 'Ajoutez au moins une ligne à la commande.']);
         }
-        \DB::transaction(function () use ($commande, $d, $lignes, $r) {
+        DB::transaction(function () use ($commande, $d, $lignes, $r) {
             $commande->update($d + ($r->boolean('commander') ? ['statut' => 'Commandé'] : []));
             Achats::enregistrerLignes($commande, $lignes);
         });

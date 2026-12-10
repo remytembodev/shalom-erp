@@ -184,6 +184,7 @@ class InterventionController extends Controller
         return back()->with('ok', 'Photo ajoutée.');
     }
 
+    /** Photo prise sur place, rattachée à l'intervention et au client (technicien assigné ou gestionnaire). Partagée par le web et l'application. */
     public static function ajouterPhoto(Request $r, Intervention $i): Document
     {
         abort_unless($i->technicien_id === $r->user()->id || $i->modifiablePar($r->user()), 403);

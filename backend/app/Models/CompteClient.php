@@ -46,6 +46,7 @@ class CompteClient extends Authenticatable
         return Projet::where('tiers_id', $this->tiers_id)->where('visible_client', true)->where('statut', '!=', 'Annulé');
     }
 
+    /** Un client ne voit que les projets de son entreprise, rendus visibles par l'équipe, non annulés, et seulement si son accès est actif. */
     public function voitProjet(Projet $p): bool
     {
         return $this->actif && $p->tiers_id === $this->tiers_id && $p->visible_client && $p->statut !== 'Annulé';

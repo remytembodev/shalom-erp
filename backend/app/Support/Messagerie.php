@@ -54,6 +54,7 @@ class Messagerie
         return $c;
     }
 
+    /** Membre inscrit de la conversation (groupe ou fil privé). */
     public static function estMembre(User $u, Conversation $c): bool
     {
         return DB::table('conversation_membres')->where('conversation_id', $c->id)->where('user_id', $u->id)->exists();

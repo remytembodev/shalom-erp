@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Gate;
 /** Projets et tâches sur le mobile : fiche projet, création et suivi des tâches, mes tâches. */
 class ProjetApiController extends Controller
 {
+    /**
+     * Projets non annulés visibles par l'utilisateur, avec avancement et nombre de tâches en retard.
+     * GET /api/projets
+     */
     public function projets(Request $r)
     {
         return Projet::with(['tiers', 'taches', 'budgets'])->whereNotIn('statut', ['Annulé'])->orderByDesc('id')->get()->filter->visiblePar($r->user())
@@ -83,7 +87,10 @@ class ProjetApiController extends Controller
         return ['ok' => true, 'statut' => $tache->statut];
     }
 
-    // --- Fiche d'une tâche : commentaires, temps passé, dépendance ---
+    /**
+     * Fiche d'une tâche : commentaires, temps passé, photos et dépendance.
+     * GET /api/taches/{tache}
+     */
     public function tache(Request $r, Tache $tache)
     {
         $tache->load(['projet.tiers', 'phase', 'responsable', 'precedente', 'commentaires.user', 'temps.user', 'photos.user']);

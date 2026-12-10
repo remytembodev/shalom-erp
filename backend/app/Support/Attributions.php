@@ -28,6 +28,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Attributions
 {
+    /**
+     * Branche les écouteurs de modèles qui préviennent chacun quand quelque chose lui est confié ou le concerne (appelé au démarrage par AppServiceProvider).
+     */
     public static function brancher(): void
     {
         // « created » et « updated » séparés : wasRecentlyCreated reste vrai sur un objet créé puis modifié dans la même requête

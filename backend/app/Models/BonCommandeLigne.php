@@ -21,6 +21,7 @@ class BonCommandeLigne extends Model
         return $this->belongsTo(Article::class);
     }
 
+    /** Montant de la ligne (quantité × prix unitaire), arrondi au centime. */
     public function montant(): float
     {
         return round($this->quantite * $this->prix, 2);
