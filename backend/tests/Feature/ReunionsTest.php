@@ -6,6 +6,7 @@ use App\Models\Avis;
 use App\Models\Reunion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as RequeteHttp;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -143,6 +144,21 @@ class ReunionsTest extends TestCase
         });
         $this->actingAs($dir)->postJson('/reunions/'.$r->id.'/jeton')->assertStatus(422)->assertJsonFragment(['reunion' => ['Cette réunion est terminée.']]);
         $this->actingAs($dir)->get('/reunions/'.$r->id.'/salle')->assertRedirect('/reunions/'.$r->id);
+    }
+
+    public function test_si_le_serveur_de_conference_ne_repond_pas_la_reunion_reste_ouverte(): void
+    {
+        Http::swap(new Factory);
+        Http::fake(['salle.test/*' => Http::response('erreur', 500)]);
+        $org = $this->compte('commercial');
+        $dir = $this->compte('direction');
+        $this->actingAs($org)->post('/reunions', ['maintenant' => 1, 'titre' => 'Revue', 'duree' => 30, 'invites' => [$dir->id]]);
+        $r = Reunion::latest('id')->firstOrFail();
+
+        $this->actingAs($org)->postJson('/reunions/'.$r->id.'/terminer')->assertStatus(422)
+            ->assertJsonFragment(['reunion' => ["Le serveur de conférence n'a pas répondu : la réunion n'a pas pu être terminée. Réessayez."]]);
+        $this->assertSame('Ouverte', $r->fresh()->statut());
+        $this->actingAs($dir)->postJson('/reunions/'.$r->id.'/jeton')->assertOk();
     }
 
     public function test_moderation_couper_un_micro_et_retirer(): void

@@ -37,6 +37,8 @@ export function messageConnexion(e: unknown): string {
 export function useSalle(reunion: ReunionDetail | null) {
   const room = useRef<Room | null>(null);
   const connecte = useRef(false);
+  const vivant = useRef(true);
+  const rejoignant = useRef(false);
   const volontaire = useRef(false);
   const coupureVolontaire = useRef(false);
   const sons = useRef(new Map<string, () => void>());
@@ -114,12 +116,15 @@ export function useSalle(reunion: ReunionDetail | null) {
   }, [annoncer, majour, nomDe, terminerSession]);
 
   const rejoindre = useCallback(async (muet: boolean) => {
-    if (!reunion) return;
+    if (!reunion || rejoignant.current) return;
+    rejoignant.current = true;
     setErreur(null); setPhase('connexion'); volontaire.current = false;
     let r: Room | null = null;
     try {
       const acces: AccesReunion = await api.post(`/reunions/${reunion.id}/jeton`);
+      if (!vivant.current) return;
       await demarrerAudio();
+      if (!vivant.current) { arreterAudio(); return; }
       r = new Room({
         adaptiveStream: true, dynacast: true,
         audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -128,6 +133,8 @@ export function useSalle(reunion: ReunionDetail | null) {
       room.current = r;
       brancher(r);
       await r.connect(acces.url, acces.jeton);
+      // Écran quitté pendant la connexion : on ne reste surtout pas dans la salle sans interface
+      if (!vivant.current) { r.disconnect().catch(() => {}); arreterAudio(); return; }
       connecte.current = true;
       await r.startAudio().catch(() => {});
       try { await r.localParticipant.setMicrophoneEnabled(!muet); }
@@ -138,19 +145,22 @@ export function useSalle(reunion: ReunionDetail | null) {
       room.current = null; connecte.current = false;
       if (r) r.disconnect().catch(() => {});
       arreterAudio();
-      setErreur(messageConnexion(e)); setPhase('accueil');
+      if (vivant.current) { setErreur(messageConnexion(e)); setPhase('accueil'); }
+    } finally {
+      rejoignant.current = false;
     }
   }, [reunion, brancher, annoncer, majour]);
 
   const quitter = useCallback(() => { volontaire.current = true; room.current?.disconnect(); }, []);
 
   // En quittant l'écran, on quitte proprement la salle
-  useEffect(() => () => {
+  useEffect(() => { vivant.current = true; const attentes = minuteries.current; return () => {
+    vivant.current = false;
     volontaire.current = true; connecte.current = false;
     room.current?.disconnect(); room.current = null;
     nettoyerSons(); arreterAudio();
-    minuteries.current.forEach(clearTimeout); minuteries.current.clear();
-  }, []);
+    attentes.forEach(clearTimeout); attentes.clear();
+  }; }, []);
 
   const basculerMicro = useCallback(async () => {
     const r = room.current; if (!r) return;

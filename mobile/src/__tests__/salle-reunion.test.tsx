@@ -211,3 +211,19 @@ test('quitter volontairement', async () => {
   await attendre();
   expect(screen.getByText('Vous avez quitté la réunion')).toBeTruthy();
 });
+
+test('écran quitté pendant la connexion : on n\'entre pas dans la salle en arrière-plan', async () => {
+  (global as any).__connexion = undefined;
+  let liberer: () => void = () => {};
+  mockPlateforme.demarrerAudio.mockImplementationOnce(() => new Promise<void>((r) => { liberer = r; }));
+  const vue = await render(<SalleReunion id={5} fermer={jest.fn()} />);
+  await attendre();
+  // (pas d'await sur l'appui : la connexion reste suspendue sur la session audio)
+  fireEvent.press(screen.getByText('Rejoindre la réunion'));
+  await attendre();
+  await vue.unmount();
+  await attendre();
+  await act(async () => { liberer(); await new Promise((r) => setTimeout(r, 0)); });
+  expect((global as any).__connexion).toBeUndefined();
+  expect(mockPlateforme.arreterAudio).toHaveBeenCalled();
+});

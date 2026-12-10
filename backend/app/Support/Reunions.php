@@ -136,11 +136,15 @@ class Reunions
     /** Termine la réunion pour tout le monde : la salle est fermée sur le serveur de conférence. */
     public static function terminer(User $u, Reunion $r): void
     {
+        // On ferme d'abord la salle : si le serveur ne répond pas, la réunion reste ouverte et on peut réessayer
+        // (sinon elle paraîtrait terminée alors que les participants seraient toujours connectés).
+        if (Visio::configuree() && ! Visio::fermer($r)) {
+            throw ValidationException::withMessages(['reunion' => "Le serveur de conférence n'a pas répondu : la réunion n'a pas pu être terminée. Réessayez."]);
+        }
         if (! $r->terminee_le) {
             $r->forceFill(['terminee_le' => now()])->save();
             Erp::journal('Réunion terminée', 'reunions', $r->id, $r->titre);
         }
-        Visio::fermer($r);
     }
 
     /**
