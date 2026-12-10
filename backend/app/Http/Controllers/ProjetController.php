@@ -157,7 +157,7 @@ class ProjetController extends Controller
     /** Charge un projet et ses relations après contrôle de visibilité. */
     private function charger(Request $r, Projet $projet): Projet
     {
-        $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.phase', 'jalons.facture', 'budgets', 'documents.user', 'factures']);
+        $projet->load(['tiers', 'chef', 'phases', 'taches.responsable', 'taches.phase', 'taches.precedente', 'jalons.facture', 'budgets', 'documents.user', 'factures']);
         Gate::authorize('view', $projet);
 
         return $projet;

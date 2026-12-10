@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Support\Attributions;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        // Hors production, une relation chargée « à la demande » dans une boucle (requête N+1) est une erreur :
+        // les tests la signalent au lieu de laisser une page ralentir sans bruit. En production, rien ne change.
+        Model::preventLazyLoading(! $this->app->isProduction());
 
         // Règle unique des mots de passe : 10 caractères au moins, avec des lettres et des chiffres
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
