@@ -1,7 +1,7 @@
 # Guide de maintenance — Ekenge Pilote
 
 Ce guide s'adresse à l'équipe qui reprend le code. Il décrit l'organisation, les règles à suivre et les gestes courants.
-Lire aussi : `README.md` (démarrage), `DEPLOIEMENT.md` (mise en ligne), `docs/charte-interface.md` (interface),
+Lire aussi : `README.md` (démarrage), `docs/ARCHITECTURE.md` (carte détaillée du code serveur), `DEPLOIEMENT.md` (mise en ligne), `docs/charte-interface.md` (interface),
 `docs/AUDIT-PRODUCTION.md` (état de la sécurité et de la production).
 
 ## 1. Architecture
@@ -20,10 +20,10 @@ scripts/   construction du paquet d'installation manuelle LWS
 |---|---|
 | `Http/Controllers/*` | Pages web. Les règles métier partagées avec l'API sont des méthodes **statiques publiques** (ex. `CourrierController::enregistrer`, `DemandeController::decaisser`) appelées aussi par les contrôleurs `Api/`. |
 | `Http/Controllers/Api/*` | API mobile : renvoie du JSON, réutilise les méthodes statiques ci-dessus. Ne pas dupliquer une règle métier entre web et API. |
-| `Http/Middleware` | `Droit` (`droit:module,w`), `ExigeDeuxFacteurs`, `CompteActif`, `EnTetesSecurite`. |
+| `Http/Middleware` | `Droit` (`droit:module,w`), `ExigeDeuxFacteurs`, `CompteActif`, `EnTetesSecurite`, `Idempotence`… (liste complète : `docs/ARCHITECTURE.md` § 2). |
 | `Models` | Modèles Eloquent ; les règles de visibilité y vivent (`visiblePar`, `modifiablePar`, `Tiers::visibles`, `Courrier::visibles`). |
 | `Support` | Services métier : `Permissions` (matrice des droits), `Stock` (coût moyen pondéré), `Caisse`, `Vente`, `Notifications`, `Notifier` (e-mail + WhatsApp), `Erp` (paramètres, journal). |
-| `Console/Commands` | `erp:rappels` (récapitulatif quotidien). |
+| `Console/Commands` | `erp:rappels`, `erp:rappel-apres-midi`, `erp:prospection`, `erp:visites`, `erp:sauvegarde` (voir `docs/ARCHITECTURE.md` § 6). |
 
 ### Droits : principe du moindre privilège
 - Toute la matrice est dans `app/Support/Permissions.php` (`MODULES`, `DEFAUTS`). L'administrateur peut la modifier
