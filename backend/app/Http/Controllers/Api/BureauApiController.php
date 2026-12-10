@@ -14,6 +14,7 @@ use App\Models\Opportunite;
 use App\Models\Tiers;
 use App\Support\Caisse;
 use App\Support\Erp;
+use App\Support\Messagerie;
 use App\Support\Notifications;
 use App\Support\Vente;
 use Illuminate\Http\Request;
@@ -30,7 +31,11 @@ class BureauApiController extends Controller
     /** Les mêmes notifications que sous la cloche du web, avec l'écran mobile à ouvrir. */
     public function notifications(Request $r)
     {
-        return collect(Notifications::pour($r->user()))->map(function ($n) {
+        $u = $r->user();
+        $liste = Notifications::pour($u);
+        $nouvelles = array_flip(array_map([Notifications::class, 'cle'], Notifications::nouvelles($u, $liste)));
+
+        return collect($liste)->map(function ($n) use ($nouvelles) {
             $cible = null;
             $n['url'] = $n['lien'] ?? $n['url']; // un avis « Pour vous » mène à la page concernée
             if (preg_match('#^/(prospects|taches|courriers|stock|factures|opportunites|projets|interventions)/(\d+)$#', (string) $n['url'], $m)) {
@@ -44,8 +49,31 @@ class BureauApiController extends Controller
                 $cible = ['nom' => 'conversation', 'id' => (int) $m[1]];
             }
 
-            return ['groupe' => $n['groupe'], 'titre' => $n['titre'], 'sous' => $n['sous'], 'ton' => $n['ton'], 'cible' => $cible, 'avis' => $n['avis'] ?? null];
+            return ['groupe' => $n['groupe'], 'titre' => $n['titre'], 'sous' => $n['sous'], 'ton' => $n['ton'], 'cible' => $cible, 'avis' => $n['avis'] ?? null,
+                'nouvelle' => isset($nouvelles[Notifications::cle($n)])];
         })->values();
+    }
+
+    /**
+     * La liste des notifications a été ouverte : le compteur de la cloche revient à 0.
+     * POST /api/notifications/vues
+     */
+    public function notificationsVues(Request $r)
+    {
+        Notifications::marquerVues($r->user());
+
+        return ['ok' => true];
+    }
+
+    /**
+     * Compteurs des pastilles (cloche et messagerie), interrogés souvent : réponse légère.
+     * GET /api/compteurs
+     */
+    public function compteurs(Request $r)
+    {
+        $u = $r->user();
+
+        return ['notifications' => count(Notifications::nouvelles($u)), 'messages' => Messagerie::nonLus($u)];
     }
 
     // --- Pipeline ---

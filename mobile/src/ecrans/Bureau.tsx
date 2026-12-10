@@ -1,9 +1,10 @@
 // Fonctions du web reprises sur mobile : notifications, pipeline, opportunité, modification d'une fiche, factures
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { api, aujourdhui, fmt, jour, lireNombre } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller, Ecran } from '../nav';
+import { effacerNotificationsAffichees } from '../notifications';
 import { Badge, BarreRecherche, Onglets, Bouton, C, Carte, Champ, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
 import { Liste } from '../cadre';
 import { FactureResume , FactureDetail, Notification, OpportuniteDetail, Pipeline as PipelineApi, ProspectDetail, CompteTresorerie } from '../types';
@@ -18,8 +19,14 @@ function Vues({ vues, valeur, onChange }: { vues: { cle: string; libelle: string
 // --- Notifications ---
 
 /** Notifications : ce qui vous est confié (« Pour vous »), retards, validations, relances, courriers à traiter. */
-export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirDemandes: () => void }) {
+export function Notifications({ aller, ouvrirDemandes, onVues }: { aller: Aller; ouvrirDemandes: () => void; onVues: () => void }) {
   const { donnees, erreur, charge, recharger } = useDonnees<Notification[]>(() => api.get('/notifications'), []);
+  // Liste ouverte : tout ce qu'elle montre est vu, la pastille de la cloche revient à 0 et la barre du téléphone est vidée
+  useEffect(() => {
+    if (!donnees) return;
+    effacerNotificationsAffichees();
+    if (donnees.some((n) => n.nouvelle)) api.post('/notifications/vues').then(onVues).catch(() => {});
+  }, [donnees, onVues]);
   const [lus, setLus] = useState<number[]>([]);
   // Un avis touché est marqué lu (sans attendre le serveur : il disparaît au prochain chargement)
   const ouvrir = (n: Notification) => {
@@ -61,7 +68,10 @@ export function Notifications({ aller, ouvrirDemandes }: { aller: Aller; ouvrirD
                 <Icone nom={ICONE_GROUPE[groupe] ?? 'bell'} taille={18} couleur={n.ton === 'danger' ? C.danger : n.ton === 'info' ? C.bleu : C.alerte} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <T style={{ fontSize: 15 }}>{n.titre}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+                  {n.nouvelle && <View accessibilityLabel="Nouvelle" style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: C.or }} />}
+                  <T style={{ fontSize: 15, flex: 1, fontFamily: n.nouvelle ? P.texteGras : P.texte }}>{n.titre}</T>
+                </View>
                 {!!n.sous && <Note>{n.sous}</Note>}
               </View>
             </Carte>

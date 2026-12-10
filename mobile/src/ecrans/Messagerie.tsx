@@ -2,10 +2,21 @@
 // avec photos, documents, fiches, messages vocaux, sondages et réactions.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { AudioQuality, IOSOutputFormat, RecordingOptions, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+
+import { api, envoyerOuDifferer, Fichier, pluriel } from '../api';
+import { Liste } from '../cadre';
+import { useDonnees } from '../hooks';
+import { Aller } from '../nav';
+import { effacerNotificationsAffichees } from '../notifications';
+import { choisirPhoto } from '../photo';
+import { BarreRecherche, Bouton, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, Note, P, T, s, vibrer } from '../ui';
+import { FicheJointe, FilConversation, ListeConversations, MessageErp } from '../types';
+import { Avatar, Bulle, CarteAnnonce, duree, FeuilleActions, jourLisible, quand, SeparateurJour } from './messagerie/elements';
 
 /**
  * Réglage « voix » : mono, 32 kbit/s AAC (.m4a), environ 240 Ko par minute, soit 4 fois moins que le préréglage
@@ -21,14 +32,6 @@ const REGLAGE_VOIX: RecordingOptions = {
   ios: { ...RecordingPresets.HIGH_QUALITY.ios, outputFormat: IOSOutputFormat.MPEG4AAC, audioQuality: AudioQuality.MEDIUM },
   web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
 };
-import { api, envoyerOuDifferer, Fichier, pluriel } from '../api';
-import { Liste } from '../cadre';
-import { useDonnees } from '../hooks';
-import { Aller } from '../nav';
-import { choisirPhoto } from '../photo';
-import { BarreRecherche, Bouton, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, Note, P, T, s, vibrer } from '../ui';
-import { FicheJointe, FilConversation, ListeConversations, MessageErp } from '../types';
-import { Avatar, Bulle, CarteAnnonce, duree, FeuilleActions, jourLisible, quand, SeparateurJour } from './messagerie/elements';
 
 const ICONE_APERCU: Record<string, NomIcone> = { vocal: 'mic', sondage: 'bar-chart-2', photo: 'image' };
 const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
@@ -44,6 +47,13 @@ export function ListeMessagerie({ aller, version }: { aller: Aller; version: num
 
   // Rafraîchit la liste toutes les 20 s tant que l'écran est ouvert
   useEffect(() => { const t = setInterval(() => { recharger(); }, 20000); return () => clearInterval(t); }, [recharger]);
+  // Retour depuis une conversation : ses messages viennent d'être lus, sa pastille disparaît aussitôt
+  const visible = useIsFocused();
+  const dejaVisible = useRef(false);
+  useEffect(() => {
+    if (visible && dejaVisible.current) recharger();
+    if (visible) dejaVisible.current = true;
+  }, [visible, recharger]);
 
   async function nouveau() {
     setErreurAction(null);
@@ -113,9 +123,17 @@ export function ListeMessagerie({ aller, version }: { aller: Aller; version: num
 type Element = { cle: string; jour?: string; m?: MessageErp; suite?: boolean };
 
 /** Fil d'une conversation : messages (les plus récents en bas), réponses sous les annonces, zone d'écriture. */
-export function Conversation({ id, aller, onMessage }: { id: number; aller: Aller; onMessage: (m: string) => void }) {
+export function Conversation({ id, aller, onMessage, onLu }: { id: number; aller: Aller; onMessage: (m: string) => void; onLu?: () => void }) {
   const marges = useSafeAreaInsets();
   const { donnees: d, erreur, recharger } = useDonnees<FilConversation>(() => api.get(`/messagerie/${id}`), [id]);
+  // Fil affiché = messages lus (le serveur les marque à l'ouverture) : pastilles remises à jour,
+  // notifications de cette conversation retirées de la barre du téléphone
+  const nbAffiches = d?.messages.length;
+  useEffect(() => {
+    if (nbAffiches === undefined) return;
+    effacerNotificationsAffichees((cible) => cible?.nom === 'conversation' && cible.id === id);
+    onLu?.();
+  }, [nbAffiches, id, onLu]);
   const [texte, setTexte] = useState('');
   const [piece, setPiece] = useState<(Fichier & { image: boolean }) | null>(null);
   const [fiche, setFiche] = useState<FicheJointe | null>(null);

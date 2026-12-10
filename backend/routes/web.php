@@ -95,6 +95,7 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::get('/messagerie/{conversation}', [MessagerieController::class, 'show']);
     Route::get('/avis/{avis}', [AvisController::class, 'ouvrir'])->whereNumber('avis');
     Route::post('/avis/tout-lu', [AvisController::class, 'toutLu']);
+    Route::post('/notifications/vues', [AvisController::class, 'vues']);
     Route::get('/messagerie/{conversation}/etat', [MessagerieController::class, 'etat']);
     Route::post('/messagerie/{conversation}/messages', [MessagerieController::class, 'envoyer'])->middleware('throttle:30,1');
 

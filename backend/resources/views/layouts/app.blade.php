@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/open-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css?v=36">
+<link rel="stylesheet" href="/css/app.css?v=37">
 <script @nonce>try { if (localStorage.getItem('menu-reduit') === '1') document.documentElement.classList.add('menu-reduit'); } catch (e) {}</script>
 <script @nonce>try { if (!sessionStorage.getItem('lancement') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sessionStorage.setItem('lancement', '1'); document.documentElement.classList.add('avec-lancement'); } } catch (e) {}</script>
 </head>
@@ -24,6 +24,9 @@
   $initiales = collect(preg_split('/\s+/', trim($u->name)))->filter()->take(2)->map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)))->implode('');
   $aValider = $u->peut('valider') ? \App\Models\Demande::where('statut', 'En attente')->count() : 0;
   $notifications = \App\Support\Notifications::pour($u);
+  // Le compteur ne montre que les nouveautés depuis la dernière ouverture de la cloche
+  $nouvelles = array_flip(array_map([\App\Support\Notifications::class, 'cle'], \App\Support\Notifications::nouvelles($u, $notifications)));
+  $nbNouvelles = count($nouvelles);
 
   // Menu regroupé : une entrée par module, les sous-écrans sont des onglets dans la page
   $sections = [];
@@ -146,9 +149,9 @@
       <kbd aria-hidden="true">Ctrl K</kbd>
     </form>
     <div class="droite">
-      <details class="deroulant notifications">
-        <summary class="btn-icone" aria-label="Notifications{{ count($notifications) ? ', '.count($notifications).' en attente' : '' }}">
-          <x-icone nom="cloche" />@if (count($notifications))<span class="compteur">{{ min(count($notifications), 9) }}{{ count($notifications) > 9 ? '+' : '' }}</span>@endif
+      <details class="deroulant notifications" @if ($nbNouvelles) data-marquer-vues="/notifications/vues" @endif>
+        <summary class="btn-icone" aria-label="Notifications{{ $nbNouvelles ? ', '.$nbNouvelles.' nouvelle(s)' : '' }}">
+          <x-icone nom="cloche" />@if ($nbNouvelles)<span class="compteur">{{ min($nbNouvelles, 9) }}{{ $nbNouvelles > 9 ? '+' : '' }}</span>@endif
         </summary>
         <div class="deroulant-panneau" role="region" aria-label="Notifications">
           <div class="deroulant-tete"><b>Notifications</b>
@@ -159,7 +162,7 @@
           @forelse (collect($notifications)->groupBy('groupe') as $groupe => $items)
             <div class="notif-groupe">{{ $groupe }}</div>
             @foreach ($items as $n)
-              <a class="notif" href="{{ $n['url'] }}">
+              <a class="notif{{ isset($nouvelles[\App\Support\Notifications::cle($n)]) ? ' nouvelle' : '' }}" href="{{ $n['url'] }}">
                 <span class="notif-icone {{ $n['ton'] }}"><x-icone :nom="$n['icone']" taille="17" /></span>
                 <span class="notif-texte"><span>{{ $n['titre'] }}</span><small>{{ $n['sous'] }}</small></span>
               </a>
@@ -221,6 +224,6 @@
     <div class="toast" role="status"><span class="toast-icone"><x-icone nom="coche" taille="14" trait="3" /></span><span>{{ session('ok') }}</span><button type="button" class="toast-fermer" aria-label="Fermer le message"><x-icone nom="croix" taille="16" /></button></div>
   @endif
 </div>
-<script src="/js/app.js?v=31"></script>
+<script src="/js/app.js?v=32"></script>
 </body>
 </html>

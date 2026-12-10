@@ -38,7 +38,7 @@ import { FicheArticle, ListeStock } from './src/ecrans/Stock';
 import FicheTache, { MesTaches } from './src/ecrans/Tache';
 import Lancement from './src/Lancement';
 import { Ecran, Onglet } from './src/nav';
-import { activerNotifications, retirerNotifications, surNotificationTouchee } from './src/notifications';
+import { activerNotifications, pastilleIcone, retirerNotifications, surNotificationTouchee } from './src/notifications';
 import { VerrouDefilement } from './src/PaveSignature';
 import { Reference, TableauDeBord } from './src/types';
 import { BoutonFlottant, C, Chargement, FeuilleChoix, Icone, Message, NomIcone, P, T, Toast } from './src/ui';
@@ -127,7 +127,9 @@ export default function App() {
 type Appli = {
   session: Session; onDeconnexion: () => void;
   onglet: Onglet; setOnglet: (o: Onglet) => void; onglets: Onglet[];
-  version: number; enAttente: number; nbNotifs: number; message: string | null; effacerMessage: () => void;
+  version: number; enAttente: number; nbNotifs: number; nbMessages: number | null; message: string | null; effacerMessage: () => void;
+  /** Relit les compteurs des pastilles (cloche, messages) après une lecture. */
+  compteurs: () => void;
   bord: TableauDeBord | null; reference: Reference | null; erreur: string | null; periode: string; setPeriode: (p: string) => void;
   rafraichir: () => Promise<void>; notifier: (m: string) => void; terminer: (m: string) => void; relanceFaite: (id: number) => void;
   choisirCourrier: () => void;
@@ -155,6 +157,24 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [enAttente, setEnAttente] = useState(0);
   const [choixCourrier, setChoixCourrier] = useState(false);
   const [nbNotifs, setNbNotifs] = useState(0);
+  const [nbMessages, setNbMessages] = useState<number | null>(null);
+
+  // Pastilles de la cloche et des messages : relues après chaque lecture, au retour dans l'application,
+  // à chaque changement d'écran et toutes les minutes, pour revenir à 0 dès que tout a été lu.
+  const compteurs = useCallback(async () => {
+    try {
+      const c = await api.get('/compteurs');
+      setNbNotifs(c.notifications); setNbMessages(c.messages);
+      pastilleIcone(c.notifications + c.messages);
+    } catch {
+      // serveur pas encore à jour ou hors ligne : les pastilles gardent leur dernière valeur
+    }
+  }, []);
+  useEffect(() => {
+    const t = setInterval(compteurs, 60000);
+    const abonnement = AppState.addEventListener('change', (etat) => { if (etat === 'active') compteurs(); });
+    return () => { clearInterval(t); abonnement.remove(); };
+  }, [compteurs]);
 
   const charger = useCallback(async () => {
     try {
@@ -163,13 +183,14 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
       await rafraichirProfil();
       setEnAttente(sync.restantes);
       if (sync.envoyees) setMessage(`${sync.envoyees} saisie(s) en attente envoyée(s) au serveur.`);
-      const [b, r, n] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference'), api.get('/notifications').catch(() => [])]);
-      setBord(b); setReference(r); setNbNotifs(Array.isArray(n) ? n.length : 0); setErreur(null);
+      const [b, r] = await Promise.all([api.get(`/tableau-de-bord?periode=${periode}`), api.get('/reference')]);
+      setBord(b); setReference(r); setErreur(null);
+      compteurs();
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Chargement impossible.');
       setEnAttente((await fileAttente()).length);
     }
-  }, [periode]);
+  }, [periode, compteurs]);
   useEffect(() => { charger(); }, [charger]);
   // Notifications push : jeton du téléphone envoyé au serveur ; une notification touchée ouvre l'écran concerné
   useEffect(() => { activerNotifications(); }, []);
@@ -194,7 +215,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const cleOnglets = onglets.join();
 
   const appli = useMemo<Appli>(() => ({
-    session, onDeconnexion, onglet, setOnglet, onglets, version, enAttente, nbNotifs, message, effacerMessage, bord, reference, erreur, periode, setPeriode, notifier,
+    session, onDeconnexion, onglet, setOnglet, onglets, version, enAttente, nbNotifs, nbMessages, compteurs, message, effacerMessage, bord, reference, erreur, periode, setPeriode, notifier,
     rafraichir: async () => { await charger(); setVersion((v) => v + 1); },
     terminer: (m: string) => { retour(); notifier(m); setVersion((v) => v + 1); charger(); },
     relanceFaite: async (id: number) => {
@@ -204,12 +225,12 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     },
     choisirCourrier: () => setChoixCourrier(true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [session, onDeconnexion, onglet, cleOnglets, version, enAttente, nbNotifs, message, effacerMessage, bord, reference, erreur, periode, notifier, charger]);
+  }), [session, onDeconnexion, onglet, cleOnglets, version, enAttente, nbNotifs, nbMessages, compteurs, message, effacerMessage, bord, reference, erreur, periode, notifier, charger]);
 
   return (
     <Contexte.Provider value={appli}>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bleu }} edges={['top', 'left', 'right']}>
-        <NavigationContainer ref={navigation} theme={THEME}>
+        <NavigationContainer ref={navigation} theme={THEME} onStateChange={compteurs}>
           <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.fond }, animation: 'slide_from_right' }}>
             <Stack.Screen name="racine" component={Racine} />
             <Stack.Screen name="ecran" component={EcranDetail} />
@@ -242,7 +263,7 @@ function EnTete({ titre, detail }: { titre: string; detail: boolean }) {
         </Pressable>
       )}
       {!detail && (
-        <Pressable onPress={() => aller({ nom: 'notifications' })} accessibilityRole="button" accessibilityLabel={a.nbNotifs ? `Notifications, ${a.nbNotifs} en attente` : 'Notifications'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => aller({ nom: 'notifications' })} accessibilityRole="button" accessibilityLabel={a.nbNotifs ? `Notifications, ${a.nbNotifs} nouvelle(s)` : 'Notifications'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icone nom="bell" taille={22} couleur="#fff" />
           {a.nbNotifs > 0 && (
             <View style={{ position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: C.danger, borderWidth: 2, borderColor: C.bleu, alignItems: 'center', justifyContent: 'center' }}>
@@ -303,7 +324,7 @@ function Racine() {
     contenu = (
       <>
         <Message texte={a.erreur} />
-        {a.bord ? <Accueil d={a.bord} aller={aller} onglets={onglets} onRelanceFaite={a.relanceFaite} charge={peut('charge')} periode={a.periode} choisirPeriode={a.setPeriode} />
+        {a.bord ? <Accueil d={a.nbMessages === null ? a.bord : { ...a.bord, messages_non_lus: a.nbMessages }} aller={aller} onglets={onglets} onRelanceFaite={a.relanceFaite} charge={peut('charge')} periode={a.periode} choisirPeriode={a.setPeriode} />
           : a.erreur ? null : <Chargement />}
       </>
     );
@@ -340,14 +361,14 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
   let contenu: React.ReactNode;
   switch (ecran.nom) {
     case 'prospect': contenu = <FicheProspect key={`p${ecran.id}-${version}`} id={ecran.id} types={reference?.types_interaction ?? []} onMessage={notifier} aller={aller} />; break;
-    case 'notifications': contenu = <Notifications aller={aller} ouvrirDemandes={() => {
+    case 'notifications': contenu = <Notifications aller={aller} onVues={a.compteurs} ouvrirDemandes={() => {
       versRacine();
       if (a.onglets.includes('depenses')) a.setOnglet('depenses'); else { a.setOnglet('accueil'); aller({ nom: 'demandes' }); }
     }} />; break;
     case 'pipeline': contenu = <Pipeline aller={aller} version={version} />; break;
     case 'prospection': contenu = <Programme aller={aller} version={version} onMessage={notifier} />; break;
     case 'messagerie': contenu = <ListeMessagerie aller={aller} version={version} />; break;
-    case 'conversation': contenu = <Conversation key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />; break;
+    case 'conversation': contenu = <Conversation key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} onLu={a.compteurs} />; break;
     case 'opportunite': contenu = <FicheOpportunite key={ecran.id} id={ecran.id} aller={aller} onMessage={notifier} />; break;
     case 'modifierProspect': contenu = <ModifierProspect id={ecran.id} origines={reference?.origines ?? []} onTermine={terminer} />; break;
     case 'factures': contenu = <ListeFactures aller={aller} version={version} />; break;

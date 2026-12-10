@@ -121,3 +121,30 @@ export function surNotificationClient(ouvrir: (projet: number, onglet?: string) 
     return () => {};
   }
 }
+
+/**
+ * Retire de la barre du téléphone les notifications déjà traitées dans l'application : toutes (filtre absent),
+ * ou celles dont la cible répond au filtre (par exemple une conversation qu'on vient de lire).
+ */
+export async function effacerNotificationsAffichees(filtre?: (cible: any) => boolean): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    if (!filtre) { await Notifications.dismissAllNotificationsAsync(); return; }
+    for (const n of await Notifications.getPresentedNotificationsAsync()) {
+      if (filtre((n.request.content.data as any)?.cible)) await Notifications.dismissNotificationAsync(n.request.identifier);
+    }
+  } catch {
+    // sans incidence : la notification restera simplement dans la barre
+  }
+}
+
+/** Pastille sur l'icône de l'application (iPhone, et lanceurs Android qui l'affichent) : nouveautés non vues. */
+export async function pastilleIcone(nombre: number): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await Notifications.setBadgeCountAsync(Math.max(0, nombre));
+    if (nombre === 0) await Notifications.dismissAllNotificationsAsync();
+  } catch {
+    // lanceur sans pastille
+  }
+}

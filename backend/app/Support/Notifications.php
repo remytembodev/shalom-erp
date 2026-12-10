@@ -18,6 +18,29 @@ use App\Models\User;
  */
 class Notifications
 {
+    /**
+     * Empreinte d'une notification, pour savoir si elle a déjà été vue. Elle change avec son contenu :
+     * un nouveau message dans une conversation (« 3 messages non lus ») redevient une nouveauté.
+     */
+    public static function cle(array $n): string
+    {
+        return isset($n['avis']) ? 'a'.$n['avis'] : substr(md5($n['groupe'].'|'.$n['url'].'|'.$n['titre']), 0, 12);
+    }
+
+    /** Notifications pas encore vues (celles apparues depuis la dernière ouverture de la liste). */
+    public static function nouvelles(User $u, ?array $liste = null): array
+    {
+        $vues = array_flip((array) ($u->notifications_vues ?? []));
+
+        return array_values(array_filter($liste ?? self::pour($u), fn ($n) => ! isset($vues[self::cle($n)])));
+    }
+
+    /** La liste a été ouverte : tout ce qu'elle contient est vu, le compteur revient à 0. */
+    public static function marquerVues(User $u): void
+    {
+        $u->forceFill(['notifications_vues' => array_map([self::class, 'cle'], self::pour($u))])->saveQuietly();
+    }
+
     /** @return array<int, array{groupe:string, titre:string, sous:string, url:string, ton:string, icone:string}> */
     public static function pour(User $u): array
     {

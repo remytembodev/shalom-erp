@@ -1197,3 +1197,22 @@ window.lireNombre = function (v, strict) {
   }, 8000);
 })();
 
+
+// Cloche : à l'ouverture de la liste, les notifications sont vues et le compteur revient à 0 (aussi sur le téléphone)
+(function () {
+  var cloche = document.querySelector('details.notifications[data-marquer-vues]');
+  if (!cloche) return;
+  cloche.addEventListener('toggle', function () {
+    if (!cloche.open || !cloche.dataset.marquerVues) return;
+    var url = cloche.dataset.marquerVues;
+    delete cloche.dataset.marquerVues;
+    var jeton = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+    fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': jeton } })
+      .then(function (r) {
+        if (!r.ok) return;
+        var compteur = cloche.querySelector('summary .compteur');
+        if (compteur) compteur.remove();
+        cloche.querySelector('summary').setAttribute('aria-label', 'Notifications');
+      }).catch(function () {});
+  });
+})();

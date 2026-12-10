@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Avis;
+use App\Support\Notifications;
 use Illuminate\Http\Request;
 
 /** Historique « Pour vous » : un avis ouvert est marqué comme lu et disparaît de la cloche. */
@@ -33,5 +34,13 @@ class AvisController extends Controller
         $avis->update(['lu_le' => $avis->lu_le ?? now()]);
 
         return ['ok' => true];
+    }
+
+    /** POST /notifications/vues (site) : la cloche a été ouverte, son compteur revient à 0. */
+    public function vues(Request $r)
+    {
+        Notifications::marquerVues($r->user());
+
+        return $r->expectsJson() ? ['ok' => true] : back();
     }
 }

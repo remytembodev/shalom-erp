@@ -66,6 +66,8 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
     Route::get('/calendrier', [OutilsApiController::class, 'calendrier']);
     Route::get('/recherche', [OutilsApiController::class, 'recherche']);
     Route::get('/notifications', [Bu::class, 'notifications']);
+    Route::post('/notifications/vues', [Bu::class, 'notificationsVues']);
+    Route::get('/compteurs', [Bu::class, 'compteurs']);
     Route::post('/avis/tout-lu', [AvisController::class, 'toutLu']);
     Route::post('/avis/{avis}/lu', [AvisController::class, 'lu']);
 
