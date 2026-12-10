@@ -18,6 +18,7 @@ export default function Accueil({ d, aller, onglets, charge, periode, choisirPer
         {peut('prospects', 'w') && <Raccourci icone="user-plus" libelle="Prospect" cle onPress={() => aller({ nom: 'nouveauProspect' })} />}
         {peut('demandes') && <Raccourci icone="credit-card" libelle="Dépense" cle={!peut('prospects', 'w')} onPress={() => aller({ nom: 'nouvelleDemande' })} />}
         <Raccourci icone="message-circle" libelle="Messages" pastille={d.messages_non_lus} onPress={() => aller({ nom: 'messagerie' })} />
+        <Raccourci icone="mic" libelle="Réunions" pastille={d.reunions_ouvertes} onPress={() => aller({ nom: 'reunions' })} />
         <Raccourci icone="calendar" libelle="Calendrier" onPress={() => aller({ nom: 'calendrier' })} />
         {charge && <Raccourci icone="bar-chart-2" libelle="Charge" onPress={() => aller({ nom: 'charge' })} />}
         {peut('prospects', 'w') && <Raccourci icone="map" libelle="Programme" onPress={() => aller({ nom: 'prospection' })} />}

@@ -102,6 +102,7 @@ export type TableauDeBord = {
   relances: { id: number; libelle: string; echeance: DateIso; retard: boolean; tiers_id: number; tiers: string }[];
   /** Programme de prospection du jour (profils qui prospectent), sinon null. */
   messages_non_lus?: number;
+  reunions_ouvertes?: number;
   prospection?: { aujourdhui: { id: number; heure: string | null; type: string; cible: string; tiers_id: number | null; objectif: string | null }[]; demain: number; en_retard: number } | null;
   projets: {
     id: number; nom: string; client: string | null; avancement: number; retards: number; budget: number | null; depenses: number | null;
@@ -261,3 +262,16 @@ export type FilConversation = {
   reactions: string[];
 };
 export type FicheJointe = { titre: string; detail: string; lien: string };
+
+// --- Réunions en ligne (audio + partage d'écran) ---
+export type StatutReunion = 'À venir' | 'Ouverte' | 'Terminée' | 'Annulée';
+export type ReunionResume = {
+  id: number; titre: string; statut: StatutReunion; horaire: string; debut: string; duree: number;
+  organisateur: { id: number; nom: string }; nb_invites: number; gere: boolean; ouverte: boolean; ouvre_a: string;
+};
+export type InviteReunion = { id: number; nom: string; role: string; identite: string; present: boolean };
+export type ReunionDetail = ReunionResume & {
+  description: string | null; date: string; heure: string; invites: InviteReunion[]; identite_organisateur: string; configuree: boolean;
+};
+export type ListeReunions = { prochaines: ReunionResume[]; passees: ReunionResume[]; invitables: { id: number; nom: string; role: string }[]; durees: number[] };
+export type AccesReunion = { url: string; jeton: string; identite: string };

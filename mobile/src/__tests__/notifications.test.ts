@@ -25,3 +25,8 @@ test('une notification de message ouvre la conversation', () => {
   expect(ecranDeNotification(reponse({ cible: { nom: 'conversation', id: 12 } }))).toEqual({ nom: 'conversation', id: 12 });
   expect(ecranDeNotification(reponse({ cible: { nom: 'conversation', id: 'x' } }))).toEqual({ nom: 'notifications' });
 });
+
+test('une notification de réunion ouvre la fiche de la réunion', () => {
+  expect(ecranDeNotification(reponse({ cible: { nom: 'reunion', id: 4 } }))).toEqual({ nom: 'reunion', id: 4 });
+  expect(ecranDeNotification(reponse({ cible: { nom: 'reunion', id: '4' } }))).toEqual({ nom: 'notifications' });
+});

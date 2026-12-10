@@ -23,6 +23,8 @@ import Accueil from './src/ecrans/Accueil';
 import { Achats, FactureFournisseur, FicheCommande, NouvelleCommande } from './src/ecrans/Achats';
 import { FicheFacture, FicheOpportunite, ListeFactures, ModifierProspect, Notifications, Pipeline } from './src/ecrans/Bureau';
 import { Conversation, ListeMessagerie } from './src/ecrans/Messagerie';
+import { FicheReunion, ListeReunions, PlanifierReunion } from './src/ecrans/Reunions';
+import { SalleReunion } from './src/reunion/Salle';
 import { Programme } from './src/ecrans/Prospection';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
@@ -54,13 +56,15 @@ const TITRES_ECRAN: Record<Ecran['nom'], string> = {
   demandes: 'Dépenses',
   interventions: 'Interventions', intervention: 'Intervention',
   achats: 'Achats', commande: 'Bon de commande', nouvelleCommande: 'Nouvelle commande', factureFournisseur: 'Facture fournisseur',
+  reunions: 'Réunions', reunion: 'Réunion', planifierReunion: 'Planifier une réunion', salleReunion: 'Salle de réunion',
 };
-const titreEcran = (e: Ecran) => e.nom === 'nouveauCourrier'
+const titreEcran = (e: Ecran) => e.nom === 'planifierReunion' ? (e.id ? 'Modifier la réunion' : e.immediate ? 'Réunion immédiate' : 'Planifier une réunion')
+  : e.nom === 'nouveauCourrier'
   ? (e.origine ? (e.sens === 'sortant' ? 'Réponse envoyée' : 'Réponse reçue') : e.sens === 'sortant' ? 'Courrier envoyé' : 'Courrier reçu')
   : TITRES_ECRAN[e.nom];
 
 /** Écrans de détail qui sont des listes : ils défilent eux-mêmes (FlatList), sans page autour. */
-const ECRANS_LISTE: Ecran['nom'][] = ['courriers', 'factures', 'demandes', 'interventions', 'achats', 'stock', 'messagerie', 'conversation'];
+const ECRANS_LISTE: Ecran['nom'][] = ['courriers', 'factures', 'demandes', 'interventions', 'achats', 'stock', 'messagerie', 'conversation', 'reunions'];
 /** Onglets qui sont des listes ; les autres (accueil, compte) sont des pages. */
 const ONGLETS_LISTE: Onglet[] = ['taches', 'interventions', 'prospects', 'courrier', 'depenses', 'projets', 'stock'];
 
@@ -127,7 +131,7 @@ export default function App() {
 type Appli = {
   session: Session; onDeconnexion: () => void;
   onglet: Onglet; setOnglet: (o: Onglet) => void; onglets: Onglet[];
-  version: number; enAttente: number; nbNotifs: number; nbMessages: number | null; message: string | null; effacerMessage: () => void;
+  version: number; enAttente: number; nbNotifs: number; nbMessages: number | null; nbReunions: number | null; message: string | null; effacerMessage: () => void;
   /** Relit les compteurs des pastilles (cloche, messages) après une lecture. */
   compteurs: () => void;
   bord: TableauDeBord | null; reference: Reference | null; erreur: string | null; periode: string; setPeriode: (p: string) => void;
@@ -158,13 +162,14 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const [choixCourrier, setChoixCourrier] = useState(false);
   const [nbNotifs, setNbNotifs] = useState(0);
   const [nbMessages, setNbMessages] = useState<number | null>(null);
+  const [nbReunions, setNbReunions] = useState<number | null>(null);
 
   // Pastilles de la cloche et des messages : relues après chaque lecture, au retour dans l'application,
   // à chaque changement d'écran et toutes les minutes, pour revenir à 0 dès que tout a été lu.
   const compteurs = useCallback(async () => {
     try {
       const c = await api.get('/compteurs');
-      setNbNotifs(c.notifications); setNbMessages(c.messages);
+      setNbNotifs(c.notifications); setNbMessages(c.messages); setNbReunions(typeof c.reunions === 'number' ? c.reunions : null);
       pastilleIcone(c.notifications + c.messages);
     } catch {
       // serveur pas encore à jour ou hors ligne : les pastilles gardent leur dernière valeur
@@ -215,7 +220,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
   const cleOnglets = onglets.join();
 
   const appli = useMemo<Appli>(() => ({
-    session, onDeconnexion, onglet, setOnglet, onglets, version, enAttente, nbNotifs, nbMessages, compteurs, message, effacerMessage, bord, reference, erreur, periode, setPeriode, notifier,
+    session, onDeconnexion, onglet, setOnglet, onglets, version, enAttente, nbNotifs, nbMessages, nbReunions, compteurs, message, effacerMessage, bord, reference, erreur, periode, setPeriode, notifier,
     rafraichir: async () => { await charger(); setVersion((v) => v + 1); },
     terminer: (m: string) => { retour(); notifier(m); setVersion((v) => v + 1); charger(); },
     relanceFaite: async (id: number) => {
@@ -225,7 +230,7 @@ function Application({ session, onDeconnexion }: { session: Session; onDeconnexi
     },
     choisirCourrier: () => setChoixCourrier(true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [session, onDeconnexion, onglet, cleOnglets, version, enAttente, nbNotifs, nbMessages, compteurs, message, effacerMessage, bord, reference, erreur, periode, notifier, charger]);
+  }), [session, onDeconnexion, onglet, cleOnglets, version, enAttente, nbNotifs, nbMessages, nbReunions, compteurs, message, effacerMessage, bord, reference, erreur, periode, notifier, charger]);
 
   return (
     <Contexte.Provider value={appli}>
@@ -324,7 +329,7 @@ function Racine() {
     contenu = (
       <>
         <Message texte={a.erreur} />
-        {a.bord ? <Accueil d={a.nbMessages === null ? a.bord : { ...a.bord, messages_non_lus: a.nbMessages }} aller={aller} onglets={onglets} onRelanceFaite={a.relanceFaite} charge={peut('charge')} periode={a.periode} choisirPeriode={a.setPeriode} />
+        {a.bord ? <Accueil d={{ ...a.bord, ...(a.nbMessages === null ? {} : { messages_non_lus: a.nbMessages }), ...(a.nbReunions === null ? {} : { reunions_ouvertes: a.nbReunions }) }} aller={aller} onglets={onglets} onRelanceFaite={a.relanceFaite} charge={peut('charge')} periode={a.periode} choisirPeriode={a.setPeriode} />
           : a.erreur ? null : <Chargement />}
       </>
     );
@@ -357,6 +362,8 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
   const a = useAppli();
   const ecran = route.params;
   const { version, reference, notifier, terminer } = a;
+  // La salle de réunion occupe tout l'écran (thème sombre, ses propres commandes)
+  if (ecran.nom === 'salleReunion') return <SalleReunion key={ecran.id} id={ecran.id} fermer={() => { retour(); a.compteurs(); }} />;
 
   let contenu: React.ReactNode;
   switch (ecran.nom) {
@@ -384,6 +391,9 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
     case 'commande': contenu = <FicheCommande key={`bc${ecran.id}-${version}`} id={ecran.id} aller={aller} onMessage={notifier} />; break;
     case 'nouvelleCommande': contenu = <NouvelleCommande fournisseur={ecran.fournisseur} onTermine={terminer} />; break;
     case 'factureFournisseur': contenu = <FactureFournisseur commande={ecran.commande} onTermine={terminer} />; break;
+    case 'reunions': contenu = <ListeReunions aller={aller} version={version} />; break;
+    case 'reunion': contenu = <FicheReunion key={`re${ecran.id}-${version}`} id={ecran.id} aller={aller} onMessage={notifier} />; break;
+    case 'planifierReunion': contenu = <PlanifierReunion id={ecran.id} immediate={ecran.immediate} aller={aller} onTermine={terminer} />; break;
     case 'calendrier': contenu = <Calendrier aller={aller} />; break;
     case 'recherche': contenu = <Recherche aller={aller} />; break;
     case 'charge': contenu = <Charge aller={aller} />; break;

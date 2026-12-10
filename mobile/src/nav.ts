@@ -29,7 +29,11 @@ export type Ecran =
   | { nom: 'achats' }
   | { nom: 'commande'; id: number }
   | { nom: 'nouvelleCommande'; fournisseur?: number }
-  | { nom: 'factureFournisseur'; commande: number };
+  | { nom: 'factureFournisseur'; commande: number }
+  | { nom: 'reunions' }
+  | { nom: 'reunion'; id: number }
+  | { nom: 'planifierReunion'; immediate?: boolean; id?: number }
+  | { nom: 'salleReunion'; id: number };
 export type Aller = (e: Ecran) => void;
 /** Courrier reçu auquel on répond (la réponse lui sera reliée et le passera en « Traité »). */
 export type OrigineCourrier = { id: number; numero: string; objet: string; correspondant: string; tiers_id: number | null };

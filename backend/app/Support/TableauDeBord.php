@@ -9,6 +9,7 @@ use App\Models\Operation;
 use App\Models\Opportunite;
 use App\Models\Projet;
 use App\Models\Relance;
+use App\Models\Reunion;
 use App\Models\Tache;
 use App\Models\Tiers;
 use App\Models\User;
@@ -46,6 +47,7 @@ class TableauDeBord
         $periode = array_key_exists($periode, self::PERIODES) ? $periode : 'mois';
         $d = ['tresorerie' => null, 'pipeline' => null, 'projets' => null, 'alertes' => [], 'periode' => $periode, 'periode_libelle' => self::PERIODES[$periode]];
         $d['messages_non_lus'] = Messagerie::nonLus($u);
+        $d['reunions_ouvertes'] = Reunion::ouvertesPour($u);
 
         if ($u->peut('tresorerie')) {
             $comptes = Compte::orderBy('type')->orderBy('nom')->get()->map(fn ($c) => [

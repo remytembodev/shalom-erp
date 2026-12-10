@@ -11,6 +11,7 @@ use App\Models\Demande;
 use App\Models\Facture;
 use App\Models\Operation;
 use App\Models\Opportunite;
+use App\Models\Reunion;
 use App\Models\Tiers;
 use App\Support\Caisse;
 use App\Support\Erp;
@@ -75,7 +76,7 @@ class BureauApiController extends Controller
     {
         $u = $r->user();
 
-        return ['notifications' => count(Notifications::nouvelles($u)), 'messages' => Messagerie::nonLus($u)];
+        return ['notifications' => count(Notifications::nouvelles($u)), 'messages' => Messagerie::nonLus($u), 'reunions' => Reunion::ouvertesPour($u)];
     }
 
     // --- Pipeline ---

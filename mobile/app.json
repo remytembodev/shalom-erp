@@ -18,7 +18,15 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "cd.shalomekenge.erp"
+      "package": "cd.shalomekenge.erp",
+      "permissions": [
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,7 +54,7 @@
         {
           "cameraPermission": "Ekenge Pilote utilise l'appareil photo pour joindre un justificatif, la copie d'un courrier ou une photo d'intervention.",
           "photosPermission": "Ekenge Pilote accède à vos photos pour joindre un justificatif, la copie d'un courrier ou une photo d'intervention.",
-          "microphonePermission": "Ekenge Pilote utilise le micro pour enregistrer les messages vocaux de la messagerie."
+          "microphonePermission": "Ekenge Pilote utilise le micro pour les messages vocaux de la messagerie et pour parler pendant les réunions en ligne."
         }
       ],
       "expo-font",
@@ -73,8 +81,24 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Ekenge Pilote utilise le micro pour enregistrer les messages vocaux de la messagerie.",
+          "microphonePermission": "Ekenge Pilote utilise le micro pour les messages vocaux de la messagerie et pour parler pendant les réunions en ligne.",
           "recordAudioAndroid": true
+        }
+      ],
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication",
+            "enableScreenShareService": true
+          }
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "Ekenge Pilote utilise le micro pour les messages vocaux de la messagerie et pour parler pendant les réunions en ligne.",
+          "cameraPermission": "Ekenge Pilote utilise l'appareil photo pour joindre un justificatif ou une photo d'intervention."
         }
       ]
     ]

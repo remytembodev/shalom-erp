@@ -88,6 +88,7 @@ export function ecranDeNotification(r: Notifications.NotificationResponse): Ecra
   const cible = (r.notification.request.content.data as any)?.cible;
   if (cible?.nom === 'prospection') return { nom: 'prospection' };
   if (cible?.nom === 'conversation' && Number.isInteger(cible.id)) return { nom: 'conversation', id: cible.id };
+  if (cible?.nom === 'reunion' && Number.isInteger(cible.id)) return { nom: 'reunion', id: cible.id };
   return cible && ['tache', 'projet', 'prospect', 'courrier', 'intervention'].includes(cible.nom) && Number.isInteger(cible.id)
     ? { nom: cible.nom, id: cible.id } : { nom: 'notifications' };
 }
