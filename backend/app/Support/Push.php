@@ -104,6 +104,9 @@ class Push
         if (preg_match('#^/espace-client/projets/(\d+)(?:/(actualites|echanges))?$#', $chemin, $m)) {
             return ['nom' => 'client_projet', 'id' => (int) $m[1], 'onglet' => $m[2] ?? null];
         }
+        if (preg_match('#^/reunions/(\d+)$#', $chemin, $m)) {
+            return ['nom' => 'reunion', 'id' => (int) $m[1]];
+        }
         if (preg_match('#^/messagerie/(\d+)$#', $chemin, $m)) {
             return ['nom' => 'conversation', 'id' => (int) $m[1]];
         }

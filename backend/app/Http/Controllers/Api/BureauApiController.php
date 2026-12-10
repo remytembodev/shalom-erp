@@ -45,6 +45,8 @@ class BureauApiController extends Controller
                 $cible = ['nom' => 'demandes'];
             } elseif ($n['url'] === '/prospection') {
                 $cible = ['nom' => 'prospection'];
+            } elseif (preg_match('#^/reunions/(\d+)$#', $n['url'], $m)) {
+                $cible = ['nom' => 'reunion', 'id' => (int) $m[1]];
             } elseif (preg_match('#^/messagerie/(\d+)$#', $n['url'], $m)) {
                 $cible = ['nom' => 'conversation', 'id' => (int) $m[1]];
             }

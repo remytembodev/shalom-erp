@@ -28,6 +28,7 @@ use App\Http\Controllers\ProspectionController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\RapprochementController;
 use App\Http\Controllers\RechercheController;
+use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\SecuriteController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\TacheController;
@@ -80,6 +81,17 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
     Route::get('/', DashboardController::class);
     Route::get('/recherche', RechercheController::class);
     Route::get('/calendrier', [PlanningController::class, 'calendrier']);
+
+    // --- Salle de réunion en ligne (audio + partage d'écran) : tout utilisateur de l'équipe ---
+    Route::get('/reunions', [ReunionController::class, 'index']);
+    Route::post('/reunions', [ReunionController::class, 'store'])->middleware('throttle:20,1');
+    Route::get('/reunions/{reunion}', [ReunionController::class, 'show'])->whereNumber('reunion');
+    Route::post('/reunions/{reunion}', [ReunionController::class, 'update'])->whereNumber('reunion');
+    Route::post('/reunions/{reunion}/annuler', [ReunionController::class, 'annuler']);
+    Route::post('/reunions/{reunion}/terminer', [ReunionController::class, 'terminer']);
+    Route::get('/reunions/{reunion}/salle', [ReunionController::class, 'salle']);
+    Route::post('/reunions/{reunion}/jeton', [ReunionController::class, 'jeton'])->middleware('throttle:30,1');
+    Route::post('/reunions/{reunion}/moderer', [ReunionController::class, 'moderer'])->middleware('throttle:60,1');
 
     // --- Messagerie interne : tout utilisateur connecté (les règles fines sont dans App\Support\Messagerie) ---
     Route::get('/messagerie', [MessagerieController::class, 'index']);

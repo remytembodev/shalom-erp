@@ -21,16 +21,31 @@ class EnTetesSecurite
         $h->set('X-Content-Type-Options', 'nosniff');
         $h->set('X-Frame-Options', 'DENY');
         $h->set('Referrer-Policy', 'same-origin');
-        $h->set('Permissions-Policy', 'geolocation=(), microphone=(self), payment=(), usb=()');
+        // Micro et partage d'écran autorisés pour le site lui-même (salle de réunion, messages vocaux)
+        $h->set('Permissions-Policy', 'geolocation=(), microphone=(self), display-capture=(self), payment=(), usb=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         if (! $h->has('Content-Security-Policy') && str_contains((string) $h->get('Content-Type'), 'text/html')) {
             $h->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-".app('csp-nonce')."'; "
-                ."font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+                ."font-src 'self'; connect-src 'self'".self::serveurConference()."; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
         }
         if ($request->isSecure()) {
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
         return $reponse;
+    }
+
+    /** Serveur de conférence (salle de réunion) : connexion temps réel wss:// et son adresse https:// (vérifications de LiveKit). */
+    private static function serveurConference(): string
+    {
+        $hote = parse_url((string) config('services.livekit.url'), PHP_URL_HOST);
+        if (! $hote || ! preg_match('/^[a-z0-9.-]+$/i', $hote)) {
+            return '';
+        }
+        $port = parse_url((string) config('services.livekit.url'), PHP_URL_PORT);
+        $origine = $hote.($port ? ':'.$port : '');
+        $local = in_array($hote, ['localhost', '127.0.0.1'], true);
+
+        return " wss://{$origine} https://{$origine}".($local ? " ws://{$origine} http://{$origine}" : '');
     }
 }

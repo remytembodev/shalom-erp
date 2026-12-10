@@ -9,6 +9,7 @@ use App\Models\Courrier;
 use App\Models\Demande;
 use App\Models\Facture;
 use App\Models\Relance;
+use App\Models\Reunion;
 use App\Models\Tache;
 use App\Models\User;
 
@@ -66,6 +67,19 @@ class Notifications
                     'sous' => $c->dernier_message_le ? jour($c->dernier_message_le).' '.$c->dernier_message_le->format('H:i') : '',
                 ];
             }
+        }
+
+        // Réunions du jour et réunions ouvertes : un lien direct vers la salle
+        $reunions = Reunion::pour($u)->whereNull('annulee_le')->whereNull('terminee_le')
+            ->whereBetween('debut', [now()->subHours(Reunion::GRACE + 4), now()->endOfDay()])->orderBy('debut')->limit(6)->get()
+            ->filter(fn (Reunion $r) => in_array($r->statut(), ['Ouverte', 'À venir'], true))->take(3);
+        foreach ($reunions as $r) {
+            $ouverte = $r->ouverte();
+            $liste[] = [
+                'groupe' => 'Réunions', 'ton' => $ouverte ? 'danger' : 'info', 'icone' => 'micro', 'url' => '/reunions/'.$r->id,
+                'titre' => ($ouverte ? 'Réunion ouverte : ' : 'Réunion à '.$r->debut->format('H:i').' : ').$r->titre,
+                'sous' => $ouverte ? 'La salle est ouverte · touchez pour rejoindre' : 'Aujourd\'hui · '.$r->debut->format('H:i').' – '.$r->fin()->format('H:i'),
+            ];
         }
 
         if ($u->peut('valider')) {

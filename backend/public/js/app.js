@@ -1216,3 +1216,26 @@ window.lireNombre = function (v, strict) {
       }).catch(function () {});
   });
 })();
+
+// Réunions : filtre des collègues à inviter (masque aussi les titres de service vides)
+(function () {
+  document.querySelectorAll('[data-filtre-invites]').forEach(function (champ) {
+    var zone = champ.closest('[data-zone-invites]');
+    if (!zone) return;
+    var sansAccents = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    champ.addEventListener('input', function () {
+      var q = sansAccents(champ.value.trim());
+      var titre = null, visibles = 0, service = '';
+      var fermer = function () { if (titre) titre.hidden = visibles === 0; };
+      Array.prototype.forEach.call(zone.children, function (el) {
+        if (el.matches('p.note')) { fermer(); titre = el; visibles = 0; service = sansAccents(el.textContent); return; }
+        if (!el.matches('.choix-personne')) return;
+        var montrer = !q || (service + ' ' + sansAccents(el.textContent)).indexOf(q) !== -1 || el.querySelector('input').checked;
+        el.hidden = !montrer;
+        if (montrer) visibles++;
+      });
+      fermer();
+    });
+    champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  });
+})();

@@ -35,6 +35,14 @@ return [
         ],
     ],
 
+    // Salle de réunion en ligne : serveur de conférence LiveKit (LiveKit Cloud ou installé sur un serveur à soi).
+    // url = adresse wss://… donnée par LiveKit ; clé et secret = paire « API key / secret » du projet LiveKit.
+    'livekit' => [
+        'url' => env('LIVEKIT_URL'),
+        'key' => env('LIVEKIT_API_KEY'),
+        'secret' => env('LIVEKIT_API_SECRET'),
+    ],
+
     'whatsapp' => [
         'mode' => env('WHATSAPP_MODE', 'log'), // log = rien n'est envoyé ; meta = API WhatsApp Cloud
         'token' => env('WHATSAPP_TOKEN'),

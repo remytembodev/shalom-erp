@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\OutilsApiController;
 use App\Http\Controllers\Api\ProjetApiController;
 use App\Http\Controllers\Api\ProspectApiController;
 use App\Http\Controllers\Api\ProspectionApiController;
+use App\Http\Controllers\Api\ReunionApiController;
 use App\Http\Controllers\Api\SessionApiController;
 use App\Http\Controllers\Api\StockApiController as St;
 use App\Http\Controllers\AvisController;
@@ -70,6 +71,16 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
     Route::get('/compteurs', [Bu::class, 'compteurs']);
     Route::post('/avis/tout-lu', [AvisController::class, 'toutLu']);
     Route::post('/avis/{avis}/lu', [AvisController::class, 'lu']);
+
+    // Salle de réunion en ligne
+    Route::get('/reunions', [ReunionApiController::class, 'index']);
+    Route::post('/reunions', [ReunionApiController::class, 'store'])->middleware('throttle:20,1');
+    Route::get('/reunions/{reunion}', [ReunionApiController::class, 'show'])->whereNumber('reunion');
+    Route::post('/reunions/{reunion}', [ReunionApiController::class, 'update'])->whereNumber('reunion');
+    Route::post('/reunions/{reunion}/annuler', [ReunionApiController::class, 'annuler']);
+    Route::post('/reunions/{reunion}/terminer', [ReunionApiController::class, 'terminer']);
+    Route::post('/reunions/{reunion}/jeton', [ReunionApiController::class, 'jeton'])->middleware('throttle:30,1');
+    Route::post('/reunions/{reunion}/moderer', [ReunionApiController::class, 'moderer'])->middleware('throttle:60,1');
 
     // Messagerie interne : tout utilisateur connecté (règles dans App\Support\Messagerie)
     Route::get('/messagerie', [MessagerieApiController::class, 'index']);
