@@ -129,9 +129,21 @@ async function formulaire(champs: Record<string, any>, fichier: Fichier): Promis
   const f = new FormData();
   for (const [cle, v] of Object.entries(champs)) if (v !== undefined && v !== null) f.append(cle, String(v));
   if (Platform.OS === 'web') f.append('justificatif', await (await fetch(fichier.uri)).blob(), fichier.nom);
-  else f.append('justificatif', { uri: fichier.uri, name: fichier.nom, type: fichier.type } as any);
+  else {
+    // Le fetch d'Expo (installé à la place de celui de React Native) n'accepte pas une pièce décrite par sa
+    // seule adresse { uri } : il lève « Unsupported FormDataPart implementation ». Il lit le contenu par bytes().
+    // L'adresse reste fournie pour le fetch de React Native ; le nom et le type servent aux deux.
+    // Chargé ici seulement : le module n'a pas d'équivalent sur le web
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { File: FichierLocal } = require('expo-file-system') as typeof import('expo-file-system');
+    const fichierLocal = new FichierLocal(fichier.uri);
+    f.append('justificatif', { uri: fichier.uri, name: fichier.nom, type: fichier.type, bytes: () => fichierLocal.bytes() } as any);
+  }
   return f;
 }
+
+/** Accès au corps multipart pour les tests. */
+export const formulairePourTest = formulaire;
 
 /** Appel HTTP brut au serveur : JSON ou multipart, erreurs traduites en ErreurApi / ErreurReseau. */
 async function requete(serveur: string, chemin: string, options: { methode?: string; corps?: any; token?: string; cle?: string } = {}) {
