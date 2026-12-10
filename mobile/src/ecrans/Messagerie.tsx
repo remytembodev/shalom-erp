@@ -5,7 +5,22 @@ import { Alert, FlatList, Linking, Modal, Platform, Pressable, ScrollView, Switc
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { AudioQuality, IOSOutputFormat, RecordingOptions, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+
+/**
+ * Réglage « voix » : mono, 32 kbit/s AAC (.m4a), environ 240 Ko par minute, soit 4 fois moins que le préréglage
+ * « haute qualité » (stéréo 128 kbit/s, pensé pour la musique). Sur une connexion mobile lente, un vocal
+ * trop lourd n'arrivait pas à monter à temps et restait bloqué dans la file d'attente.
+ */
+const REGLAGE_VOIX: RecordingOptions = {
+  ...RecordingPresets.HIGH_QUALITY,
+  sampleRate: 22050,
+  numberOfChannels: 1,
+  bitRate: 32000,
+  android: { outputFormat: 'mpeg4', audioEncoder: 'aac' },
+  ios: { ...RecordingPresets.HIGH_QUALITY.ios, outputFormat: IOSOutputFormat.MPEG4AAC, audioQuality: AudioQuality.MEDIUM },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
+};
 import { api, envoyerOuDifferer, Fichier, pluriel } from '../api';
 import { Liste } from '../cadre';
 import { useDonnees } from '../hooks';
@@ -114,7 +129,7 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
   // Enregistrement d'un message vocal
-  const enregistreur = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const enregistreur = useAudioRecorder(REGLAGE_VOIX);
   // Clavier ouvert : la zone d'écriture se colle au clavier (sans la marge de la barre de navigation du téléphone)
   const clavierOuvert = useKeyboardState((k) => k.isVisible);
   const [enreg, setEnreg] = useState<number | null>(null); // heure de début
@@ -179,7 +194,7 @@ export function Conversation({ id, aller, onMessage }: { id: number; aller: Alle
     setEnvoi(true); setErreurEnvoi(null);
     try {
       const r = await envoyerOuDifferer(`/messagerie/${id}/messages`, { ...corps, parent_id: reponseA?.id }, libelle, fichier);
-      if (r.differe) onMessage('Pas de réseau : le message partira à la prochaine connexion.');
+      if (r.differe) onMessage('Réseau insuffisant : le message est gardé et partira automatiquement à la prochaine connexion.');
       vibrer('succes');
       await recharger();
       return true;

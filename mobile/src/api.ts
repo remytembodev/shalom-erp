@@ -138,7 +138,8 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
   let reponse: Response;
   const multipart = typeof FormData !== 'undefined' && options.corps instanceof FormData;
   const controle = new AbortController();
-  const minuterie = setTimeout(() => controle.abort(), multipart ? 60000 : 20000);
+  // Envoi de fichier : 3 minutes, pour laisser monter un vocal ou une photo sur une connexion mobile lente
+  const minuterie = setTimeout(() => controle.abort(), multipart ? 180000 : 20000);
   try {
     reponse = await fetch(`${serveur}/api${chemin}`, {
       method: options.methode ?? 'GET',
@@ -153,6 +154,7 @@ async function requete(serveur: string, chemin: string, options: { methode?: str
       signal: controle.signal,
     });
   } catch {
+    if (controle.signal.aborted) throw new ErreurReseau('Envoi trop lent : la connexion est trop faible pour ce fichier. Réessayez avec un meilleur réseau.');
     throw new ErreurReseau('Connexion impossible. Vérifiez le réseau et réessayez.');
   } finally { clearTimeout(minuterie); }
   const donnees = await reponse.json().catch(() => null);
@@ -305,8 +307,12 @@ export async function fileAttente(): Promise<EnAttente[]> {
 const ecrireFile = async (f: EnAttente[]) => { const cle = cleFile(); if (cle) await AsyncStorage.setItem(cle, await chiffrer(JSON.stringify(f))); };
 
 /** Envoie la saisie ; sans réseau, elle est mise en attente. Renvoie { differe: true } dans ce cas. */
-/** Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard. */
-const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && (e.statut === 409 || e.statut === 429 || e.statut >= 500));
+/**
+ * Erreur passagère (réseau coupé, serveur saturé ou en maintenance) : la saisie est gardée pour plus tard.
+ * Une erreur interne du serveur (500) n'en est pas une : renvoyer la même saisie échouerait indéfiniment,
+ * on l'affiche donc au lieu de faire croire à une coupure de réseau.
+ */
+const passagere = (e: unknown) => e instanceof ErreurReseau || (e instanceof ErreurApi && [409, 429, 502, 503, 504].includes(e.statut));
 
 /** Envoie une saisie ; sans réseau ou si le serveur est indisponible, la garde dans la file pour plus tard. */
 export async function envoyerOuDifferer(chemin: string, corps: any, libelle: string, fichier?: Fichier): Promise<{ differe: boolean; donnees?: any }> {
