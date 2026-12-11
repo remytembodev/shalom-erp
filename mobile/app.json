@@ -3,12 +3,16 @@
     "name": "Ekenge Pilote",
     "slug": "shalom-erp",
     "version": "1.0.0",
+    "scheme": "ekengepilote",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "cd.shalomekenge.erp"
+      "bundleIdentifier": "cd.shalomekenge.erp",
+      "associatedDomains": [
+        "applinks:app.shalomekenge.com"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -26,6 +30,23 @@
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.shalomekenge.com",
+              "pathPrefix": "/espace-client/invitation/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

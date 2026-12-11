@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\DeuxFacteurs;
 use App\Support\Erp;
 use App\Support\Historique;
+use App\Support\Notifications;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -181,5 +182,33 @@ class CourrierEnvoiEtHistoriqueTest extends TestCase
             'justificatif' => UploadedFile::fake()->image('decharge.jpg')], ['Accept' => 'application/json'])->assertOk()
             ->assertJson(['accuse_attendu' => false, 'decharge' => true])->assertJsonPath('decharge_image', "/courriers/{$c['id']}/decharge");
         $this->get("/api/courriers/{$c['id']}/decharge")->assertOk();
+    }
+
+    public function test_accuse_non_revenu_apres_15_jours_rappele(): void
+    {
+        $secretaire = $this->user('secretariat');
+        $commercial = $this->user('commercial');
+        $base = ['sens' => 'sortant', 'correspondant' => 'Mairie de Matadi', 'type' => 'Lettre', 'priorite' => 'Normale',
+            'statut' => 'Envoyé', 'accuse_requis' => true, 'user_id' => $secretaire->id];
+        $ancien = Courrier::create($base + ['numero' => 'CS-2026-0001', 'objet' => 'Ancien', 'date' => today()->subDays(16), 'envoye_le' => today()->subDays(16)]);
+        Courrier::create($base + ['numero' => 'CS-2026-0002', 'objet' => 'Récent', 'date' => today()->subDays(10), 'envoye_le' => today()->subDays(10)]);
+        Courrier::create($base + ['numero' => 'CS-2026-0003', 'objet' => 'Revenu', 'date' => today()->subDays(20), 'envoye_le' => today()->subDays(20), 'accuse_le' => today()->subDays(2)]);
+        Courrier::create(['numero' => 'CS-2026-0004', 'objet' => 'Sans accusé', 'date' => today()->subDays(20), 'envoye_le' => today()->subDays(20), 'accuse_requis' => false] + $base);
+
+        // Seul le courrier parti depuis plus de 15 jours, accusé toujours attendu, est à relancer
+        $this->assertSame([$ancien->id], Courrier::accusesARelancer($secretaire)->pluck('id')->all());
+        $this->assertSame(16, $ancien->fresh()->joursDepuisEnvoi());
+        $cloche = collect(Notifications::pour($secretaire))->where('groupe', 'Courrier')->values();
+        $this->assertCount(1, $cloche);
+        $this->assertSame('Accusé de réception non revenu : CS-2026-0001', $cloche[0]['titre']);
+        $this->assertStringContainsString('il y a 16 jours', $cloche[0]['sous']);
+
+        // En lecture seule, on n'est rappelé que pour ses propres courriers ou ceux qui nous sont confiés
+        $this->assertCount(0, Courrier::accusesARelancer($commercial)->get());
+        $ancien->update(['affecte_a' => $commercial->id]);
+        $this->assertSame([$ancien->id], Courrier::accusesARelancer($commercial)->pluck('id')->all());
+
+        // Le récapitulatif du matin le mentionne
+        $this->artisan('erp:rappels', ['--apercu' => true])->assertSuccessful();
     }
 }

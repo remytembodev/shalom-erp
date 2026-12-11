@@ -48,6 +48,10 @@ Route::get('/confidentialite', [ConfidentialiteController::class, 'voir']);
 // Pièce jointe de la messagerie ouverte depuis le téléphone : lien signé et limité dans le temps
 Route::get('/messagerie/fichier-signe/{message}', [MessagerieApiController::class, 'fichierSigne'])->middleware('signed')->name('messagerie.fichier');
 
+// Liens d'application : le lien d'invitation reçu par e-mail ouvre directement l'application (Android / iOS)
+Route::get('/.well-known/assetlinks.json', [EspaceClientController::class, 'assetlinks']);
+Route::get('/.well-known/apple-app-site-association', [EspaceClientController::class, 'associationApple']);
+
 // --- Espace client : les clients suivent leurs projets dans l'application mobile uniquement.
 // Restent sur le web : l'activation du compte et le mot de passe oublié (liens reçus par e-mail),
 // et les fichiers ouverts depuis l'application (liens signés, limités dans le temps).
@@ -55,6 +59,7 @@ Route::prefix('espace-client')->group(function () {
     Route::get('/', [EspaceClientController::class, 'application']);
     Route::get('/invitation/{jeton}', [EspaceClientController::class, 'invitation'])->where('jeton', '[A-Za-z0-9]{48}');
     Route::post('/invitation/{jeton}', [EspaceClientController::class, 'activer'])->where('jeton', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
+    Route::post('/invitation/{jeton}/renvoyer', [EspaceClientController::class, 'renvoyer'])->where('jeton', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
     Route::match(['get', 'post'], '/mot-de-passe-oublie', [EspaceClientController::class, 'oublie'])->middleware('throttle:10,1');
     Route::get('/s/{type}/{id}/{compte}', [EspaceClientController::class, 'fichierSigne'])->whereNumber('id')->middleware('signed')->name('client.fichier');
     // Anciennes adresses (connexion, pages de projet) : la page qui renvoie vers l'application

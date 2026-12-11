@@ -99,8 +99,8 @@ Autres dossiers :
 | Canal | Mécanisme | Particularités |
 |---|---|---|
 | Web (personnel) | session Laravel | 2FA obligatoire pour direction, financier, admin. En local, les comptes `@demo.local` en sont dispensés. Déconnexion après inactivité. |
-| Mobile (personnel) | jeton Sanctum (`/api/connexion`) | jeton gardé dans SecureStore ; connexion par empreinte possible (`BiometrieController`) ; jetons expirés purgés chaque jour |
-| Espace client | jeton Sanctum d'un `CompteClient` | invitation par lien signé, règle de mot de passe propre (`EspaceClient::regleMotDePasse`) |
+| Mobile (personnel) | jeton Sanctum (`/api/connexion`) | jeton gardé dans SecureStore ; connexion par empreinte possible (`BiometrieController`) ; jetons expirés purgés chaque jour ; changement de mot de passe dans « Mon compte » (`POST /api/mot-de-passe` : ce téléphone reste connecté, les autres appareils et les clés d'empreinte sont révoqués) |
+| Espace client | jeton Sanctum d'un `CompteClient` | invitation par la seule adresse e-mail ; lien personnel valable `EspaceClient::HEURES_INVITATION` (72 h), seule son empreinte sha256 est stockée. Le lien `https://…/espace-client/invitation/{jeton}` ouvre l'application (liens d'application, ou bouton `ekengepilote://invitation/{jeton}` de la page web) sur l'écran `DefinirMotDePasse` ; API publique `GET/POST /api/client/invitation/{jeton}` et `/renvoyer` (lien expiré : nouveau lien envoyé à l'adresse du compte). Règle de mot de passe propre (`EspaceClient::regleMotDePasse`) |
 | Déploiement | jeton `DEPLOY_TOKEN` (≥ 20 caractères, comparaison `hash_equals`) | renvoie 404 si le jeton manque ou est faux |
 
 Une 2FA est considérée active quand `deux_facteurs_actif_le` **et** `deux_facteurs_secret` sont remplis.
@@ -131,6 +131,7 @@ Le modèle de production est `backend/.env.production.example` (sans aucune vale
 | `WHATSAPP_MODE` (`log` ou `meta`), `WHATSAPP_TOKEN`, `WHATSAPP_NUMERO_ID`, `WHATSAPP_MODELE`… | notifications WhatsApp | `log` : rien n'est envoyé, le message est seulement journalisé |
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | notifications dans le navigateur | pas de notification navigateur |
 | `EXPO_ACCESS_TOKEN` | notifications vers les téléphones | envoi sans jeton (accepté par Expo s'il n'est pas exigé) |
+| `ANDROID_CERT_SHA256`, `APPLE_TEAM_ID` | `/.well-known/assetlinks.json` et `apple-app-site-association` : le lien d'invitation ouvre directement l'application | 404 : la page web du lien affiche le bouton « Ouvrir dans l'application » |
 | `MAIL_*` | e-mails | un échec d'envoi est journalisé, jamais bloquant (`Notifier`) |
 
 Les paramètres modifiables sans redéploiement (devise, inactivité, coordonnées de l'entreprise…) sont dans la table

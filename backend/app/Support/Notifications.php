@@ -150,6 +150,17 @@ class Notifications
             }
         }
 
+        // Accusés de réception non revenus 15 jours après l'envoi : relancer le destinataire
+        if ($u->peut('courrier')) {
+            foreach (Courrier::accusesARelancer($u)->with('tiers')->limit(4)->get() as $c) {
+                $liste[] = [
+                    'groupe' => 'Courrier', 'ton' => 'alerte', 'icone' => 'courriel', 'url' => '/courriers/'.$c->id,
+                    'titre' => 'Accusé de réception non revenu : '.$c->numero,
+                    'sous' => $c->nomCorrespondant().' · parti le '.jour($c->envoye_le ?? $c->date).' (il y a '.pluriel($c->joursDepuisEnvoi(), 'jour(s)').')',
+                ];
+            }
+        }
+
         if ($u->peut('stock', 'w')) {
             $articles = Article::where('actif', true)->where('seuil', '>', 0)->whereColumn('quantite', '<=', 'seuil')->orderBy('quantite')->limit(4)->get();
             foreach ($articles as $a) {

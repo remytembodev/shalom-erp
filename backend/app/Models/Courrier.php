@@ -25,6 +25,9 @@ class Courrier extends Model
         'sortant' => ['À envoyer', 'Envoyé', 'Classé'],
     ];
 
+    /** Au-delà de ce nombre de jours après l'envoi, un accusé de réception non revenu est rappelé (cloche et récapitulatif du matin). */
+    public const JOURS_RELANCE_ACCUSE = 15;
+
     /** Profils qui voient aussi les courriers confidentiels. */
     public const VOIENT_CONFIDENTIEL = ['direction', 'admin'];
 
@@ -128,6 +131,27 @@ class Courrier extends Model
     public static function scopeAccusesAttendus($q)
     {
         return $q->where('sens', 'sortant')->where('accuse_requis', true)->whereNull('accuse_le')->where('statut', '!=', 'À envoyer');
+    }
+
+    /**
+     * Accusés de réception à relancer pour cette personne : courrier parti depuis au moins JOURS_RELANCE_ACCUSE jours
+     * sans confirmation du destinataire. Le secrétariat (droit d'écriture sur le registre) suit tout le registre ;
+     * les autres, les courriers qu'ils ont enregistrés ou qui leur sont confiés. Les plus anciens d'abord.
+     */
+    public static function accusesARelancer(User $u)
+    {
+        $limite = today()->subDays(self::JOURS_RELANCE_ACCUSE)->toDateString();
+
+        return static::visibles($u)->accusesAttendus()
+            ->where(fn ($q) => $q->where('envoye_le', '<=', $limite)->orWhere(fn ($w) => $w->whereNull('envoye_le')->where('date', '<=', $limite)))
+            ->when(! $u->peut('courrier', 'w'), fn ($q) => $q->where(fn ($w) => $w->where('user_id', $u->id)->orWhere('affecte_a', $u->id)))
+            ->orderByRaw('coalesce(envoye_le, date)');
+    }
+
+    /** Jours écoulés depuis le départ du courrier. */
+    public function joursDepuisEnvoi(): int
+    {
+        return (int) ($this->envoye_le ?? $this->date)->diffInDays(today());
     }
 
     /** En attente et échéance dépassée. */

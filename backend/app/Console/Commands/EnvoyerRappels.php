@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\MessageErp;
 use App\Models\Compte;
+use App\Models\Courrier;
 use App\Models\Demande;
 use App\Models\Dette;
 use App\Models\Facture;
@@ -57,6 +58,14 @@ class EnvoyerRappels extends Command
                 $blocs['Prospection demain'] = $programme['demain'] ?: ['Rien de prévu'];
                 if ($programme['retard']) {
                     $blocs["Prospection aujourd'hui"][] = pluriel($programme['retard'], 'action(s) en retard').' à reporter';
+                }
+            }
+
+            if ($u->peut('courrier')) {
+                $accuses = Courrier::accusesARelancer($u)->with('tiers')->limit(10)->get();
+                if ($accuses->isNotEmpty()) {
+                    $blocs['Accusés de réception à relancer'] = $accuses->map(fn ($c) => "{$c->numero} — {$c->nomCorrespondant()} : "
+                        .($c->confidentiel ? 'courrier confidentiel' : $c->objet).' (parti le '.($c->envoye_le ?? $c->date)->format('d/m/Y').')')->all();
                 }
             }
 

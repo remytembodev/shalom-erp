@@ -188,6 +188,25 @@ export async function connecter(email: string, password: string, code?: string):
   return ouvrirSession(r);
 }
 
+// --- Lien d'invitation d'un client (reçu par e-mail, ouvert dans l'application ; sans connexion) ---
+
+/** Jeton contenu dans un lien d'invitation : ekengepilote://invitation/XXX ou https://…/espace-client/invitation/XXX. */
+export function jetonInvitation(url: string | null | undefined): string | null {
+  const m = /(?:^ekengepilote:\/\/invitation\/|\/espace-client\/invitation\/)([A-Za-z0-9]{48})(?:[/?#]|$)/.exec(url ?? '');
+  return m ? m[1]! : null;
+}
+
+export type EtatInvitation =
+  | { etat: 'valide'; duree: string; email: string; nom: string; premiere: boolean; expire_le: string }
+  | { etat: 'expire' | 'invalide'; duree: string };
+
+export const invitation = {
+  lire: (jeton: string): Promise<EtatInvitation> => requete(SERVEUR, `/client/invitation/${jeton}`),
+  activer: (jeton: string, password: string, confirmation: string, accepte: boolean): Promise<{ ok: true; email: string; message: string }> =>
+    requete(SERVEUR, `/client/invitation/${jeton}`, { methode: 'POST', corps: { password, password_confirmation: confirmation, accepte } }),
+  renvoyer: (jeton: string): Promise<{ ok: true; message: string }> => requete(SERVEUR, `/client/invitation/${jeton}/renvoyer`, { methode: 'POST', corps: {} }),
+};
+
 /** Connexion par empreinte : la clé, relue dans le coffre après l'empreinte, est échangée contre une session. */
 export async function connecterParCle(cle: string): Promise<Session> {
   const r = await requete(SERVEUR, '/connexion/empreinte', { methode: 'POST', corps: { cle, appareil: `Mobile ${Platform.OS}` } });

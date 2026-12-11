@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\DeconnexionInactivite;
 use App\Models\Categorie;
+use App\Models\CleBiometrique;
 use App\Models\CompteClient;
 use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
@@ -22,6 +23,10 @@ use App\Support\Erp;
 use App\Support\Permissions;
 use App\Support\TableauDeBord;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /** Session de l'application mobile : connexion par jeton Sanctum, profil, tableau de bord et listes de référence. */
 class SessionApiController extends Controller
@@ -91,6 +96,29 @@ class SessionApiController extends Controller
         $r->user()->currentAccessToken()->delete();
 
         return ['ok' => true];
+    }
+
+    /**
+     * Changement de mot de passe depuis l'application (« Mon compte »). Ce téléphone reste connecté ;
+     * les autres appareils, sessions web et clés d'empreinte sont révoqués.
+     * POST /api/mot-de-passe {actuel, password, password_confirmation}
+     */
+    public function motDePasse(Request $r)
+    {
+        $r->validate(
+            ['actuel' => 'required|current_password:sanctum', 'password' => ['required', 'confirmed', Password::defaults()]],
+            ['actuel.current_password' => 'Le mot de passe actuel est incorrect.', 'password.confirmed' => 'Les deux nouveaux mots de passe ne sont pas identiques.'],
+        );
+        $u = $r->user();
+        abort_if(Hash::check($r->input('password'), $u->password), 422, 'Le nouveau mot de passe doit être différent de l\'actuel.');
+        $u->update(['password' => $r->input('password')]);
+        $jeton = $u->currentAccessToken();
+        $u->tokens()->when($jeton instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($jeton->getKey()))->delete();
+        CleBiometrique::where('user_id', $u->id)->delete();
+        DB::table('sessions')->where('user_id', $u->id)->delete();
+        Erp::journal('Changement de mot de passe (application mobile)', 'utilisateur', $u->id);
+
+        return ['ok' => true, 'message' => 'Mot de passe modifié. Vos autres appareils devront se reconnecter.'];
     }
 
     /**

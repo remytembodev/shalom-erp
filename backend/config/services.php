@@ -61,4 +61,15 @@ return [
         'access_token' => env('EXPO_ACCESS_TOKEN'),
     ],
 
+    // Liens qui ouvrent directement l'application mobile (invitation des clients). Facultatif : sans ces valeurs,
+    // la page web du lien affiche un bouton « Ouvrir dans l'application ».
+    // ANDROID_CERT_SHA256 : empreinte(s) SHA-256 du certificat de signature (Play Console > Intégrité de l'application),
+    // séparées par des virgules. APPLE_TEAM_ID : identifiant d'équipe du compte Apple Developer.
+    'application_mobile' => [
+        'paquet' => env('ANDROID_PACKAGE', 'cd.shalomekenge.erp'),
+        'android_sha256' => array_values(array_filter(array_map('trim', explode(',', (string) env('ANDROID_CERT_SHA256', ''))))),
+        'apple_team_id' => env('APPLE_TEAM_ID'),
+        'ios_bundle' => env('IOS_BUNDLE_ID', 'cd.shalomekenge.erp'),
+    ],
+
 ];

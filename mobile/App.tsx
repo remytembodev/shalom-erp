@@ -13,10 +13,10 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AppState, BackHandler, Pressable, View } from 'react-native';
+import { AppState, BackHandler, Linking, Pressable, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { api, chargerSession, deconnecter, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
+import { api, chargerSession, deconnecter, jetonInvitation, deconnecterInactif, definirConfidentialiteRequise, definirExpiration, fileAttente, inactiviteConstatee, inactiviteDepassee, noterActivite, peut, rafraichirProfil, Session, sessionCourante, synchroniser } from './src/api';
 import BarreOnglets from './src/BarreOnglets';
 import { CadreDefilement, Page } from './src/cadre';
 import Accueil from './src/ecrans/Accueil';
@@ -29,6 +29,7 @@ import { Programme } from './src/ecrans/Prospection';
 import Compte from './src/ecrans/Compte';
 import Confidentialite from './src/ecrans/Confidentialite';
 import Connexion from './src/ecrans/Connexion';
+import DefinirMotDePasse from './src/ecrans/DefinirMotDePasse';
 import EspaceClient from './src/ecrans/EspaceClient';
 import { FicheCourrier, ListeCourriers, NouveauCourrier } from './src/ecrans/Courrier';
 import { ListeDemandes, NouvelleDemande } from './src/ecrans/Depenses';
@@ -84,6 +85,9 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   // Politique de confidentialité à accepter (après la connexion, ou quand le serveur annonce une nouvelle version)
   const [aAccepter, setAAccepter] = useState(false);
+  // Lien d'invitation (ou « mot de passe oublié ») reçu par e-mail : l'application s'ouvre sur le choix du mot de passe
+  const [jetonLien, setJetonLien] = useState<string | null>(null);
+  const [apresLien, setApresLien] = useState<{ email: string; message: string } | null>(null);
   // En cas d'échec du chargement des polices, l'application s'ouvre quand même avec celles du système
   const [policesChargees, erreurPolices] = useFonts({ Montserrat_700Bold, Montserrat_800ExtraBold, OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, ...Feather.font });
 
@@ -91,9 +95,12 @@ export default function App() {
     definirExpiration(() => setSession(null));
     definirConfidentialiteRequise(() => setAAccepter(true));
     chargerSession().then((x) => { setSession(x); setPret(true); }).catch(() => setPret(true));
+    // Lien qui a lancé l'application, puis ceux touchés pendant qu'elle est ouverte
+    Linking.getInitialURL().then((u) => { const j = jetonInvitation(u); if (j) setJetonLien(j); }).catch(() => {});
+    const lien = Linking.addEventListener('url', ({ url }) => { const j = jetonInvitation(url); if (j) setJetonLien(j); });
     // Filet de sécurité : l'animation ne reste jamais plus de 8 secondes
     const t = setTimeout(() => setIntro(false), 8000);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); lien.remove(); };
   }, []);
 
   // Déconnexion après inactivité : vérifiée toutes les 15 secondes et au retour dans l'application
@@ -114,12 +121,20 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: C.bleu }} onLayout={() => SplashScreen.hideAsync().catch(() => {})}
         onStartShouldSetResponderCapture={() => { noterActivite(); return false; }}>
         {!pret || !policesPretes ? null
+          : jetonLien
+            ? <DefinirMotDePasse jeton={jetonLien} onFermer={() => setJetonLien(null)}
+                onFini={async (email, message) => {
+                  // Le mot de passe est changé : les sessions du compte sont fermées, on repart de la connexion
+                  if (session) { await retirerNotifications(); await deconnecter(); setSession(null); }
+                  setApresLien({ email, message }); setJetonLien(null);
+                }} />
           : session && (aAccepter || session.utilisateur.confidentialite === false)
             ? <Confidentialite onDeconnexion={async () => { await deconnecter(); setAAccepter(false); setSession(null); }}
                 onAcceptee={async () => { await rafraichirProfil(); setAAccepter(false); setSession(sessionCourante()); }} />
           : session?.client ? <EspaceClient session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
           : session ? <Application session={session} onDeconnexion={async () => { await retirerNotifications(); await deconnecter(); setSession(null); }} />
-          : <Connexion onConnecte={setSession} message={inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null} />}
+          : <Connexion key={apresLien?.email ?? ''} onConnecte={(s) => { setApresLien(null); setSession(s); }} emailInitial={apresLien?.email}
+              message={apresLien?.message ?? (inactiviteConstatee ? 'Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.' : null)} />}
         {intro && <Lancement pret={pret} polices={policesPretes} onFini={() => setIntro(false)} />}
       </View>
       </KeyboardProvider>

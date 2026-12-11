@@ -31,9 +31,18 @@ class EspaceClientController extends Controller
     /** GET /espace-client/invitation/{jeton} : choisir son mot de passe (invitation ou oubli). */
     public function invitation(string $jeton)
     {
-        $c = EspaceClient::parJeton($jeton);
+        ['etat' => $etat, 'compte' => $c] = EspaceClient::etatJeton($jeton);
 
-        return view('espace-client.mot-de-passe', ['c' => $c, 'jeton' => $jeton]);
+        return view('espace-client.mot-de-passe', ['c' => $etat === 'valide' ? $c : null, 'etat' => $etat, 'jeton' => $jeton,
+            'ouvrir' => EspaceClient::lienApplication($jeton), 'lien' => Erp::param('lien_application')]);
+    }
+
+    /** POST /espace-client/invitation/{jeton}/renvoyer : lien expiré, un nouveau part à l'adresse du compte. */
+    public function renvoyer(string $jeton)
+    {
+        EspaceClient::renouvelerLien($jeton);
+
+        return redirect('/espace-client')->with('ok', 'Si ce lien correspond à un espace client, un nouveau lien vient de partir à l\'adresse e-mail du compte. Ouvrez-le sur votre téléphone.');
     }
 
     /** POST /espace-client/invitation/{jeton} */
@@ -47,6 +56,33 @@ class EspaceClientController extends Controller
         EspaceClient::definirMotDePasse($c, $r->input('password'));
 
         return redirect('/espace-client')->with('ok', $premiere ? 'Votre compte est activé.' : 'Votre mot de passe est changé.');
+    }
+
+    /**
+     * Android : autorise l'application à ouvrir elle-même les liens /espace-client/invitation (liens d'application vérifiés).
+     * GET /.well-known/assetlinks.json — vide tant que l'empreinte du certificat n'est pas configurée.
+     */
+    public function assetlinks()
+    {
+        $c = config('services.application_mobile');
+        abort_if(empty($c['android_sha256']), 404);
+
+        return response()->json([[
+            'relation' => ['delegate_permission/common.handle_all_urls'],
+            'target' => ['namespace' => 'android_app', 'package_name' => $c['paquet'], 'sha256_cert_fingerprints' => $c['android_sha256']],
+        ]]);
+    }
+
+    /** iOS : même rôle (liens universels). GET /.well-known/apple-app-site-association */
+    public function associationApple()
+    {
+        $c = config('services.application_mobile');
+        abort_if(empty($c['apple_team_id']), 404);
+
+        return response()->json(['applinks' => ['details' => [[
+            'appIDs' => [$c['apple_team_id'].'.'.$c['ios_bundle']],
+            'components' => [['/' => '/espace-client/invitation/*']],
+        ]]]]);
     }
 
     /** GET/POST /espace-client/mot-de-passe-oublie : même réponse, que l'adresse existe ou non. */

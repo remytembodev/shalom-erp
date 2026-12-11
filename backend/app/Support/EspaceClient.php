@@ -26,7 +26,11 @@ use Illuminate\Validation\ValidationException;
  */
 class EspaceClient
 {
-    public const JOURS_INVITATION = 7;
+    /** Durée de validité du lien d'invitation : passé ce délai, il faut en demander un nouveau. */
+    public const HEURES_INVITATION = 72;
+
+    /** Adresse qui ouvre l'application sur l'écran « Choisir mon mot de passe » (schéma déclaré dans mobile/app.json). */
+    public const SCHEMA_APPLICATION = 'ekengepilote';
 
     public const MINUTES_REINITIALISATION = 60;
 
@@ -46,8 +50,11 @@ class EspaceClient
         return $u->actif && $p->modifiablePar($u);
     }
 
-    /** Crée le compte d'un contact du client et lui envoie le lien pour choisir son mot de passe. */
-    public static function inviter(User $par, Tiers $tiers, string $nom, string $email, ?string $telephone = null): CompteClient
+    /**
+     * Crée le compte d'un contact du client et lui envoie le lien pour choisir son mot de passe. Seule l'adresse e-mail
+     * est obligatoire : sans nom, on reprend le contact de la fiche client (ou son nom).
+     */
+    public static function inviter(User $par, Tiers $tiers, ?string $nom, string $email, ?string $telephone = null): CompteClient
     {
         $email = mb_strtolower(trim($email));
         if (User::where('email', $email)->exists()) {
@@ -56,28 +63,42 @@ class EspaceClient
         if (CompteClient::where('email', $email)->exists()) {
             throw ValidationException::withMessages(['email' => 'Un compte client existe déjà avec cette adresse.']);
         }
-        $c = CompteClient::create(['tiers_id' => $tiers->id, 'name' => trim($nom), 'email' => $email, 'telephone' => $telephone ? trim($telephone) : null, 'invite_par' => $par->id]);
+        $nom = trim((string) $nom) ?: (trim((string) $tiers->contact) ?: $tiers->nom);
+        $c = CompteClient::create(['tiers_id' => $tiers->id, 'name' => $nom, 'email' => $email, 'telephone' => $telephone ? trim($telephone) : null, 'invite_par' => $par->id]);
         self::envoyerInvitation($c, $par);
         Erp::journal('Compte client invité', 'compte_client', $c->id, "{$c->name} ({$tiers->nom})");
 
         return $c;
     }
 
-    /** Nouveau lien d'invitation (le précédent ne marche plus). */
+    /** Validité du lien en clair (« 72 heures »), pour les e-mails et les écrans. */
+    public static function dureeInvitation(): string
+    {
+        return self::HEURES_INVITATION.' heures';
+    }
+
+    /**
+     * Nouveau lien d'invitation (le précédent ne marche plus). Le client installe d'abord l'application, puis touche
+     * le bouton de l'e-mail sur son téléphone : l'application s'ouvre sur « Choisir mon mot de passe ».
+     */
     public static function envoyerInvitation(CompteClient $c, ?User $par = null): bool
     {
-        $jeton = self::nouveauJeton($c, now()->addDays(self::JOURS_INVITATION));
+        $jeton = self::nouveauJeton($c, now()->addHours(self::HEURES_INVITATION));
         $c->loadMissing('tiers');
         $entreprise = Erp::param('entreprise');
+        $lien = Erp::param('lien_application');
 
         return Notifier::envoyer($c->email, new MessageErp(
             'Votre espace client',
             "Bonjour {$c->name}, ".($par ? "{$par->name} vous invite" : $entreprise.' vous invite')." à suivre l'avancement de vos projets avec {$entreprise} : "
-                .'les étapes, les photos du chantier, les documents et les factures, et un espace pour écrire à l\'équipe. Choisissez votre mot de passe pour activer votre compte (lien valable '.self::JOURS_INVITATION.' jours).',
-            ['Votre identifiant' => [$c->email], 'Ensuite, sur votre téléphone' => array_filter([
-                'Installez l\'application '.Erp::APPLICATION.' et connectez-vous avec cette adresse et votre mot de passe : c\'est là que vous suivez vos projets.',
-                Erp::param('lien_application') ? 'Télécharger l\'application : '.Erp::param('lien_application') : null])],
-            Notifier::url('/espace-client/invitation/'.$jeton), 'Activer mon espace client',
+                .'les étapes, les photos du chantier, les documents et les factures, et un espace pour écrire à l\'équipe.',
+            ['Pour activer votre compte, sur votre téléphone' => array_values(array_filter([
+                '1. Installez l\'application '.Erp::APPLICATION.($lien ? ' : '.$lien : '.'),
+                '2. Revenez à cet e-mail et touchez le bouton « Choisir mon mot de passe » : l\'application s\'ouvre sur la page où vous le choisissez.',
+                '3. Connectez-vous ensuite avec votre adresse e-mail et ce mot de passe.',
+            ])), 'Votre identifiant' => [$c->email],
+                'Validité du lien' => ['Ce lien est personnel et valable '.self::dureeInvitation().'. Passé ce délai, ouvrez-le quand même : vous pourrez demander un nouveau lien.']],
+            Notifier::url('/espace-client/invitation/'.$jeton), 'Choisir mon mot de passe',
         ));
     }
 
@@ -109,9 +130,51 @@ class EspaceClient
     /** Compte correspondant à un lien d'invitation encore valable. */
     public static function parJeton(string $jeton): ?CompteClient
     {
-        $c = CompteClient::where('jeton', hash('sha256', $jeton))->first();
+        $e = self::etatJeton($jeton);
 
-        return $c && $c->actif && $c->jeton_expire?->isFuture() ? $c : null;
+        return $e['etat'] === 'valide' ? $e['compte'] : null;
+    }
+
+    /**
+     * État d'un lien reçu par e-mail : « valide », « expire » (le délai est passé : on peut en demander un nouveau)
+     * ou « invalide » (lien inconnu, déjà utilisé ou compte désactivé).
+     *
+     * @return array{etat: string, compte: ?CompteClient}
+     */
+    public static function etatJeton(string $jeton): array
+    {
+        $c = preg_match('/^[A-Za-z0-9]{48}$/', $jeton) ? CompteClient::where('jeton', hash('sha256', $jeton))->first() : null;
+        if (! $c || ! $c->actif || ! $c->jeton_expire) {
+            return ['etat' => 'invalide', 'compte' => null];
+        }
+
+        return ['etat' => $c->jeton_expire->isFuture() ? 'valide' : 'expire', 'compte' => $c];
+    }
+
+    /**
+     * Le lien a expiré : le client en demande un nouveau, envoyé à l'adresse de son compte (jamais à une autre).
+     * Invitation pas encore acceptée → nouvelle invitation ; compte déjà activé → lien « nouveau mot de passe ».
+     * Rien n'est envoyé pour un lien encore valable ou inconnu ; la réponse au client est la même dans tous les cas.
+     */
+    public static function renouvelerLien(string $jeton): void
+    {
+        ['etat' => $etat, 'compte' => $c] = self::etatJeton($jeton);
+        if ($etat !== 'expire') {
+            return;
+        }
+        if ($c->active_le) {
+            self::motDePasseOublie($c->email);
+
+            return;
+        }
+        self::envoyerInvitation($c);
+        Erp::journal('Nouveau lien d\'invitation demandé par le client', 'compte_client', $c->id);
+    }
+
+    /** Adresse qui ouvre l'application directement sur le choix du mot de passe. */
+    public static function lienApplication(string $jeton): string
+    {
+        return self::SCHEMA_APPLICATION.'://invitation/'.$jeton;
     }
 
     /** Fixe le mot de passe (invitation ou oubli) ; le lien ne sert qu'une fois. */

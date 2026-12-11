@@ -1,10 +1,10 @@
-// Mon compte : identité, connexion par empreinte, saisies hors ligne en attente, déconnexion.
+// Mon compte : identité, mot de passe, connexion par empreinte, saisies hors ligne en attente, déconnexion.
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { api, EnAttente, fileAttente, retirerEnAttente, Session, synchroniser, pluriel } from '../api';
 import { activerNotifications, etatNotifications, EtatNotifications } from '../notifications';
 import { activerEmpreinte, compteEmpreinte, desactiverEmpreinte, empreinteDisponible } from '../empreinte';
-import { Badge, Bouton, C, Carte, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
+import { Badge, Bouton, C, Carte, Champ, Icone, Message, NomIcone, Note, P, T, Titre } from '../ui';
 
 /** Initiales d'un nom (deux lettres au plus). */
 const initiales = (nom: string) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join('');
@@ -24,6 +24,24 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { lireEmpreinte(); }, []);
+
+  // Changement de mot de passe : ce téléphone reste connecté, les autres appareils sont déconnectés
+  const [mdp, setMdp] = useState<{ ouvert: boolean; actuel: string; nouveau: string; confirme: string; erreur: string; charge: boolean }>(
+    { ouvert: false, actuel: '', nouveau: '', confirme: '', erreur: '', charge: false });
+  const changerMdp = (champ: Partial<typeof mdp>) => setMdp((m) => ({ ...m, ...champ }));
+  async function enregistrerMdp() {
+    if (!mdp.actuel || !mdp.nouveau) return changerMdp({ erreur: 'Renseignez le mot de passe actuel et le nouveau.' });
+    if (mdp.nouveau !== mdp.confirme) return changerMdp({ erreur: 'Les deux nouveaux mots de passe ne sont pas identiques.' });
+    changerMdp({ charge: true, erreur: '' });
+    try {
+      const r: { message: string } = await api.post('/mot-de-passe', { actuel: mdp.actuel, password: mdp.nouveau, password_confirmation: mdp.confirme });
+      // Le serveur a retiré les clés d'empreinte : on l'oublie aussi sur ce téléphone
+      if (empreinte === 'active') await desactiverEmpreinte();
+      setMdp({ ouvert: false, actuel: '', nouveau: '', confirme: '', erreur: '', charge: false });
+      onMessage(r.message + (empreinte === 'active' ? ' Réactivez la connexion par empreinte si vous le souhaitez.' : ''));
+      lireEmpreinte();
+    } catch (e) { changerMdp({ charge: false, erreur: e instanceof Error ? e.message : String(e) }); }
+  }
   async function basculerEmpreinte() {
     setChargeEmpreinte(true);
     try {
@@ -97,6 +115,24 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
           {notif !== 'active' && notif !== 'indisponible' && <Bouton titre="Réessayer" variante="clair" icone="refresh-cw" charge={chargeNotif === 'activer'} onPress={reessayerNotifications} />}
           {notif === 'active' && <Bouton titre="M'envoyer une notification d'essai" variante="clair" icone="bell" charge={chargeNotif === 'essai'} onPress={essaiNotification} />}
         </View>
+      </Carte>
+
+      <Carte>
+        <Titre>Mot de passe</Titre>
+        {!mdp.ouvert
+          ? <>
+              <Note>Changez votre mot de passe de connexion. Ce téléphone reste connecté ; vos autres appareils devront se reconnecter.</Note>
+              <View style={{ marginTop: 10 }}><Bouton titre="Modifier mon mot de passe" variante="clair" icone="lock" onPress={() => changerMdp({ ouvert: true })} /></View>
+            </>
+          : <View style={{ gap: 10 }}>
+              <Champ libelle="Mot de passe actuel" value={mdp.actuel} onChangeText={(v) => changerMdp({ actuel: v })} secureTextEntry autoComplete="current-password" />
+              <Champ libelle="Nouveau mot de passe" value={mdp.nouveau} onChangeText={(v) => changerMdp({ nouveau: v })} secureTextEntry autoComplete="new-password" />
+              <Note>10 caractères au moins, avec des lettres et des chiffres.</Note>
+              <Champ libelle="Confirmez le nouveau mot de passe" value={mdp.confirme} onChangeText={(v) => changerMdp({ confirme: v })} secureTextEntry autoComplete="new-password" />
+              {!!mdp.erreur && <Message texte={mdp.erreur} />}
+              <Bouton titre="Enregistrer" icone="check" charge={mdp.charge} onPress={enregistrerMdp} />
+              <Bouton titre="Annuler" variante="clair" onPress={() => setMdp({ ouvert: false, actuel: '', nouveau: '', confirme: '', erreur: '', charge: false })} />
+            </View>}
       </Carte>
 
       {empreinte !== 'indisponible' && (

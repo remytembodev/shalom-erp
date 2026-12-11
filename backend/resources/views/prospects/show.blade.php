@@ -78,10 +78,12 @@
       <details @if ($errors->has('email') || $errors->has('nom')) open @endif style="margin-top:12px">
         <summary class="btn clair petit"><x-icone nom="plus" taille="15" />Inviter un contact</summary>
         <form method="post" action="/prospects/{{ $t->id }}/comptes-clients" class="pile" style="margin-top:12px">@csrf
-          <label>Nom du contact<input name="nom" required maxlength="120" value="{{ old('nom', $comptes->isEmpty() ? $t->contact : '') }}"></label>
-          <label>Adresse e-mail<input type="email" name="email" required maxlength="190" value="{{ old('email', $comptes->isEmpty() ? $t->email : '') }}"></label>
-          <label>Téléphone (facultatif)<input name="telephone" maxlength="30" value="{{ old('telephone', $comptes->isEmpty() ? $t->telephone : '') }}"></label>
-          <p class="note" style="margin:0">Un e-mail part avec un lien (valable {{ \App\Support\EspaceClient::JOURS_INVITATION }} jours) pour choisir son mot de passe.</p>
+          <label>Adresse e-mail du client<input type="email" name="email" required maxlength="190" autocomplete="off" value="{{ old('email', $comptes->isEmpty() ? $t->email : '') }}"></label>
+          <details @if (old('nom') || old('telephone')) open @endif><summary class="note">Nom et téléphone (facultatifs)</summary>
+            <label>Nom du contact<input name="nom" maxlength="120" placeholder="{{ $t->contact ?: $t->nom }}" value="{{ old('nom') }}"></label>
+            <label>Téléphone<input name="telephone" maxlength="30" value="{{ old('telephone', $comptes->isEmpty() ? $t->telephone : '') }}"></label>
+          </details>
+          <p class="note" style="margin:0">Le client reçoit un lien personnel, valable {{ \App\Support\EspaceClient::dureeInvitation() }}. Il installe l'application, touche le lien sur son téléphone : l'application s'ouvre sur le choix de son mot de passe, puis il se connecte. Lien expiré : il en redemande un depuis la page, ou vous le renvoyez d'ici.</p>
           <p style="margin:0"><button class="btn petit"><x-icone nom="envoyer" taille="15" />Envoyer l'invitation</button></p>
         </form>
       </details>

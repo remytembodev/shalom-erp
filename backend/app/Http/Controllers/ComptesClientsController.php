@@ -26,11 +26,11 @@ class ComptesClientsController extends Controller
     {
         $u = $r->user();
         abort_unless(EspaceClient::peutGerer($u) && $tiers->visiblePar($u), 403);
-        $d = $r->validate(['nom' => 'required|string|max:120', 'email' => 'required|email|max:190', 'telephone' => 'nullable|string|max:30'],
-            ['email.email' => 'Adresse e-mail invalide.', 'nom.required' => 'Indiquez le nom du contact.']);
-        $c = EspaceClient::inviter($u, $tiers, $d['nom'], $d['email'], $d['telephone'] ?? null);
+        $d = $r->validate(['email' => 'required|email|max:190', 'nom' => 'nullable|string|max:120', 'telephone' => 'nullable|string|max:30'],
+            ['email.required' => 'Indiquez l\'adresse e-mail du client.', 'email.email' => 'Adresse e-mail invalide.']);
+        $c = EspaceClient::inviter($u, $tiers, $d['nom'] ?? null, $d['email'], $d['telephone'] ?? null);
 
-        return back()->with('ok', "Invitation envoyée à {$c->email}. Le lien est valable ".EspaceClient::JOURS_INVITATION.' jours.');
+        return back()->with('ok', "Invitation envoyée à {$c->email}. Le lien est valable ".EspaceClient::dureeInvitation().'.');
     }
 
     /** POST /comptes-clients/{compte}/inviter : renvoie le lien d'activation. */
@@ -38,10 +38,11 @@ class ComptesClientsController extends Controller
     {
         $this->autoriser($r, $compte);
         abort_if(! $compte->actif, 422, 'Réactivez d\'abord ce compte.');
+        abort_if((bool) $compte->active_le, 422, 'Ce compte est déjà activé : le client peut utiliser « mot de passe oublié ».');
         $ok = EspaceClient::envoyerInvitation($compte, $r->user());
         Erp::journal('Invitation client renvoyée', 'compte_client', $compte->id);
 
-        return $ok ? back()->with('ok', "Nouveau lien envoyé à {$compte->email}.")
+        return $ok ? back()->with('ok', "Nouveau lien envoyé à {$compte->email} (valable ".EspaceClient::dureeInvitation().'). L\'ancien ne fonctionne plus.')
             : back()->withErrors(['email' => 'L\'e-mail n\'a pas pu partir : vérifiez les réglages d\'envoi (Administration).']);
     }
 

@@ -1,4 +1,6 @@
-{{-- Choix du mot de passe depuis le lien reçu par e-mail (invitation ou oubli). EspaceClientController::invitation. --}}
+{{-- Lien reçu par e-mail (invitation ou oubli). Sur le téléphone, l'application s'ouvre d'elle-même si elle est installée
+     (liens d'application) ; sinon ce bouton l'ouvre. Le formulaire web reste disponible en secours.
+     Lien expiré : le client demande un nouveau lien, envoyé à l'adresse du compte. EspaceClientController::invitation. --}}
 @extends('layouts.nu')
 @section('titre', 'Choisir mon mot de passe')
 @section('accroche')
@@ -7,14 +9,24 @@
 <p>Suivez l'avancement de votre projet, les photos du chantier, vos documents et vos factures.</p>
 @endsection
 @section('contenu')
-@if (! $c)
+@if ($etat === 'expire')
 <h1>Lien expiré</h1>
-<div class="message alerte" role="alert"><x-icone nom="alerte" taille="18" /><span>Ce lien n'est plus valable (il a déjà servi ou il a expiré).</span></div>
-<p class="intro">Demandez un nouveau lien ci-dessous, ou contactez votre chef de projet pour recevoir une nouvelle invitation.</p>
+<div class="message alerte" role="alert"><x-icone nom="alerte" taille="18" /><span>Ce lien était valable {{ \App\Support\EspaceClient::dureeInvitation() }} : il ne fonctionne plus.</span></div>
+<p class="intro">Demandez un nouveau lien : il part aussitôt à l'adresse e-mail de votre compte. Ouvrez-le sur votre téléphone, où l'application est installée.</p>
+<form method="post" action="/espace-client/invitation/{{ $jeton }}/renvoyer">@csrf
+  <button class="btn" type="submit"><x-icone nom="envoyer" taille="18" /> M'envoyer un nouveau lien</button>
+</form>
+@elseif (! $c)
+<h1>Lien plus valable</h1>
+<div class="message alerte" role="alert"><x-icone nom="alerte" taille="18" /><span>Ce lien n'est plus valable : il a déjà servi, ou un lien plus récent vous a été envoyé.</span></div>
+<p class="intro">Votre mot de passe est déjà choisi ? Connectez-vous dans l'application. Sinon, demandez un nouveau lien ci-dessous ou à votre chef de projet.</p>
 <a class="btn" href="/espace-client/mot-de-passe-oublie">Recevoir un nouveau lien</a>
 @else
 <h1>{{ $c->active_le ? 'Nouveau mot de passe' : 'Bonjour '.$c->name }}</h1>
-<p class="intro">{{ $c->active_le ? 'Choisissez votre nouveau mot de passe.' : 'Choisissez un mot de passe pour activer votre espace client ('.$c->email.').' }}</p>
+<p class="intro">{{ $c->active_le ? 'Choisissez votre nouveau mot de passe dans l\'application.' : 'Choisissez le mot de passe de votre espace client ('.$c->email.') dans l\'application.' }}</p>
+<p><a class="btn" href="{{ $ouvrir }}"><x-icone nom="fleche" taille="18" trait="2" /> Ouvrir dans l'application</a></p>
+@if ($lien)<p class="note">L'application n'est pas encore installée ? <a href="{{ $lien }}" rel="noopener">Téléchargez-la</a>, puis touchez de nouveau le lien de l'e-mail.</p>@endif
+<details class="secours"><summary>Ou choisissez-le ici, sur cette page</summary>
 @if ($errors->any())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $errors->first() }}</span></div>@endif
 <form method="post" action="/espace-client/invitation/{{ $jeton }}">
   @csrf
@@ -29,5 +41,6 @@
   @endunless
   <button class="btn" type="submit">{{ $c->active_le ? 'Enregistrer' : 'Activer mon espace' }} <x-icone nom="fleche" taille="18" trait="2" /></button>
 </form>
+</details>
 @endif
 @endsection

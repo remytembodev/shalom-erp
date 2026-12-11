@@ -115,7 +115,7 @@ class EspaceClientTest extends TestCase
         $this->assertSame('Actif', $c->fresh()->etat());
         $this->get('/espace-client')->assertOk()->assertSee('application');
         // Le lien ne sert qu'une fois
-        $this->get($chemin)->assertOk()->assertSee('Lien expiré');
+        $this->get($chemin)->assertOk()->assertSee('Lien plus valable');
 
         // Plus de portail web : les anciennes adresses mènent à la page de l'application
         $this->get('/espace-client/connexion')->assertRedirect('/espace-client');

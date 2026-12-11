@@ -34,6 +34,13 @@ Route::get('/sante', SanteController::class);
 Route::match(['get', 'post'], '/deploiement', [DeploiementController::class, 'installer'])->middleware('throttle:10,1');
 Route::match(['get', 'post'], '/planificateur', [DeploiementController::class, 'planificateur']);
 
+// Lien d'invitation d'un client ouvert dans l'application : état, choix du mot de passe, nouveau lien si expiré
+Route::prefix('client/invitation/{jeton}')->where(['jeton' => '[A-Za-z0-9]{48}'])->group(function () {
+    Route::get('/', [EspaceClientApiController::class, 'invitation'])->middleware('throttle:20,1');
+    Route::post('/', [EspaceClientApiController::class, 'activer'])->middleware('throttle:10,1');
+    Route::post('/renvoyer', [EspaceClientApiController::class, 'renvoyer'])->middleware('throttle:10,1');
+});
+
 // Limite par utilisateur : large pour la synchronisation des saisies hors ligne, bloque les abus
 // Espace client (application mobile) : jeton d'un compte client, jamais les routes du personnel
 Route::middleware(['auth:sanctum', 'espace_client', 'throttle:120,1'])->prefix('client')->group(function () {
@@ -55,6 +62,7 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
     Route::post('/confidentialite/accepter', [ConfidentialiteController::class, 'accepterApi']);
     Route::post('/deconnexion', [SessionApiController::class, 'deconnexion']);
     Route::get('/moi', [SessionApiController::class, 'moi']);
+    Route::post('/mot-de-passe', [SessionApiController::class, 'motDePasse'])->middleware('throttle:6,1,mot-de-passe');
     // Connexion par empreinte digitale : activer ou désactiver sur ce téléphone
     Route::post('/biometrie/activer', [BiometrieController::class, 'activer'])->middleware('throttle:10,1');
     Route::post('/biometrie/desactiver', [BiometrieController::class, 'desactiver']);

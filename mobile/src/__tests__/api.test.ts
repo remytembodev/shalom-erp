@@ -231,3 +231,18 @@ describe('file des saisies hors ligne', () => {
     expect(appels.slice(-2)).toEqual(['https://erp.test/api/premiere', 'https://erp.test/api/seconde']);
   });
 });
+
+describe('lien d\'invitation reçu par e-mail', () => {
+  const j = 'Ab3'.repeat(16);
+  it('reconnaît le jeton dans le lien de l\'application et dans le lien web', () => {
+    expect(api.jetonInvitation(`ekengepilote://invitation/${j}`)).toBe(j);
+    expect(api.jetonInvitation(`https://app.shalomekenge.com/espace-client/invitation/${j}`)).toBe(j);
+    expect(api.jetonInvitation(`https://app.shalomekenge.com/espace-client/invitation/${j}?x=1`)).toBe(j);
+  });
+  it('ignore les autres liens et les jetons mal formés', () => {
+    expect(api.jetonInvitation(null)).toBeNull();
+    expect(api.jetonInvitation('ekengepilote://messagerie/3')).toBeNull();
+    expect(api.jetonInvitation(`ekengepilote://invitation/${j}x`)).toBeNull();
+    expect(api.jetonInvitation('https://ailleurs.cd/invitation/' + j)).toBeNull();
+  });
+});

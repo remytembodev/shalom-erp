@@ -32,6 +32,52 @@ class EspaceClientApiController extends Controller
             'notifications_email' => (bool) $c->notifications_email, 'notifications_push' => (bool) $c->notifications_push];
     }
 
+    // --- Lien d'invitation ouvert dans l'application (sans connexion) ---
+
+    /**
+     * État du lien reçu par e-mail, pour l'écran « Choisir mon mot de passe ». L'adresse n'est donnée que
+     * pour un lien encore valable.
+     * GET /api/client/invitation/{jeton}
+     */
+    public function invitation(string $jeton)
+    {
+        ['etat' => $etat, 'compte' => $c] = EspaceClient::etatJeton($jeton);
+
+        return ['etat' => $etat, 'duree' => EspaceClient::dureeInvitation()] + ($etat === 'valide'
+            ? ['email' => $c->email, 'nom' => $c->name, 'premiere' => ! $c->active_le, 'expire_le' => $c->jeton_expire->toIso8601String()]
+            : []);
+    }
+
+    /**
+     * Le client choisit son mot de passe depuis l'application ; il se connecte ensuite avec son adresse et ce mot de passe.
+     * POST /api/client/invitation/{jeton} {password, password_confirmation, accepte}
+     */
+    public function activer(Request $r, string $jeton)
+    {
+        ['etat' => $etat, 'compte' => $c] = EspaceClient::etatJeton($jeton);
+        if ($etat !== 'valide') {
+            return response()->json(['message' => $etat === 'expire' ? 'Ce lien a expiré. Demandez-en un nouveau.' : 'Ce lien n\'est plus valable.', 'etat' => $etat], 410);
+        }
+        $r->validate(['password' => EspaceClient::regleMotDePasse(), 'accepte' => $c->active_le ? 'nullable' : 'accepted'],
+            ['password.min' => 'Le mot de passe doit faire au moins 8 caractères.', 'password.confirmed' => 'Les deux mots de passe ne sont pas identiques.',
+                'accepte.accepted' => 'Acceptez la politique de confidentialité pour activer votre compte.']);
+        $premiere = ! $c->active_le;
+        EspaceClient::definirMotDePasse($c, $r->input('password'));
+
+        return ['ok' => true, 'email' => $c->email, 'message' => $premiere ? 'Votre compte est activé. Connectez-vous avec votre adresse e-mail et ce mot de passe.' : 'Votre mot de passe est changé. Connectez-vous avec ce nouveau mot de passe.'];
+    }
+
+    /**
+     * Lien expiré : un nouveau lien part à l'adresse du compte. Même réponse dans tous les cas.
+     * POST /api/client/invitation/{jeton}/renvoyer
+     */
+    public function renvoyer(string $jeton)
+    {
+        EspaceClient::renouvelerLien($jeton);
+
+        return ['ok' => true, 'message' => 'Un nouveau lien vient de partir à l\'adresse e-mail de votre compte. Ouvrez-le sur ce téléphone.'];
+    }
+
     /** GET /api/client/moi */
     public function moi(Request $r)
     {
