@@ -26,8 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['droit' => Droit::class, 'deux_facteurs' => ExigeDeuxFacteurs::class, 'compte_actif' => CompteActif::class, 'confidentialite' => ExigeConfidentialite::class, 'idempotence' => Idempotence::class, 'inactivite' => DeconnexionInactivite::class, 'personnel' => Personnel::class, 'espace_client' => EspaceClient::class]);
         $middleware->redirectGuestsTo('/connexion');
         $middleware->append(EnTetesSecurite::class);
-        // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée
-        $middleware->trustProxies(at: '*');
+        // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée.
+        // Seuls l'IP du client, le port et le protocole sont repris du proxy : X-Forwarded-Host et X-Forwarded-Prefix
+        // sont ignorés, car un visiteur pourrait s'en servir pour modifier les liens générés (avis Laravel du 9 décembre 2026).
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
