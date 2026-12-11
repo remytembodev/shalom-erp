@@ -40,7 +40,7 @@
     <li><span class="pastille-niveau niveau-oui">Autorisé</span></li>
     <li><span class="point-modifie" aria-hidden="true"></span><small>différent de la valeur recommandée</small></li>
   </ul>
-  <p><b>Portée</b> (sous le niveau) : « Ses dossiers » limite aux fiches dont la personne a la charge, et aux prospects encore attribués à personne. « Son service » ouvre aux dossiers des membres de son service, défini dans <a href="/admin">Administration</a>. Le profil Administrateur a toujours tous les droits.</p>
+  <p><b>Portée</b> (sous le niveau) : « Ses dossiers » limite aux fiches dont la personne a la charge, et aux prospects encore attribués à personne. « Son service » ouvre aux dossiers des membres de son service, défini dans <a href="/admin">Administration</a>. Le profil Administrateur a toujours tous les droits. La Direction voit toujours tout (tous les modules, tous les dossiers) : seul son droit de modifier se règle.</p>
 </div>
 
 <form method="post" action="/admin/droits" data-suivi-modifs>@csrf
@@ -67,10 +67,14 @@
           @endphp
           <td @class(['modifie' => $change]) data-cellule @if ($change) title="Valeur recommandée : {{ $recommande }}" @endif>
             <label class="visuellement-cache" for="d-{{ $role }}-{{ $module }}">{{ $titre }} pour {{ $libelle }}</label>
+            @php $verrou = P::verrouille($role, $module); @endphp
             <select id="d-{{ $role }}-{{ $module }}" name="droits[{{ $role }}][{{ $module }}][niveau]" data-niveau class="niveau niveau-{{ $v['niveau'] ?? 'aucun' }}">
-              @foreach ($choix[$type] as $n)<option value="{{ $n }}" @selected(($v['niveau'] ?? 'aucun') === $n)>{{ $libNiveau[$n] }}</option>@endforeach
+              @foreach ($choix[$type] as $n)@continue($verrou && $n === 'aucun')<option value="{{ $n }}" @selected(($v['niveau'] ?? 'aucun') === $n)>{{ $libNiveau[$n] }}</option>@endforeach
             </select>
-            @if ($avecPortee)
+            @if ($avecPortee && $verrou)
+              {{-- La direction voit tous les dossiers : portée non modifiable --}}
+              <input type="hidden" name="droits[{{ $role }}][{{ $module }}][portee]" value="tout"><span class="note portee-fixe">Tout</span>
+            @elseif ($avecPortee)
               <label class="visuellement-cache" for="p-{{ $role }}-{{ $module }}">Portée de {{ $titre }} pour {{ $libelle }}</label>
               <select id="p-{{ $role }}-{{ $module }}" name="droits[{{ $role }}][{{ $module }}][portee]" data-portee class="portee" @if (($v['niveau'] ?? 'aucun') === 'aucun') hidden @endif>
                 @foreach (P::PORTEES as $k => $lib)<option value="{{ $k }}" @selected(($v['portee'] ?? 'miens') === $k)>{{ $lib }}</option>@endforeach

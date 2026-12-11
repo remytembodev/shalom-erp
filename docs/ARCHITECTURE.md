@@ -62,6 +62,10 @@ Commande utile : `php artisan route:list --except-vendor` (environ 360 routes).
   - Types : `niveaux` (aucun / lecture / ecriture), `lecture`, `oui`.
   - Portée : `miens`, `service` ou `tout`, pour les modules qui la gèrent (prospects, projets, maintenance…).
   - `DEFAUTS` : valeur de chaque module pour chaque profil. L'admin peut les surcharger (table `permissions`).
+  - `VOIT_TOUT` (direction) : au moins la lecture de chaque module, portée `tout`, quels que soient les choix de l'admin
+    (appliqué dans `Permissions::matrice()`). Seul le droit de modifier se règle ; les autorisations d'agir (`ACTIONS` :
+    faire une demande, valider une dépense) restent réglables. Les conversations privées de la messagerie et les réunions
+    où l'on n'est pas invité restent privées.
 - Dans le code :
   - `$user->peut('module', 'r'|'w')` répond oui ou non ;
   - `$user->perimetre('module')` donne la portée, utilisée par les requêtes de liste (`Tiers::visibles`, `Courrier::visibles`, `Intervention::visibles`…).

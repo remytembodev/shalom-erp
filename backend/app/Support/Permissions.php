@@ -102,6 +102,40 @@ class Permissions
         ],
     ];
 
+    /**
+     * Profils qui voient tout ce qui se passe dans l'entreprise : au moins la lecture de chaque module, sur tous les
+     * dossiers (portée « Tout »), quels que soient les réglages de l'administrateur. Seul le droit de modifier se règle.
+     */
+    public const VOIT_TOUT = ['direction'];
+
+    /** Autorisations d'agir (pas de consultation) : non concernées par VOIT_TOUT. */
+    public const ACTIONS = ['demandes', 'valider'];
+
+    /** Ce module est toujours visible en entier pour ce profil (réglage verrouillé dans l'écran des droits). */
+    public static function verrouille(string $role, string $module): bool
+    {
+        return in_array($role, self::VOIT_TOUT, true) && ! in_array($module, self::ACTIONS, true) && isset(self::MODULES[$module]);
+    }
+
+    /** Applique VOIT_TOUT à une matrice : lecture au minimum (ou autorisé), portée « Tout ». */
+    private static function voirTout(array $m): array
+    {
+        foreach (self::VOIT_TOUT as $role) {
+            foreach (self::MODULES as $module => [, , $type, $avecPortee]) {
+                if (! self::verrouille($role, $module)) {
+                    continue;
+                }
+                $niveau = $m[$role][$module]['niveau'] ?? 'aucun';
+                $m[$role][$module] = [
+                    'niveau' => $niveau !== 'aucun' ? $niveau : ($type === 'oui' ? 'oui' : 'lecture'),
+                    'portee' => $avecPortee ? 'tout' : null,
+                ];
+            }
+        }
+
+        return $m;
+    }
+
     private static ?array $matrice = null;
 
     /** Matrice effective : valeurs par défaut, remplacées par les choix de l'administrateur. */
@@ -124,7 +158,7 @@ class Permissions
             return array_map(fn ($modules) => array_map(fn ($v) => ['niveau' => 'aucun'] + $v, $modules), self::DEFAUTS);
         }
 
-        return self::$matrice = $m;
+        return self::$matrice = self::voirTout($m);
     }
 
     /** Vide le cache de la matrice (après un changement, et dans les tests). */
