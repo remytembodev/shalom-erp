@@ -93,7 +93,7 @@ class SecuriteController extends Controller
         $r->validate(['actuel' => 'required|current_password', 'password' => ['required', 'confirmed', Password::defaults()]], ['actuel.current_password' => 'Le mot de passe actuel est incorrect.']);
         $u = $r->user();
         $u->update(['password' => $r->password]);
-        $u->revoquerAppareils();
+        $u->apresChangementMotDePasse();
         DB::table('sessions')->where('user_id', $u->id)->where('id', '!=', $r->session()->getId())->delete();
         Erp::journal('Changement de mot de passe', 'utilisateur', $u->id);
 

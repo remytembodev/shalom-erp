@@ -473,6 +473,7 @@ function CompteClient({ session, onDeconnexion, onMessage }: { session: Session;
       // Le serveur ferme toutes les sessions et renvoie un nouveau jeton pour ce téléphone
       const r = await api.post('/client/mot-de-passe', { actuel, password: nouveau, password_confirmation: confirme });
       if (r?.token) await remplacerJeton(r.token);
+      activerNotifications(); // le serveur a retiré les téléphones inscrits : celui-ci se réinscrit
       setActuel(''); setNouveau(''); setConfirme(''); onMessage('Mot de passe changé.');
     } catch (e) { setErreur(message(e)); } finally { setCharge(false); }
   }

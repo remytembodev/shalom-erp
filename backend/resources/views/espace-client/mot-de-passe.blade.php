@@ -26,7 +26,7 @@
 <p class="intro">{{ $c->active_le ? 'Choisissez votre nouveau mot de passe dans l\'application.' : 'Choisissez le mot de passe de votre espace client ('.$c->email.') dans l\'application.' }}</p>
 <p><a class="btn" href="{{ $ouvrir }}"><x-icone nom="fleche" taille="18" trait="2" /> Ouvrir dans l'application</a></p>
 @if ($lien)<p class="note">L'application n'est pas encore installée ? <a href="{{ $lien }}" rel="noopener">Téléchargez-la</a>, puis touchez de nouveau le lien de l'e-mail.</p>@endif
-<details class="secours"><summary>Ou choisissez-le ici, sur cette page</summary>
+<details class="secours" @if ($errors->any()) open @endif><summary>Ou choisissez-le ici, sur cette page</summary>
 @if ($errors->any())<div class="message danger" role="alert"><x-icone nom="alerte" taille="18" /><span>{{ $errors->first() }}</span></div>@endif
 <form method="post" action="/espace-client/invitation/{{ $jeton }}">
   @csrf

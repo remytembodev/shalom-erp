@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Mail\MessageErp;
 use App\Models\Concerns\JournaliseModifications;
+use App\Support\Erp;
+use App\Support\Notifier;
 use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -43,6 +47,21 @@ class User extends Authenticatable
     {
         $this->tokens()->delete();
         CleBiometrique::where('user_id', $this->id)->delete();
+    }
+
+    /**
+     * Après un changement de mot de passe : les autres appareils sont déconnectés (sauf le jeton gardé, celui du
+     * téléphone qui fait la modification), les clés d'empreinte et les notifications des téléphones sont retirées
+     * (le téléphone encore connecté se réinscrit aussitôt), et un e-mail prévient le titulaire du compte.
+     */
+    public function apresChangementMotDePasse(?int $jetonGarde = null): void
+    {
+        $this->tokens()->when($jetonGarde, fn ($q) => $q->whereKeyNot($jetonGarde))->delete();
+        CleBiometrique::where('user_id', $this->id)->delete();
+        DB::table('appareils_push')->where('user_id', $this->id)->where('type', 'expo')->delete();
+        Notifier::envoyer($this->email, new MessageErp('Mot de passe modifié',
+            "Bonjour {$this->name}, le mot de passe de votre compte ".Erp::APPLICATION.' a été modifié le '.now()->format('d/m/Y à H:i')
+            .". Vos autres appareils ont été déconnectés. Si ce n'est pas vous, prévenez immédiatement l'administrateur."));
     }
 
     /** Administrateur : seul à pouvoir corriger après coup (annulations, retours en arrière, suppressions). */

@@ -11,6 +11,7 @@ use App\Support\Confidentialite;
 use App\Support\EspaceClient;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -69,6 +70,7 @@ class MotDePasseEtInvitationTest extends TestCase
         $ce = $u->createToken('Mobile android', ['*'], now()->addDays(30))->plainTextToken;
         $autre = $u->createToken('Autre téléphone', ['*'], now()->addDays(30))->plainTextToken;
         CleBiometrique::create(['user_id' => $u->id, 'empreinte' => hash('sha256', 'cle'), 'appareil' => 'Autre']);
+        DB::table('appareils_push')->insert(['user_id' => $u->id, 'type' => 'expo', 'jeton' => 'ExponentPushToken[perdu]', 'empreinte' => hash('sha256', 'perdu'), 'created_at' => now(), 'updated_at' => now()]);
         $h = ['Authorization' => "Bearer $ce"];
 
         // Mot de passe actuel faux, nouveau trop faible, confirmation différente : refusés
@@ -87,6 +89,9 @@ class MotDePasseEtInvitationTest extends TestCase
         $this->api()->getJson('/api/moi', $h)->assertOk();
         $this->api()->getJson('/api/moi', ['Authorization' => "Bearer $autre"])->assertUnauthorized();
         $this->assertSame(0, CleBiometrique::where('user_id', $u->id)->count());
+        // Un téléphone perdu ne reçoit plus les notifications ; le titulaire est prévenu par e-mail
+        $this->assertSame(0, DB::table('appareils_push')->where('user_id', $u->id)->count());
+        Mail::assertSent(MessageErp::class, fn (MessageErp $m) => $m->hasTo('tech@test.cd') && $m->sujet === 'Mot de passe modifié');
         $this->assertDatabaseHas('journal', ['action' => 'Changement de mot de passe (application mobile)']);
 
         // Sans jeton : refusé
@@ -109,6 +114,7 @@ class MotDePasseEtInvitationTest extends TestCase
 
         // La page du lien propose d'ouvrir l'application (formulaire web en secours)
         $this->get("/espace-client/invitation/$jeton")->assertOk()->assertSee('ekengepilote://invitation/'.$jeton, false)->assertSee('Ouvrir dans l\'application', false);
+        $this->post("/espace-client/invitation/$jeton", ['password' => 'court', 'password_confirmation' => 'court'])->assertSessionHasErrors('password');
 
         // L'application lit l'état du lien, puis le client choisit son mot de passe
         $this->api()->getJson("/api/client/invitation/$jeton")->assertOk()
@@ -118,6 +124,7 @@ class MotDePasseEtInvitationTest extends TestCase
         $this->api()->postJson("/api/client/invitation/$jeton", ['password' => 'client-2026', 'password_confirmation' => 'client-2026', 'accepte' => true])
             ->assertOk()->assertJsonPath('email', 'jean@hotel.cd');
         $this->assertSame('Actif', $c->fresh()->etat());
+        Mail::assertSent(MessageErp::class, fn (MessageErp $m) => $m->hasTo('jean@hotel.cd') && $m->sujet === 'Mot de passe de votre espace client');
 
         // Le lien ne sert qu'une fois ; ensuite le client se connecte normalement
         $this->api()->getJson("/api/client/invitation/$jeton")->assertOk()->assertJson(['etat' => 'invalide'])->assertJsonMissing(['email' => 'jean@hotel.cd']);

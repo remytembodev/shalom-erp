@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\DeconnexionInactivite;
 use App\Models\Categorie;
-use App\Models\CleBiometrique;
 use App\Models\CompteClient;
 use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
@@ -113,8 +112,7 @@ class SessionApiController extends Controller
         abort_if(Hash::check($r->input('password'), $u->password), 422, 'Le nouveau mot de passe doit être différent de l\'actuel.');
         $u->update(['password' => $r->input('password')]);
         $jeton = $u->currentAccessToken();
-        $u->tokens()->when($jeton instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($jeton->getKey()))->delete();
-        CleBiometrique::where('user_id', $u->id)->delete();
+        $u->apresChangementMotDePasse($jeton instanceof PersonalAccessToken ? (int) $jeton->getKey() : null);
         DB::table('sessions')->where('user_id', $u->id)->delete();
         Erp::journal('Changement de mot de passe (application mobile)', 'utilisateur', $u->id);
 

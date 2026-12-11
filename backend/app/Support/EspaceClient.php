@@ -183,7 +183,12 @@ class EspaceClient
         $c->forceFill(['password' => $mdp, 'jeton' => null, 'jeton_expire' => null, 'active_le' => $c->active_le ?? now(),
             'confidentialite_acceptee_le' => $c->confidentialite_acceptee_le ?? now(), 'echecs' => 0, 'verrou_jusqua' => null])->save();
         $c->tokens()->delete();   // les anciennes sessions du téléphone sont fermées
+        DB::table('appareils_push')->where('compte_client_id', $c->id)->delete();   // réinscrit à la prochaine connexion
         Erp::journal('Mot de passe défini (espace client)', 'compte_client', $c->id);
+        // Le titulaire est prévenu : si ce n'est pas lui, il le signale aussitôt
+        Notifier::envoyer($c->email, new MessageErp('Mot de passe de votre espace client',
+            "Bonjour {$c->name}, le mot de passe de votre espace client ".Erp::APPLICATION.' a été défini le '.now()->format('d/m/Y à H:i')
+            .". Si ce n'est pas vous, contactez immédiatement votre chef de projet ou ".Erp::param('entreprise').'.'));
     }
 
     /** Désactive ou réactive un compte ; désactivé, il perd l'accès aussitôt (téléphone compris). */

@@ -37,6 +37,8 @@ export default function Compte({ session, onDeconnexion, onMessage, version }: {
       const r: { message: string } = await api.post('/mot-de-passe', { actuel: mdp.actuel, password: mdp.nouveau, password_confirmation: mdp.confirme });
       // Le serveur a retiré les clés d'empreinte : on l'oublie aussi sur ce téléphone
       if (empreinte === 'active') await desactiverEmpreinte();
+      // Les notifications des téléphones ont été retirées : celui-ci se réinscrit aussitôt
+      activerNotifications().then(setNotif).catch(() => {});
       setMdp({ ouvert: false, actuel: '', nouveau: '', confirme: '', erreur: '', charge: false });
       onMessage(r.message + (empreinte === 'active' ? ' Réactivez la connexion par empreinte si vous le souhaitez.' : ''));
       lireEmpreinte();

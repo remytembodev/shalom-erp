@@ -124,8 +124,11 @@ export default function App() {
           : jetonLien
             ? <DefinirMotDePasse jeton={jetonLien} onFermer={() => setJetonLien(null)}
                 onFini={async (email, message) => {
-                  // Le mot de passe est changé : les sessions du compte sont fermées, on repart de la connexion
-                  if (session) { await retirerNotifications(); await deconnecter(); setSession(null); }
+                  // Le mot de passe de CE compte client est changé : ses sessions sont fermées, on repart de la connexion.
+                  // Un collègue connecté qui ouvre le lien d'un client reste connecté.
+                  if (session?.client && session.utilisateur.email.toLowerCase() === email.toLowerCase()) {
+                    await deconnecter(); setSession(null);
+                  }
                   setApresLien({ email, message }); setJetonLien(null);
                 }} />
           : session && (aAccepter || session.utilisateur.confidentialite === false)
