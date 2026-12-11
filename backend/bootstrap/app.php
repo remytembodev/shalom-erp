@@ -27,8 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo('/connexion');
         $middleware->append(EnTetesSecurite::class);
         // L'hébergeur termine le HTTPS devant l'application : on se fie à ses en-têtes pour reconnaître une connexion sécurisée.
-        // Seuls l'IP du client, le port et le protocole sont repris du proxy : X-Forwarded-Host et X-Forwarded-Prefix
-        // sont ignorés, car un visiteur pourrait s'en servir pour modifier les liens générés (avis Laravel du 9 décembre 2026).
+        // Seuls l'IP du client, le port et le protocole sont repris du proxy. X-Forwarded-Prefix est ignoré, comme le
+        // recommandent les avis Laravel du 9 décembre 2026 (GHSA-mgcq-m6gm-6rf9, GHSA-584h-q53v-xhgf, GHSA-ghf7-h74p-xxrm).
+        // X-Forwarded-Host est aussi ignoré (mesure propre à l'application) : sinon un visiteur pourrait faire pointer
+        // les redirections vers un autre site.
         $middleware->trustProxies(
             at: '*',
             headers: Request::HEADER_X_FORWARDED_FOR
