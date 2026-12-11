@@ -399,7 +399,7 @@ function EcranDetail({ route }: NativeStackScreenProps<Pile, 'ecran'>) {
     case 'charge': contenu = <Charge aller={aller} />; break;
     case 'courriers': contenu = <ListeCourriers aller={aller} version={version} />; break;
     case 'courrier': contenu = <FicheCourrier key={ecran.id} id={ecran.id} reference={reference} onMessage={notifier} aller={aller} />; break;
-    case 'nouveauCourrier': contenu = reference ? <NouveauCourrier key={`${ecran.sens}-${ecran.origine?.id ?? 0}`} reference={reference} sens={ecran.sens} origine={ecran.origine} onTermine={terminer} /> : <Chargement />; break;
+    case 'nouveauCourrier': contenu = reference ? <NouveauCourrier key={`${ecran.sens}-${ecran.origine?.id ?? 0}-${ecran.tiers?.id ?? 0}`} reference={reference} sens={ecran.sens} origine={ecran.origine} tiers={ecran.tiers} onTermine={terminer} /> : <Chargement />; break;
     case 'stock': contenu = <ListeStock aller={aller} version={version} />; break;
     case 'article': contenu = <FicheArticle key={ecran.id} id={ecran.id} onMessage={notifier} />; break;
     case 'nouvelleDemande': contenu = reference ? <NouvelleDemande reference={reference} onTermine={terminer} /> : <Chargement />; break;

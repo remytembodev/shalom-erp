@@ -72,14 +72,14 @@ Commande utile : `php artisan route:list --except-vendor` (environ 360 routes).
 | Domaine | Contrôleur web | API mobile | Règles (`Support`) / modèles principaux |
 |---|---|---|---|
 | Tableau de bord, recherche | `DashboardController`, `RechercheController` | `OutilsApiController` | `TableauDeBord`, `Notifications` |
-| Prospects, opportunités, devis | `ProspectController`, `OpportuniteController`, `DevisController`, `ProspectionController` | `ProspectApiController`, `ProspectionApiController` | `Vente`, `Prospection` ; `Tiers`, `Opportunite`, `Devis` |
+| Prospects, opportunités, devis | `ProspectController`, `OpportuniteController`, `DevisController`, `ProspectionController` | `ProspectApiController`, `ProspectionApiController` | `Vente`, `Prospection`, `Historique` (fil complet de la fiche : échanges, courriers, devis, factures) ; `Tiers`, `Opportunite`, `Devis` |
 | Projets, tâches, planning | `ProjetController`, `TacheController`, `PlanningController` | `ProjetApiController` | `Projet`, `Tache` (`bloquee()`, `visiblePar`) |
 | Trésorerie, factures, rapprochement | `TresorerieController`, `FactureController`, `RapprochementController` | `BureauApiController` | `Caisse`, `Avoirs` ; `Facture`, `Operation` |
 | Demandes de dépense | `DemandeController` | `DemandeApiController` | `DemandeRequest` |
 | Stock | `StockController` | `StockApiController` | `Stock` (coût moyen pondéré, verrou sur l'article) |
 | Achats et fournisseurs | `AchatController` | `AchatApiController` | `Achats` ; `BonCommande`, `FactureFournisseur` |
 | Maintenance et SAV | `ParcController`, `InterventionController` | `InterventionApiController` | `Maintenance` ; `ContratMaintenance`, `Equipement`, `Intervention` |
-| Courrier | `CourrierController` | `CourrierApiController` | `Courrier::visibles` |
+| Courrier | `CourrierController` | `CourrierApiController` | `Courrier::visibles`, `Courrier::accuseAttendu` (envoi et accusé de réception) |
 | Messagerie interne | `MessagerieController` | `MessagerieApiController` | `Messagerie` (annonces, groupes, sondages, vocaux) |
 | Salle de réunion (LiveKit) | `ReunionController` | `ReunionApiController` | `Reunions`, `Visio` |
 | Espace client | `EspaceClientController`, `ComptesClientsController` | `EspaceClientApiController` | `EspaceClient` (le client ne voit jamais coûts ni tâches internes) |

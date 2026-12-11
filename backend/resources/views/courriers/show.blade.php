@@ -14,7 +14,10 @@
   $tonStatut = ['À traiter' => 'alerte', 'En cours' => 'marque', 'Traité' => 'ok', 'Classé' => '', 'À envoyer' => 'alerte', 'Envoyé' => 'ok'];
   $statuts = \App\Models\Courrier::STATUTS[$c->sens];
   $suivant = ['À traiter' => 'En cours', 'En cours' => 'Traité', 'Traité' => 'Classé', 'À envoyer' => 'Envoyé', 'Envoyé' => 'Classé'][$c->statut] ?? null;
-  $iconeEtape = ['annotation' => 'crayon', 'imputation' => 'utilisateur', 'transfert' => 'transfert', 'statut' => 'coche'];
+  $iconeEtape = ['annotation' => 'crayon', 'imputation' => 'utilisateur', 'transfert' => 'transfert', 'statut' => 'coche', 'accuse' => 'coche'];
+  $parti = $c->estParti();
+  // Accusé de réception : à enregistrer une fois le courrier parti (ou à corriger)
+  $accuser = $traiter && $parti;
 @endphp
 
 <section class="identite">
@@ -23,20 +26,24 @@
     <h1>{{ $c->numero }} <span class="badge {{ $tonStatut[$c->statut] ?? '' }}">{{ $c->statut }}</span>
       @if ($c->priorite === 'Urgente')<span class="badge danger">Urgent</span>@endif
       @if ($c->confidentiel)<span class="badge"><x-icone nom="cadenas" taille="12" /> Confidentiel</span>@endif</h1>
-    <p>{{ $entrant ? 'Reçu' : 'Envoyé' }} le {{ jour($c->date) }} · {{ $entrant ? 'de' : 'à' }} {{ $c->nomCorrespondant() }} · {{ $c->type }}</p>
+    <p>@if ($entrant)Reçu le {{ jour($c->date) }}@elseif ($parti)Envoyé le {{ jour($c->envoye_le ?? $c->date) }}@else À envoyer · enregistré le {{ jour($c->date) }}@endif · {{ $entrant ? 'de' : 'à' }} {{ $c->nomCorrespondant() }} · {{ $c->type }}</p>
   </div>
   <div class="actions">
     @if ($c->fichier)<a class="btn clair" href="/courriers/{{ $c->id }}/fichier" target="_blank"><x-icone nom="oeil" taille="17" />Voir la copie</a>@endif
     @if ($modifier)<button type="button" class="btn clair" data-ouvrir="modifier"><x-icone nom="crayon" taille="17" />Modifier</button>@endif
-    @if ($traiter && $suivant)
+    @if ($traiter && $suivant === 'Envoyé')
+      <button type="button" class="btn or" data-ouvrir="envoi"><x-icone nom="envoyer" taille="17" />Marquer « Envoyé »</button>
+    @elseif ($c->accuseAttendu() && $traiter)
+      <button type="button" class="btn or" data-ouvrir="accuse"><x-icone nom="coche" taille="17" />Enregistrer l'accusé de réception</button>
+    @elseif ($traiter && $suivant)
       <form method="post" action="/courriers/{{ $c->id }}" style="margin:0">@csrf
         <input type="hidden" name="statut" value="{{ $suivant }}"><input type="hidden" name="notes" value="{{ $c->notes }}">
         @if ($ecrire)<input type="hidden" name="echeance" value="{{ $c->echeance?->toDateString() }}"><input type="hidden" name="priorite" value="{{ $c->priorite }}">@if ($c->confidentiel)<input type="hidden" name="confidentiel" value="1">@endif @endif
         <button class="btn clair"><x-icone nom="coche" taille="17" />Marquer « {{ $suivant }} »</button>
       </form>
     @endif
-    @if ($reaffecter)<button type="button" class="btn {{ $ecrire && $entrant ? 'clair' : 'or' }}" data-ouvrir="annoter"><x-icone nom="crayon" taille="17" />{{ $annoter ? 'Annoter / réaffecter' : 'Réaffecter' }}</button>@endif
-    @if ($ecrire)<button type="button" class="btn or" data-ouvrir="repondre"><x-icone nom="courriel" taille="17" />{{ $entrant ? 'Répondre' : 'Enregistrer la réponse reçue' }}</button>@endif
+    @if ($reaffecter)<button type="button" class="btn {{ $ecrire ? 'clair' : 'or' }}" data-ouvrir="annoter"><x-icone nom="crayon" taille="17" />{{ $annoter ? 'Annoter / réaffecter' : 'Réaffecter' }}</button>@endif
+    @if ($ecrire)<button type="button" class="btn {{ ($traiter && $suivant === 'Envoyé') || ($c->accuseAttendu() && $traiter) ? 'clair' : 'or' }}" data-ouvrir="repondre"><x-icone nom="courriel" taille="17" />{{ $entrant ? 'Répondre' : 'Enregistrer la réponse reçue' }}</button>@endif
   </div>
 </section>
 
@@ -77,8 +84,30 @@
       @endif
       <dt>Dernière annotation</dt><dd @class(['absent' => ! $c->instruction]) style="white-space:pre-line">{{ $c->instruction ?: 'Aucune' }}</dd>
       <dt>Notes de suivi</dt><dd @class(['absent' => ! $c->notes]) style="white-space:pre-line">{{ $c->notes ?: 'Aucune' }}</dd>
-      @if ($c->traite_le)<dt>{{ $entrant ? 'Traité le' : 'Clôturé le' }}</dt><dd>{{ jour($c->traite_le) }}</dd>@endif
+      @if ($c->traite_le && $entrant)<dt>Traité le</dt><dd>{{ jour($c->traite_le) }}</dd>@endif
+      @unless ($entrant)
+      <dt>Envoi</dt>
+      <dd>@if ($parti)Parti le {{ jour($c->envoye_le ?? $c->date) }}@if ($c->mode) · {{ $c->mode }}@endif @else<span class="badge alerte">À envoyer</span>@if ($c->echeance) avant le {{ jour($c->echeance) }} @if ($c->enRetard())<span class="badge danger">En retard</span>@endif @endif @endif</dd>
+      @endunless
     </dl>
+    @unless ($entrant)
+    <div @class(['accuse', 'attendu' => $c->accuseAttendu()])>
+      <h3 style="margin-top:14px">Accusé de réception</h3>
+      @if ($c->accuse_le)
+        <p style="margin:0"><span class="badge ok">Reçu</span> le {{ jour($c->accuse_le) }}@if ($c->accuse_par) par <b>{{ $c->accuse_par }}</b>@endif</p>
+        @if ($c->accuse_fichier)<p style="margin:6px 0 0;display:flex;gap:8px;align-items:center"><x-icone nom="facture" taille="16" /><a href="/courriers/{{ $c->id }}/accuse" target="_blank">{{ $c->accuse_fichier_nom ?? 'Décharge signée' }}</a></p>@endif
+        @if ($accuser)<p style="margin:8px 0 0"><button type="button" class="btn clair petit" data-ouvrir="accuse">Corriger l'accusé</button></p>@endif
+      @elseif ($c->accuseAttendu())
+        @php $jours = (int) ($c->envoye_le ?? $c->date)->diffInDays(today()); @endphp
+        <p style="margin:0"><span class="badge alerte">Attendu</span> courrier parti {{ $jours === 0 ? "aujourd'hui" : 'il y a '.pluriel($jours, 'jour(s)') }}, le destinataire n'a pas encore confirmé la réception.</p>
+        @if ($accuser)<p style="margin:8px 0 0"><button type="button" class="btn clair petit" data-ouvrir="accuse">Enregistrer l'accusé</button></p>@endif
+      @elseif (! $parti)
+        <p class="note" style="margin:0">Exigé pour ce courrier : à enregistrer après l'envoi (date de réception, nom de la personne, décharge signée).</p>
+      @else
+        <p class="note" style="margin:0">Non demandé.@if ($accuser) <button type="button" class="lien-discret" data-ouvrir="accuse">Enregistrer quand même un accusé</button>@endif</p>
+      @endif
+    </div>
+    @endunless
     <ol class="jauge-etapes" style="grid-template-columns: repeat({{ count($statuts) }}, minmax(0, 1fr))" aria-label="Étape : {{ $c->statut }}">
       @php $pos = array_search($c->statut, $statuts, true); @endphp
       @foreach ($statuts as $k => $s)<li title="{{ $s }}" class="{{ $k < $pos ? 'fait' : ($k === $pos ? 'ici' : '') }}"></li>@endforeach
@@ -104,6 +133,7 @@
                 @case('imputation') <b>Confié à {{ $a->destinataire?->name ?? 'personne' }}</b> @break
                 @case('statut') <b>Passé à « {{ $a->statut }} »</b> @break
                 @case('modification') <b>Informations modifiées</b> @break
+                @case('accuse') <b>Accusé de réception</b> @break
                 @default <b>Annotation</b>
               @endswitch
             </span>
@@ -160,6 +190,11 @@
       <fieldset class="choix-segment"><legend>Statut</legend>
         @foreach ($statuts as $s)<label><input type="radio" name="statut" value="{{ $s }}" @checked(old('statut', $c->statut) === $s)><span>{{ $s }}</span></label>@endforeach
       </fieldset>
+      @unless ($entrant)
+      <div data-quand="statut=Envoyé|Classé" class="pile">
+        <label>Envoyé le<input type="date" name="envoye_le" value="{{ old('envoye_le', ($c->envoye_le ?? today())->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}"></label>
+      </div>
+      @endunless
       @if ($ecrire)
       <div class="champs">
         <label>Priorité<select name="priorite">@foreach (\App\Models\Courrier::PRIORITES as $p)<option @selected(old('priorite', $c->priorite) === $p)>{{ $p }}</option>@endforeach</select></label>
@@ -173,6 +208,31 @@
   </form>
 </x-panneau>
 @endif
+@if ($traiter && $suivant === 'Envoyé')
+{{-- Le courrier part : jour d'envoi réel et mode ; l'accusé de réception s'enregistre ensuite --}}
+<x-panneau id="envoi" titre="Envoi du courrier {{ $c->numero }}">
+  <form method="post" action="/courriers/{{ $c->id }}">@csrf<input type="hidden" name="_panneau" value="envoi"><input type="hidden" name="statut" value="Envoyé"><input type="hidden" name="notes" value="{{ $c->notes }}">
+    @if ($ecrire)<input type="hidden" name="echeance" value="{{ $c->echeance?->toDateString() }}"><input type="hidden" name="priorite" value="{{ $c->priorite }}">@if ($c->confidentiel)<input type="hidden" name="confidentiel" value="1">@endif @endif
+    <div class="champs-panneau">
+      <label>Envoyé le<input type="date" name="envoye_le" value="{{ old('envoye_le', today()->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}" data-raccourcis required></label>
+      @if ($c->accuse_requis)<div class="message info" style="margin:0"><x-icone nom="info" taille="18" /><span>Pensez à demander une <b>décharge signée</b> : l'accusé de réception sera à enregistrer sur cette fiche.</span></div>@endif
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Confirmer l'envoi</button></div>
+  </form>
+</x-panneau>
+@endif
+@if ($accuser)
+<x-panneau id="accuse" titre="Accusé de réception · {{ $c->numero }}">
+  <form method="post" action="/courriers/{{ $c->id }}/accuse" enctype="multipart/form-data">@csrf<input type="hidden" name="_panneau" value="accuse">
+    <div class="champs-panneau">
+      <label>Reçu par le destinataire le<input type="date" name="accuse_le" value="{{ old('accuse_le', $c->accuse_le?->toDateString() ?? today()->toDateString()) }}" min="{{ ($c->envoye_le ?? $c->date)->toDateString() }}" max="{{ today()->addDay()->toDateString() }}" data-raccourcis required></label>
+      <label>Reçu par (nom de la personne, facultatif)<input name="accuse_par" maxlength="120" value="{{ old('accuse_par', $c->accuse_par) }}" placeholder="Ex. : M. Kabongo, secrétariat de la direction"></label>
+      <label>{{ $c->accuse_fichier ? 'Remplacer la décharge signée' : 'Décharge signée ou avis de réception (facultatif)' }}<input type="file" name="fichier" accept=".pdf,image/*" data-aide="PDF ou photo · 10 Mo max."></label>
+    </div>
+    <div class="panneau-pied"><button type="button" class="btn clair" data-fermer>Annuler</button><button class="btn">Enregistrer l'accusé</button></div>
+  </form>
+</x-panneau>
+@endif
 @if ($modifier)
 {{-- Correction des informations saisies à l'enregistrement (le numéro et le sens ne changent pas ; la modification est inscrite dans le circuit) --}}
 @php $ancien = old('_panneau') === 'modifier'; $v = fn ($cle, $actuel) => $ancien ? old($cle) : $actuel; @endphp
@@ -180,12 +240,13 @@
   <form method="post" action="/courriers/{{ $c->id }}/modifier">@csrf<input type="hidden" name="_panneau" value="modifier">
     <div class="champs-panneau">
       <div class="champs">
-        <label>{{ $entrant ? 'Reçu le' : 'Envoyé le' }}<input type="date" name="date" value="{{ $v('date', $c->date->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}" required></label>
+        <label>{{ $entrant ? 'Reçu le' : 'Enregistré le' }}<input type="date" name="date" value="{{ $v('date', $c->date->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}" required></label>
         <label>Type<select name="type">@foreach (\App\Models\Courrier::TYPES as $t)<option @selected($v('type', $c->type) === $t)>{{ $t }}</option>@endforeach</select></label>
+        @if ($parti)<label>Envoyé le<input type="date" name="envoye_le" value="{{ $v('envoye_le', ($c->envoye_le ?? $c->date)->toDateString()) }}" max="{{ today()->addDay()->toDateString() }}" required></label>@endif
       </div>
       @php $tiersChoisi = $v('tiers_id', $c->tiers_id); @endphp
       <label>{{ $entrant ? 'Expéditeur (fiche existante)' : 'Destinataire (fiche existante)' }}
-        <x-choix-distant name="tiers_id" liste="tiers" :valeur="$tiersChoisi" :libelle="$tiersChoisi ? \App\Models\Tiers::find($tiersChoisi)?->nom : null" placeholder="Tapez le nom d'un client ou d'un fournisseur" /></label>
+        <x-choix-distant name="tiers_id" liste="tiers" :valeur="$tiersChoisi" :libelle="$tiersChoisi ? \App\Models\Tiers::find($tiersChoisi)?->nom : null" placeholder="Tapez le nom d'un prospect, d'un client ou d'un fournisseur" /></label>
       <label>{{ $entrant ? "ou nom de l'expéditeur" : 'ou nom du destinataire' }}<input name="correspondant" value="{{ $v('correspondant', $c->correspondant) }}"></label>
       <label>Objet<input name="objet" value="{{ $v('objet', $c->objet) }}" required></label>
       <div class="champs">

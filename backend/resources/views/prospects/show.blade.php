@@ -7,7 +7,6 @@
   $aFaire = $t->relances->where('fait', false)->sortBy('echeance')->values();
   $prochaine = $aFaire->first();
   $faites = $t->relances->where('fait', true)->sortByDesc('echeance')->take(5);
-  $icones = ['Appel' => 'telephone', 'Visite' => 'lieu', 'E-mail' => 'courriel', 'Message' => 'message', 'Réunion' => 'personnes'];
   $ouvertes = array_slice(\App\Models\Opportunite::ETAPES, 0, 5);
   $badgeType = $t->type === 'client' ? 'ok' : ($t->type === 'prospect' ? 'marque' : '');
 @endphp
@@ -90,22 +89,51 @@
     @endif
   </div>
 
-  {{-- Colonne 2 : fil d'activité --}}
-  <section class="carte">
-    <h2>Activité</h2>
+  {{-- Colonne 2 : historique complet (Support\Historique) : échanges, courriers, devis, factures, envois par e-mail --}}
+  @php
+    $fil = array_key_exists(request('fil'), \App\Support\Historique::GENRES) ? request('fil') : null;
+    $nombres = $historique->countBy('genre');
+    $affiches = $fil ? $historique->where('genre', $fil) : $historique;
+    $courrierEcrire = auth()->user()->peut('courrier', 'w');
+  @endphp
+  <section class="carte" id="historique">
+    <div class="carte-tete"><h2>Historique</h2>
+      @if ($courrierEcrire)
+        <details class="deroulant">
+          <summary class="btn clair petit"><x-icone nom="courriel" taille="15" />Courrier</summary>
+          <div class="deroulant-panneau etroit">
+            <a class="deroulant-lien" href="/courriers?nouveau=sortant&amp;tiers={{ $t->id }}"><x-icone nom="televerser" taille="16" />Courrier envoyé ou à envoyer</a>
+            <a class="deroulant-lien" href="/courriers?nouveau=entrant&amp;tiers={{ $t->id }}"><x-icone nom="telecharger" taille="16" />Courrier reçu</a>
+          </div>
+        </details>
+      @endif
+    </div>
     @if ($modifiable)
       <button type="button" class="invite" data-ouvrir="noter-echange"><x-icone nom="message" taille="18" />Noter un appel, une visite, un message…</button>
     @endif
-    @if ($t->interactions->isEmpty())
-      <x-vide icone="message" titre="Aucun échange enregistré" texte="Notez chaque appel ou visite : toute l'équipe saura où en est la relation." />
+    @if ($historique->isNotEmpty())
+    <nav class="vues compactes" aria-label="Filtrer l'historique">
+      <a href="/prospects/{{ $t->id }}#historique" @if (! $fil) aria-current="page" @endif>Tout<span class="n">{{ $historique->count() }}</span></a>
+      @foreach (\App\Support\Historique::GENRES as $cle => $libelle)
+        @if ($nombres->get($cle))<a href="/prospects/{{ $t->id }}?fil={{ $cle }}#historique" @if ($fil === $cle) aria-current="page" @endif>{{ $libelle }}<span class="n">{{ $nombres->get($cle) }}</span></a>@endif
+      @endforeach
+    </nav>
+    @endif
+    @if ($affiches->isEmpty())
+      <x-vide icone="message" titre="Rien dans l'historique" texte="Notez chaque appel ou visite et reliez les courriers envoyés à cette fiche : toute l'équipe saura où en est la relation." />
     @else
     <ol class="fil-activite">
-      @foreach ($t->interactions as $i)
+      @foreach ($affiches as $e)
       <li>
-        <span class="puce"><x-icone :nom="$icones[$i->type] ?? 'message'" taille="16" /></span>
-        <span class="corps"><span><b>{{ $i->type }}</b></span><p>{{ $i->compte_rendu }}</p><small>{{ jour($i->date) }} · {{ $i->user?->name }}@if ($i->modifie()) · modifié@endif</small></span>
-        @if ($modifiable && $i->modifiablePar(auth()->user()))
-          <button type="button" class="btn-icone echange-modifier" data-ouvrir="echange-{{ $i->id }}" aria-label="Modifier l'échange du {{ jour($i->date) }}" title="Modifier"><x-icone nom="crayon" taille="16" /></button>
+        <span class="puce {{ $e['genre'] }}"><x-icone :nom="$e['icone']" taille="16" /></span>
+        <span class="corps">
+          <span>@if ($e['lien'])<a href="{{ $e['lien'] }}"><b>{{ $e['titre'] }}</b></a>@else<b>{{ $e['titre'] }}</b>@endif
+            @if ($e['badge']) <span class="badge {{ $e['ton'] }}">{{ $e['badge'] }}</span>@endif</span>
+          @if ($e['texte'])<p>{{ $e['texte'] }}</p>@endif
+          <small>{{ jour($e['date']) }}@if ($e['detail']) · {{ $e['detail'] }}@endif</small>
+        </span>
+        @if ($modifiable && $e['interaction'] && $e['interaction']->modifiablePar(auth()->user()))
+          <button type="button" class="btn-icone echange-modifier" data-ouvrir="echange-{{ $e['interaction']->id }}" aria-label="Modifier l'échange du {{ jour($e['date']) }}" title="Modifier"><x-icone nom="crayon" taille="16" /></button>
         @endif
       </li>
       @endforeach

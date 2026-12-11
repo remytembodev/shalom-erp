@@ -24,6 +24,7 @@ class CourrierApiController extends Controller
             'confidentiel' => $c->confidentiel, 'echeance' => $c->echeance?->toDateString(), 'retard' => $c->enRetard(), 'en_attente' => $c->enAttente(),
             'responsable' => $c->responsable?->name, 'service' => $c->departement?->nom, 'copie' => (bool) $c->fichier,
             'nb_reponses' => $c->reponses_count ?? $c->reponses()->count(),
+            'envoye_le' => $c->envoye_le?->toDateString(), 'accuse_attendu' => $c->accuseAttendu(), 'accuse_le' => $c->accuse_le?->toDateString(),
         ];
     }
 
@@ -39,6 +40,7 @@ class CourrierApiController extends Controller
         $q = Courrier::visibles($u)->with(['tiers', 'responsable', 'departement'])->withCount('reponses')
             ->when($vue === 'mes', fn ($q) => $q->where('affecte_a', $u->id)->whereIn('statut', ['À traiter', 'En cours', 'À envoyer']))
             ->when($vue === 'service', fn ($q) => $q->whereIn('departement_id', $services ?: [0]))
+            ->when($vue === 'accuses', fn ($q) => $q->accusesAttendus())
             ->when($vue === 'attente', fn ($q) => $q->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
                 ->orWhere(fn ($s) => $s->where('sens', 'sortant')->where('statut', 'À envoyer'))))
             ->when($r->filled('q'), function ($q) use ($r) {
@@ -54,6 +56,7 @@ class CourrierApiController extends Controller
                 ['cle' => 'mes', 'libelle' => 'Confiés à moi'],
                 $services ? ['cle' => 'service', 'libelle' => 'Mon service'] : null,
                 ['cle' => 'attente', 'libelle' => 'En attente'],
+                Courrier::visibles($u)->accusesAttendus()->exists() ? ['cle' => 'accuses', 'libelle' => 'Accusés attendus'] : null,
                 ['cle' => 'tous', 'libelle' => 'Tous'],
             ])),
         ];
@@ -80,6 +83,11 @@ class CourrierApiController extends Controller
             'departement_id' => $courrier->departement_id, 'affecte_a' => $courrier->affecte_a, 'chef_service' => $courrier->departement?->responsable?->name,
             'enregistre_par' => $courrier->auteur?->name, 'enregistre_le' => $courrier->created_at->toDateString(),
             'copie_image' => $image ? "/courriers/{$courrier->id}/copie" : null,
+            // Envoi et accusé de réception (courrier envoyé)
+            'accuse_requis' => $courrier->accuse_requis, 'accuse_par' => $courrier->accuse_par, 'etat_accuse' => $courrier->etatAccuse(),
+            'decharge_image' => $courrier->accuse_fichier && preg_match('/\.(jpe?g|png|webp)$/i', $courrier->accuse_fichier) ? "/courriers/{$courrier->id}/decharge" : null,
+            'decharge' => (bool) $courrier->accuse_fichier,
+            'accusable' => $courrier->estParti() && $courrier->traitablePar($u),
             'statuts' => Courrier::STATUTS[$courrier->sens], 'suivant' => $suivant,
             'traitable' => $courrier->traitablePar($u), 'annotable' => $courrier->annotablePar($u), 'reaffectable' => $courrier->reaffectablePar($u),
             'circuit' => $courrier->annotations->map(fn ($a) => [
@@ -131,13 +139,34 @@ class CourrierApiController extends Controller
     {
         $u = $r->user();
         Gate::forUser($u)->authorize('traiter', $courrier);
-        $d = $r->validate(['statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])], 'notes' => 'nullable|string|max:3000']);
+        $d = $r->validate(['statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])], 'notes' => 'nullable|string|max:3000',
+            'envoye_le' => 'nullable|date|before_or_equal:'.today()->addDay()->toDateString()]);
         if (! array_key_exists('notes', $d)) {
             unset($d['notes']);
         }
         CourrierController::suivre($courrier, $d, $u);
 
         return $this->show($r, $courrier->fresh());
+    }
+
+    /**
+     * Enregistre l'accusé de réception d'un courrier envoyé ; la photo de la décharge arrive dans « justificatif ».
+     * POST /api/courriers/{courrier}/accuse
+     */
+    public function accuse(Request $r, Courrier $courrier)
+    {
+        $d = $r->validate(CourrierController::reglesAccuse('justificatif'));
+        CourrierController::enregistrerAccuse($courrier, $d, $r->user(), $r->file('justificatif'));
+
+        return $this->show($r, $courrier->fresh());
+    }
+
+    /** Décharge signée (photo) de l'accusé de réception, pour l'afficher dans l'application. */
+    public function decharge(Request $r, Courrier $courrier)
+    {
+        abort_unless($courrier->accuse_fichier && $courrier->visiblePar($r->user()), 404);
+
+        return Storage::response($courrier->accuse_fichier, $courrier->accuse_fichier_nom ?? basename($courrier->accuse_fichier));
     }
 
     /**

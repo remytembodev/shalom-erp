@@ -13,6 +13,7 @@
     ['a_traiter', 'En attente', $compteurs['a_traiter']], ['mes', 'Qui me sont confiés', $compteurs['mes']],
   ];
   if ($compteurs['service'] !== null) $vues[] = ['service', 'Mon service', $compteurs['service']];
+  if ($compteurs['accuses'] || $vue === 'accuses') $vues[] = ['accuses', 'Accusés de réception attendus', $compteurs['accuses']];
   $filtres = array_filter([
     'type' => request('type') ? 'Type : '.request('type') : null,
     'responsable' => request('responsable') ? 'Responsable : '.($utilisateurs->firstWhere('id', request('responsable'))?->name ?? '?') : null,
@@ -82,7 +83,8 @@
       <td>@if ($c->responsable)<div class="cellule-nom" style="min-width:0"><x-initiales :nom="$c->responsable->name" /><span>{{ $c->responsable->name }}@if ($c->departement)<small>{{ $c->departement->nom }}</small>@endif</span></div>@elseif ($c->departement){{ $c->departement->nom }}@else<span class="note">—</span>@endif</td>
       <td>
         <span class="badge {{ $tonStatut[$c->statut] ?? '' }}">{{ $c->statut }}</span>
-        @if ($c->enRetard())<div><span class="badge danger">Réponse en retard</span></div>@elseif ($c->enAttente() && $c->echeance)<div class="note">avant le {{ jour($c->echeance) }}</div>@endif
+        @if ($c->enRetard())<div><span class="badge danger">{{ $c->sens === 'sortant' ? 'Envoi en retard' : 'Réponse en retard' }}</span></div>@elseif ($c->enAttente() && $c->echeance)<div class="note">avant le {{ jour($c->echeance) }}</div>@endif
+        @if ($c->accuseAttendu())<div class="note">Accusé de réception attendu</div>@elseif ($c->sens === 'sortant' && $c->accuse_le)<div class="note">Reçu le {{ jour($c->accuse_le) }}</div>@endif
       </td>
     </tr>
     @empty
@@ -99,7 +101,8 @@
 </div>
 
 @if ($ecrire)
-  @include('courriers._formulaire', ['id' => 'courrier-entrant', 'sens' => 'entrant'])
-  @include('courriers._formulaire', ['id' => 'courrier-sortant', 'sens' => 'sortant'])
+  {{-- ?nouveau=sortant&tiers=12 (depuis la fiche d'un client) : le panneau s'ouvre avec la fiche déjà choisie --}}
+  @include('courriers._formulaire', ['id' => 'courrier-entrant', 'sens' => 'entrant', 'ouvrir' => request('nouveau') === 'entrant'])
+  @include('courriers._formulaire', ['id' => 'courrier-sortant', 'sens' => 'sortant', 'ouvrir' => request('nouveau') === 'sortant'])
 @endif
 @endsection

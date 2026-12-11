@@ -1,7 +1,7 @@
 // Prospects et clients : liste, création sur le terrain (même hors ligne), fiche avec échanges et relances.
 import React, { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour } from '../api';
+import { api, aujourdhui, dansJours, envoyerOuDifferer, ErreurApi, fmt, jour, peut } from '../api';
 import { useDonnees } from '../hooks';
 import { Aller } from '../nav';
 import { Badge, BarreRecherche, Bouton, C, Carte, Champ, ChampDate, Chargement, Choix, Icone, Message, NomIcone, Note, P, T, Titre, s } from '../ui';
@@ -167,6 +167,37 @@ export function FicheProspect({ id, types, onMessage, aller }: { id: number; typ
           </View>
         ))}
       </Carte>
+
+      {/* Courriers, devis et factures liés à la fiche ; un courrier s'ouvre dans le registre */}
+      {((t.documents?.length ?? 0) > 0 || peut('courrier', 'w')) && (
+        <Carte>
+          <Titre>Courriers et documents</Titre>
+          {peut('courrier', 'w') && (
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <View style={{ flex: 1 }}><Bouton titre="Courrier envoyé" variante="clair" icone="upload" onPress={() => aller({ nom: 'nouveauCourrier', sens: 'sortant', tiers: { id: t.id, nom: t.nom } })} /></View>
+              <View style={{ flex: 1 }}><Bouton titre="Courrier reçu" variante="clair" icone="download" onPress={() => aller({ nom: 'nouveauCourrier', sens: 'entrant', tiers: { id: t.id, nom: t.nom } })} /></View>
+            </View>
+          )}
+          {(t.documents?.length ?? 0) === 0 && <Note>Aucun courrier ni document pour l'instant.</Note>}
+          {(t.documents ?? []).map((d, k) => {
+            const contenu = (
+              <>
+                <View style={[s.ligne, { gap: 6 }]}>
+                  <Icone nom={d.genre === 'courrier' ? 'mail' : 'file-text'} taille={16} couleur={C.doux} />
+                  <T style={[s.gras, { flex: 1 }]}>{d.titre}</T>
+                  {d.badge ? <Badge ton={d.ton} texte={d.badge} /> : null}
+                </View>
+                {d.texte ? <T>{d.texte}</T> : null}
+                <Note>{[jour(d.date), d.detail].filter(Boolean).join(' · ')}</Note>
+              </>
+            );
+            const courrierId = d.courrier_id;
+            return courrierId ? (
+              <Pressable key={k} onPress={() => aller({ nom: 'courrier', id: courrierId })} accessibilityRole="button" accessibilityLabel={`Ouvrir : ${d.titre}`} style={{ marginBottom: 12 }}>{contenu}</Pressable>
+            ) : <View key={k} style={{ marginBottom: 12 }}>{contenu}</View>;
+          })}
+        </Carte>
+      )}
 
       {t.opportunites.length > 0 && (
         <Carte>

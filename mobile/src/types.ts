@@ -46,6 +46,8 @@ export type CourrierResume = {
   id: number; numero: string; sens: 'entrant' | 'sortant'; date: DateIso; objet: string; correspondant: string; type: string; priorite: string;
   statut: string; confidentiel: boolean; echeance: DateIso | null; retard: boolean; en_attente: boolean; responsable: string | null;
   service: string | null; copie: boolean; nb_reponses: number;
+  /** Courrier envoyé : jour de départ, accusé de réception attendu ou reçu. */
+  envoye_le: DateIso | null; accuse_attendu: boolean; accuse_le: DateIso | null;
 };
 export type ListeCourriers = { courriers: CourrierResume[]; vues: { cle: string; libelle: string }[] };
 
@@ -178,6 +180,11 @@ export type ProspectDetail = TiersResume & {
   opportunites: { id: number; titre: string; montant: Montant; devise: string; etape: string }[];
   interactions: { id: number; type: string; date: DateIso; compte_rendu: string; auteur: string | null; modifiable?: boolean; modifie?: boolean }[];
   relances: { id: number; libelle: string; echeance: DateIso; retard: boolean }[];
+  /** Courriers reçus et envoyés, devis, factures et envois par e-mail liés à la fiche (Support\Historique). */
+  documents?: {
+    genre: 'courrier' | 'document'; date: DateIso; titre: string; texte: string | null; detail: string | null;
+    badge: string | null; ton: 'neutre' | 'ok' | 'danger' | 'alerte' | 'marque'; courrier_id: number | null;
+  }[];
 };
 
 // --- Achats : commande et référence (AchatApiController)
@@ -204,6 +211,7 @@ export type CourrierDetail = CourrierResume & {
   reference_externe: string | null; mode: string | null; instruction: string | null; notes: string | null; departement_id: number | null; affecte_a: number | null;
   chef_service: string | null; enregistre_par: string | null; enregistre_le: DateIso; copie_image: string | null; statuts: string[]; suivant: string | null;
   traitable: boolean; annotable: boolean; reaffectable: boolean;
+  accuse_requis: boolean; accuse_par: string | null; etat_accuse: string | null; decharge: boolean; decharge_image: string | null; accusable: boolean;
   circuit: { type: string; mentions: string[]; texte: string | null; statut: string | null; service: string | null; destinataire: string | null; auteur: string | null; role: string | null; le: string }[];
   origine: { id: number; numero: string; objet: string } | null;
   reponses: { id: number; numero: string; objet: string; statut: string }[];

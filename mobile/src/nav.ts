@@ -11,7 +11,7 @@ export type Ecran =
   | { nom: 'nouvelleDemande' }
   | { nom: 'courriers' }
   | { nom: 'courrier'; id: number }
-  | { nom: 'nouveauCourrier'; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier }
+  | { nom: 'nouveauCourrier'; sens?: 'entrant' | 'sortant'; origine?: OrigineCourrier; tiers?: TiersCourrier }
   | { nom: 'stock' }
   | { nom: 'notifications' }
   | { nom: 'pipeline' }
@@ -36,6 +36,8 @@ export type Ecran =
   | { nom: 'salleReunion'; id: number };
 export type Aller = (e: Ecran) => void;
 /** Courrier reçu auquel on répond (la réponse lui sera reliée et le passera en « Traité »). */
+/** Prospect ou client déjà choisi quand on enregistre un courrier depuis sa fiche. */
+export type TiersCourrier = { id: number; nom: string };
 export type OrigineCourrier = { id: number; numero: string; objet: string; correspondant: string; tiers_id: number | null };
 export type Onglet = 'accueil' | 'taches' | 'interventions' | 'prospects' | 'courrier' | 'depenses' | 'projets' | 'stock' | 'compte';
 /** Écran mobile correspondant à un résultat renvoyé par le serveur (null : disponible sur le web seulement). */

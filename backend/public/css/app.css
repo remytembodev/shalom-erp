@@ -1265,7 +1265,8 @@ label.case input { width: auto; margin: 0; accent-color: var(--or); }
 .compte-client .note { flex-basis: 100%; overflow-wrap: anywhere; }
 .compte-client-actions { display: flex; gap: 6px; flex-wrap: wrap; } .compte-client-actions form { margin: 0; }
 details > summary.btn { list-style: none; } details > summary.btn::-webkit-details-marker { display: none; }
-form.pile { display: flex; flex-direction: column; gap: 10px; }
+form.pile, .champs-panneau .pile { display: flex; flex-direction: column; gap: 10px; }
+.champs-panneau .pile[hidden] { display: none; }
 .actu-equipe { padding: 12px 0; border-top: 1px solid var(--trait-fin); }
 .actu-equipe p { margin: 0 0 8px; }
 .actu-photos { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1482,3 +1483,10 @@ body.salle-page { margin: 0; background: #0A1424; color: #E8EEF7; min-height: 10
   .salle-commandes { gap: 6px; flex-wrap: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .salle-tuile, .salle-toast, .salle-vumetre span { transition: none; } }
+
+/* Courrier envoyé : bloc de l'accusé de réception */
+button.lien-discret { background: none; border: 0; padding: 0; color: var(--bleu); cursor: pointer; font: inherit; font-size: .82rem; font-weight: 600; text-decoration: underline; }
+.accuse.attendu { border-left: 3px solid var(--alerte, #B7791F); padding-left: 12px; margin-top: 6px; }
+/* Fiche prospect : filtres de l'historique, dans la carte */
+.vues.compactes { padding: 0; margin: 4px 0 12px; }
+.vues.compactes a { padding: 8px 10px 7px; font-size: .84rem; }

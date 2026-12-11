@@ -312,6 +312,8 @@ Route::middleware(['auth', 'inactivite', 'compte_actif', 'confidentialite', 'deu
         Route::post('/courriers/{courrier}/annoter', [CourrierController::class, 'annoter']);
         Route::get('/courriers/{courrier}/fichier', [CourrierController::class, 'fichier']);
         Route::post('/courriers/{courrier}/fichier', [CourrierController::class, 'joindre']);
+        Route::post('/courriers/{courrier}/accuse', [CourrierController::class, 'accuse']);
+        Route::get('/courriers/{courrier}/accuse', [CourrierController::class, 'decharge']);
     });
 
     // --- Stock ---

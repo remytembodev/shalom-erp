@@ -152,6 +152,8 @@ Route::middleware(['auth:sanctum', 'personnel', 'compte_actif', 'confidentialite
         Route::get('/courriers/{courrier}/copie', [Co::class, 'copie']);
         Route::post('/courriers/{courrier}/suivi', [Co::class, 'suivre']);
         Route::post('/courriers/{courrier}/annoter', [Co::class, 'annoter']);
+        Route::post('/courriers/{courrier}/accuse', [Co::class, 'accuse']);
+        Route::get('/courriers/{courrier}/decharge', [Co::class, 'decharge']);
         Route::post('/courriers/{courrier}/modifier', [Co::class, 'modifier'])->middleware('droit:courrier,w');
     });
 

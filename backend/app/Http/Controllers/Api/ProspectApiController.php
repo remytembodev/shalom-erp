@@ -8,6 +8,7 @@ use App\Models\Interaction;
 use App\Models\Relance;
 use App\Models\Tiers;
 use App\Support\Erp;
+use App\Support\Historique;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -58,7 +59,7 @@ class ProspectApiController extends Controller
     }
 
     /**
-     * Détail d'une fiche : échanges, relances, opportunités.
+     * Détail d'une fiche : échanges, courriers et documents, relances, opportunités.
      * GET /api/prospects/{tiers}
      */
     public function prospect(Request $r, Tiers $tiers)
@@ -71,6 +72,11 @@ class ProspectApiController extends Controller
             'opportunites' => $tiers->opportunites->map(fn ($o) => ['id' => $o->id, 'titre' => $o->titre, 'montant' => $o->montant, 'devise' => $o->devise, 'etape' => $o->etape]),
             'interactions' => $tiers->interactions->take(30)->map(fn ($i) => ['id' => $i->id, 'type' => $i->type, 'date' => $i->date->toDateString(), 'compte_rendu' => $i->compte_rendu, 'auteur' => $i->user?->name,
                 'modifiable' => $tiers->modifiablePar($r->user()) && $i->modifiablePar($r->user()), 'modifie' => $i->modifie()])->values(),
+            // Courriers, devis, factures et envois par e-mail liés à la fiche (mêmes droits que sur le web)
+            'documents' => Historique::pour($tiers, $r->user())->where('genre', '!=', 'echange')->take(40)->map(fn ($e) => [
+                'genre' => $e['genre'], 'date' => $e['date']->toDateString(), 'titre' => $e['titre'], 'texte' => $e['texte'], 'detail' => $e['detail'],
+                'badge' => $e['badge'], 'ton' => $e['ton'] ?: 'neutre', 'courrier_id' => $e['courrier_id'] ?? null,
+            ])->values(),
             'relances' => $tiers->relances->where('fait', false)->map(fn ($x) => ['id' => $x->id, 'libelle' => $x->libelle, 'echeance' => $x->echeance->toDateString(), 'retard' => $x->enRetard()])->values(),
         ];
     }

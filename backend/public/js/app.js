@@ -1239,3 +1239,22 @@ window.lireNombre = function (v, strict) {
     champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
   });
 })();
+
+// Champs conditionnels : data-quand="statut=Envoyé" (ou "statut=Envoyé|Classé") n'affiche le bloc que si le champ
+// « statut » du même formulaire a l'une de ces valeurs. Les champs masqués sont désactivés : ils ne sont ni envoyés ni exigés.
+(function () {
+  function appliquer(form) {
+    form.querySelectorAll('[data-quand]').forEach(function (bloc) {
+      var regle = bloc.getAttribute('data-quand').split('='), nom = regle[0], valeurs = (regle[1] || '').split('|');
+      var choisi = form.querySelector('[name="' + nom + '"]:checked') || form.querySelector('select[name="' + nom + '"], input[type=hidden][name="' + nom + '"]');
+      var montrer = !!choisi && valeurs.indexOf(choisi.value) !== -1;
+      bloc.hidden = !montrer;
+      bloc.querySelectorAll('input, select, textarea').forEach(function (c) { c.disabled = !montrer; });
+    });
+  }
+  document.querySelectorAll('form').forEach(function (form) {
+    if (!form.querySelector('[data-quand]')) return;
+    appliquer(form);
+    form.addEventListener('change', function () { appliquer(form); });
+  });
+})();

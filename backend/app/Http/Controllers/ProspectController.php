@@ -10,6 +10,7 @@ use App\Models\Relance;
 use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
+use App\Support\Historique;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -146,7 +147,7 @@ class ProspectController extends Controller
     }
 
     /**
-     * Fiche client ou prospect : échanges, relances, opportunités, documents.
+     * Fiche client ou prospect : historique complet (échanges, courriers, devis, factures), relances, opportunités, documents.
      * GET /prospects/{tiers}
      */
     public function show(Request $r, Tiers $tiers)
@@ -154,7 +155,9 @@ class ProspectController extends Controller
         Gate::authorize('view', $tiers);
         $tiers->load(['opportunites.commercial', 'interactions.user', 'relances.user', 'documents', 'commercial']);
 
-        return view('prospects.show', ['t' => $tiers, 'modifiable' => $tiers->modifiablePar($r->user()), 'commerciaux' => User::where('actif', true)->orderBy('name')->get()]);
+        return view('prospects.show', ['t' => $tiers, 'modifiable' => $tiers->modifiablePar($r->user()), 'commerciaux' => User::where('actif', true)->orderBy('name')->get(),
+            // Fil complet : échanges, courriers, devis, factures et envois par e-mail (selon les droits de chacun)
+            'historique' => Historique::pour($tiers, $r->user())]);
     }
 
     /**

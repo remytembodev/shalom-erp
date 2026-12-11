@@ -1,8 +1,9 @@
 {{-- Panneau latéral qui s'ouvre par-dessus la page (<x-panneau id="...">), ouvert par un bouton data-ouvrir="id". --}}
-@props(['id', 'titre', 'large' => false])
+@props(['id', 'titre', 'large' => false, 'ouvrir' => false])
 @php
-  // Panneau latéral de saisie. Il se rouvre tout seul si le formulaire qu'il contient vient d'être refusé.
-  $ouvert = $errors->any() && old('_panneau') === $id;
+  // Panneau latéral de saisie. Il se rouvre tout seul si le formulaire qu'il contient vient d'être refusé,
+  // ou s'ouvre d'emblée quand la page est appelée pour cette saisie (ouvrir).
+  $ouvert = ($errors->any() && old('_panneau') === $id) || ($ouvrir && ! $errors->any());
 @endphp
 <dialog id="{{ $id }}" class="panneau {{ $large ? 'large' : '' }}" aria-labelledby="{{ $id }}-titre" @if ($ouvert) data-ouvert @endif>
   <div class="panneau-corps">

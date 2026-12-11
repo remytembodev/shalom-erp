@@ -7,6 +7,7 @@ use App\Models\Courrier;
 use App\Models\CourrierAnnotation;
 use App\Models\Departement;
 use App\Models\Projet;
+use App\Models\Tiers;
 use App\Models\User;
 use App\Support\Erp;
 use App\Support\Notifier;
@@ -31,6 +32,7 @@ class CourrierController extends Controller
             ->when($r->query('vue') === 'sortants', fn ($q) => $q->where('sens', 'sortant'))
             ->when($r->query('vue') === 'a_traiter', fn ($q) => $q->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
                 ->orWhere(fn ($s) => $s->where('sens', 'sortant')->where('statut', 'À envoyer'))))
+            ->when($r->query('vue') === 'accuses', fn ($q) => $q->accusesAttendus())
             ->when($r->query('vue') === 'mes', fn ($q) => $q->where('affecte_a', $u->id))
             ->when($r->query('vue') === 'service', fn ($q) => $q->whereIn('departement_id', $this->mesServices($u)))
             ->when($r->filled('service'), fn ($q) => $q->where('departement_id', $r->service))
@@ -75,6 +77,8 @@ class CourrierController extends Controller
         $base = Courrier::visibles($u);
 
         return view('courriers.index', $this->listes() + [
+            // Fiche déjà choisie quand on enregistre un courrier depuis la fiche d'un prospect ou d'un client
+            'tiersDefaut' => $r->filled('tiers') ? Tiers::find((int) $r->query('tiers')) : null,
             'courriers' => $this->filtre($r)->paginate(30)->withQueryString(),
             'compteurs' => [
                 'tous' => (clone $base)->count(),
@@ -82,6 +86,7 @@ class CourrierController extends Controller
                 'sortants' => (clone $base)->where('sens', 'sortant')->count(),
                 'a_traiter' => (clone $base)->where(fn ($w) => $w->where(fn ($e) => $e->where('sens', 'entrant')->whereIn('statut', ['À traiter', 'En cours']))
                     ->orWhere(fn ($s) => $s->where('sens', 'sortant')->where('statut', 'À envoyer')))->count(),
+                'accuses' => (clone $base)->accusesAttendus()->count(),
                 'mes' => (clone $base)->where('affecte_a', $u->id)->whereIn('statut', ['À traiter', 'En cours', 'À envoyer'])->count(),
                 'service' => ($s = $this->mesServices($u)) ? (clone $base)->whereIn('departement_id', $s)->whereIn('statut', ['À traiter', 'En cours'])->count() : null,
             ],
@@ -91,10 +96,14 @@ class CourrierController extends Controller
     /** Règles de validation d'un courrier, partagées avec l'API mobile ; dépendent du sens (reçu ou envoyé). */
     public static function regles(?string $sens): array
     {
+        $demain = today()->addDay()->toDateString();
 
         return [
             'sens' => 'required|in:entrant,sortant',
-            'date' => 'required|date|before_or_equal:'.today()->addDay()->toDateString(),
+            // Reçu le / envoyé le. Un courrier « À envoyer » n'est pas encore parti : il prend la date du jour au registre.
+            'date' => ['nullable', 'required_unless:statut,À envoyer', 'date', 'before_or_equal:'.$demain],
+            'envoye_le' => 'nullable|date|before_or_equal:'.$demain,
+            'accuse_requis' => 'nullable|boolean',
             'date_document' => 'nullable|date',
             'reference_externe' => 'nullable|string|max:120',
             'tiers_id' => 'nullable|exists:tiers,id',
@@ -148,6 +157,7 @@ class CourrierController extends Controller
         $d['priorite'] ??= 'Normale';
         $d['statut'] ??= $d['sens'] === 'entrant' ? 'À traiter' : 'Envoyé';
         $d['user_id'] = $u->id;
+        self::preparerEnvoi($d);
         if ($fichier) {
             $d['fichier'] = $fichier->store('courriers');
             $d['fichier_nom'] = $fichier->getClientOriginalName();
@@ -177,6 +187,27 @@ class CourrierController extends Controller
     }
 
     /**
+     * Date d'envoi et accusé de réception à l'enregistrement :
+     * - courrier reçu : ni date d'envoi ni accusé ;
+     * - courrier « À envoyer » : inscrit au registre à la date du jour, accusé de réception obligatoire ;
+     * - courrier déjà parti : la date saisie est la date d'envoi, l'accusé de réception est facultatif.
+     */
+    private static function preparerEnvoi(array &$d): void
+    {
+        if ($d['sens'] === 'entrant') {
+            $d['envoye_le'] = null;
+            $d['accuse_requis'] = false;
+        } elseif ($d['statut'] === 'À envoyer') {
+            $d['date'] = $d['date'] ?? today()->toDateString();
+            $d['envoye_le'] = null;
+            $d['accuse_requis'] = true;
+        } else {
+            $d['envoye_le'] = $d['date'];
+            $d['accuse_requis'] = (bool) ($d['accuse_requis'] ?? false);
+        }
+    }
+
+    /**
      * Fiche d'un courrier : copie, circuit d'annotations, réponses liées.
      * GET /courriers/{courrier}
      */
@@ -200,6 +231,7 @@ class CourrierController extends Controller
         $d = $r->validate([
             'statut' => ['required', Rule::in(Courrier::STATUTS[$courrier->sens])],
             'notes' => 'nullable|string|max:3000',
+            'envoye_le' => 'nullable|date|before_or_equal:'.today()->addDay()->toDateString(),
         ] + ($ecrire ? [
             'echeance' => 'nullable|date', 'priorite' => ['required', Rule::in(Courrier::PRIORITES)], 'confidentiel' => 'nullable|boolean',
         ] : []));
@@ -233,13 +265,19 @@ class CourrierController extends Controller
         if ($courrier->sens !== 'entrant') {
             unset($d['instruction']);
         }
-        $d += array_fill_keys(array_diff(self::MODIFIABLES, ['instruction']), null);
+        // La date d'envoi ne se corrige que sur un courrier parti, et seulement si elle est transmise
+        if (! $courrier->estParti() || ! $r->filled('envoye_le')) {
+            unset($d['envoye_le']);
+        } elseif ($courrier->accuse_le && $d['envoye_le'] > $courrier->accuse_le->toDateString()) {
+            throw ValidationException::withMessages(['envoye_le' => "La date d'envoi ne peut pas suivre la date de réception par le destinataire."]);
+        }
+        $d += array_fill_keys(array_diff(self::MODIFIABLES, ['instruction', 'envoye_le']), null);
         $courrier->fill($d);
         $changes = array_keys($courrier->getDirty());
         if ($changes) {
             $courrier->save();
             $noms = ['date' => 'date', 'type' => 'type', 'tiers_id' => 'correspondant', 'correspondant' => 'correspondant', 'objet' => 'objet',
-                'reference_externe' => 'référence', 'date_document' => 'date du document', 'mode' => 'mode', 'projet_id' => 'projet', 'instruction' => 'consigne'];
+                'reference_externe' => 'référence', 'date_document' => 'date du document', 'mode' => 'mode', 'projet_id' => 'projet', 'instruction' => 'consigne', 'envoye_le' => "date d'envoi"];
             $courrier->tracer('modification', $u, ['texte' => 'Modifié : '.collect($changes)->map(fn ($c) => $noms[$c] ?? $c)->unique()->implode(', ').'.']);
             Erp::journal('Modification de courrier', 'courrier', $courrier->id, $courrier->numero.' · '.implode(', ', $changes));
         }
@@ -248,13 +286,25 @@ class CourrierController extends Controller
     }
 
     /** Champs qu'on peut corriger après l'enregistrement. */
-    private const MODIFIABLES = ['date', 'type', 'tiers_id', 'correspondant', 'objet', 'reference_externe', 'date_document', 'mode', 'projet_id', 'instruction'];
+    private const MODIFIABLES = ['date', 'type', 'tiers_id', 'correspondant', 'objet', 'reference_externe', 'date_document', 'mode', 'projet_id', 'instruction', 'envoye_le'];
 
     /** Fait avancer un courrier : statut, notes ; le changement d'état est inscrit dans le circuit. */
     public static function suivre(Courrier $courrier, array $d, User $u): void
     {
         if (in_array($d['statut'], ['Traité', 'Envoyé', 'Classé'], true) && ! $courrier->traite_le) {
             $d['traite_le'] = today();
+        }
+        if ($courrier->sens !== 'sortant') {
+            unset($d['envoye_le']);
+        } elseif ($d['statut'] === 'À envoyer') {
+            // Retour en « À envoyer » : impossible une fois la réception confirmée par le destinataire
+            if ($courrier->accuse_le) {
+                throw ValidationException::withMessages(['statut' => 'Ce courrier a déjà été reçu par son destinataire (accusé de réception enregistré).']);
+            }
+            $d['envoye_le'] = null;
+        } else {
+            // Le courrier part : jour d'envoi indiqué, sinon aujourd'hui ; une date déjà connue n'est pas effacée
+            $d['envoye_le'] = ($d['envoye_le'] ?? null) ?: ($courrier->envoye_le?->toDateString() ?? today()->toDateString());
         }
         $ancienStatut = $courrier->statut;
         $courrier->update($d);
@@ -362,6 +412,70 @@ class CourrierController extends Controller
         }
     }
 
+    /** Règles de l'accusé de réception (web et mobile ; la décharge arrive dans « fichier » ou « justificatif »). */
+    public static function reglesAccuse(string $champFichier = 'fichier'): array
+    {
+        return [
+            'accuse_le' => 'required|date|before_or_equal:'.today()->addDay()->toDateString(),
+            'accuse_par' => 'nullable|string|max:120',
+            $champFichier => 'nullable|file|max:10240|mimes:pdf,png,jpg,jpeg,webp',
+        ];
+    }
+
+    /**
+     * Enregistre (ou corrige) l'accusé de réception d'un courrier envoyé.
+     * POST /courriers/{courrier}/accuse
+     */
+    public function accuse(Request $r, Courrier $courrier)
+    {
+        $d = $r->validate(self::reglesAccuse());
+        self::enregistrerAccuse($courrier, $d, $r->user(), $r->file('fichier'));
+
+        return back()->with('ok', 'Accusé de réception enregistré.');
+    }
+
+    /**
+     * Le destinataire a confirmé la réception : date, nom de la personne qui a reçu, décharge signée (facultative).
+     * Seulement pour un courrier envoyé et déjà parti ; la réception ne peut pas précéder l'envoi.
+     */
+    public static function enregistrerAccuse(Courrier $courrier, array $d, User $u, ?UploadedFile $decharge = null): void
+    {
+        Gate::forUser($u)->authorize('traiter', $courrier);
+        if ($courrier->sens !== 'sortant') {
+            throw ValidationException::withMessages(['accuse_le' => "L'accusé de réception concerne un courrier envoyé."]);
+        }
+        if (! $courrier->estParti()) {
+            throw ValidationException::withMessages(['accuse_le' => "Marquez d'abord le courrier comme envoyé."]);
+        }
+        $depart = $courrier->envoye_le ?? $courrier->date;
+        if ($d['accuse_le'] < $depart->toDateString()) {
+            throw ValidationException::withMessages(['accuse_le' => "La réception ne peut pas précéder l'envoi (parti le ".jour($depart).').']);
+        }
+        $correction = (bool) $courrier->accuse_le;
+        $maj = ['accuse_requis' => true, 'accuse_le' => $d['accuse_le'], 'accuse_par' => trim((string) ($d['accuse_par'] ?? '')) ?: null];
+        if ($decharge) {
+            $maj['accuse_fichier'] = $decharge->store('courriers');
+            $maj['accuse_fichier_nom'] = $decharge->getClientOriginalName();
+        }
+        DB::transaction(function () use ($courrier, $maj, $u, $correction) {
+            $courrier->update($maj);
+            $courrier->tracer('accuse', $u, ['texte' => ($correction ? 'Accusé de réception corrigé : reçu le ' : 'Reçu par le destinataire le ')
+                .jour($courrier->accuse_le).($courrier->accuse_par ? ', par '.$courrier->accuse_par : '').'.']);
+        });
+        Erp::journal('Accusé de réception de courrier', 'courrier', $courrier->id, $courrier->numero.' · reçu le '.$courrier->accuse_le->format('d/m/Y'));
+    }
+
+    /**
+     * Affiche la décharge signée (accusé de réception) d'un courrier envoyé.
+     * GET /courriers/{courrier}/accuse
+     */
+    public function decharge(Request $r, Courrier $courrier)
+    {
+        abort_unless($courrier->accuse_fichier && $courrier->visiblePar($r->user()), 404);
+
+        return Storage::response($courrier->accuse_fichier, $courrier->accuse_fichier_nom ?? basename($courrier->accuse_fichier));
+    }
+
     /**
      * Affiche la copie scannée du courrier (contrôle de visibilité).
      * GET /courriers/{courrier}/fichier
@@ -396,10 +510,11 @@ class CourrierController extends Controller
         return response()->streamDownload(function () use ($lignes) {
             $f = fopen('php://output', 'w');
             fwrite($f, "\u{FEFF}");
-            fputcsv($f, ['Numéro', 'Sens', 'Date', 'Correspondant', 'Objet', 'Type', 'Référence', 'Priorité', 'Statut', 'Responsable', 'Échéance', 'Traité le'], ';');
+            fputcsv($f, ['Numéro', 'Sens', 'Date', 'Correspondant', 'Objet', 'Type', 'Référence', 'Priorité', 'Statut', 'Responsable', 'Échéance', 'Traité le', 'Envoyé le', 'Accusé de réception'], ';');
             foreach ($lignes as $c) {
                 fputcsv($f, [$c->numero, $c->sens === 'entrant' ? 'Entrant' : 'Sortant', $c->date->format('d/m/Y'), $c->nomCorrespondant(), $c->objet, $c->type,
-                    $c->reference_externe, $c->priorite, $c->statut, $c->responsable?->name, $c->echeance?->format('d/m/Y'), $c->traite_le?->format('d/m/Y')], ';');
+                    $c->reference_externe, $c->priorite, $c->statut, $c->responsable?->name, $c->echeance?->format('d/m/Y'), $c->traite_le?->format('d/m/Y'),
+                    $c->envoye_le?->format('d/m/Y'), $c->etatAccuse()], ';');
             }
             fclose($f);
         }, 'registre-courrier.csv', ['Content-Type' => 'text/csv; charset=utf-8']);

@@ -14,7 +14,7 @@ class Courrier extends Model
 {
     use JournaliseModifications;
 
-    public const TYPES = ['Lettre', 'Facture', 'Bon de commande', "Appel d'offres", 'Contrat', 'Courrier officiel', 'Réclamation', 'Invitation', 'Autre'];
+    public const TYPES = ['Lettre', 'Facture', 'Devis', 'Bon de commande', "Appel d'offres", 'Contrat', 'Courrier officiel', 'Réclamation', 'Invitation', 'Autre'];
 
     public const MODES = ['Main propre', 'Coursier', 'Poste / DHL', 'E-mail', 'WhatsApp'];
 
@@ -30,7 +30,8 @@ class Courrier extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['date' => 'date', 'date_document' => 'date', 'echeance' => 'date', 'traite_le' => 'date', 'confidentiel' => 'boolean'];
+    protected $casts = ['date' => 'date', 'date_document' => 'date', 'echeance' => 'date', 'traite_le' => 'date', 'confidentiel' => 'boolean',
+        'envoye_le' => 'date', 'accuse_requis' => 'boolean', 'accuse_le' => 'date'];
 
     // --- Relations ---
     public function tiers()
@@ -96,6 +97,37 @@ class Courrier extends Model
     public function enAttente(): bool
     {
         return $this->sens === 'entrant' ? in_array($this->statut, ['À traiter', 'En cours'], true) : $this->statut === 'À envoyer';
+    }
+
+    /** Courrier sortant parti (envoyé ou classé après envoi). */
+    public function estParti(): bool
+    {
+        return $this->sens === 'sortant' && $this->statut !== 'À envoyer';
+    }
+
+    /** Accusé de réception demandé, courrier parti, et le destinataire ne l'a pas encore confirmé. */
+    public function accuseAttendu(): bool
+    {
+        return $this->accuse_requis && $this->estParti() && ! $this->accuse_le;
+    }
+
+    /** Situation de l'accusé de réception, en clair (null pour un courrier reçu ou sans accusé demandé). */
+    public function etatAccuse(): ?string
+    {
+        if ($this->sens !== 'sortant' || (! $this->accuse_requis && ! $this->accuse_le)) {
+            return null;
+        }
+        if ($this->accuse_le) {
+            return 'Reçu par le destinataire le '.jour($this->accuse_le).($this->accuse_par ? ' ('.$this->accuse_par.')' : '');
+        }
+
+        return $this->estParti() ? 'Accusé de réception attendu' : "Accusé de réception à demander à l'envoi";
+    }
+
+    /** Restreint une requête aux courriers partis dont l'accusé de réception n'est pas encore revenu. */
+    public static function scopeAccusesAttendus($q)
+    {
+        return $q->where('sens', 'sortant')->where('accuse_requis', true)->whereNull('accuse_le')->where('statut', '!=', 'À envoyer');
     }
 
     /** En attente et échéance dépassée. */
